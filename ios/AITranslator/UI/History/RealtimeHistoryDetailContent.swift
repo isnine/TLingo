@@ -617,32 +617,21 @@ struct RealtimeHistoryDetailContent: View {
                 translationProviderDisplayName: ModelConfig.appleTranslate.displayName,
                 segments: reconstructionSegments
             )
+            let speakers = TrackSpeakers(previewTrack)
             return VStack(alignment: .leading, spacing: 10) {
                 ForEach(reconstructionSegments) { segment in
                     RealtimeTranscriptRow(
                         segment: displaySegment(from: segment),
                         duration: segment.duration,
                         speakerID: segment.speakerID,
-                        speakerName: speakerName(for: segment, track: previewTrack),
-                        alignment: previewAlignment(for: segment, track: previewTrack),
+                        speakerName: speakerName(for: segment, track: previewTrack, speakers: speakers),
+                        alignment: transcriptAlignment(for: segment, track: previewTrack, speakers: speakers),
                         annotation: nil
                     )
                 }
             }
         }
 
-        private func previewAlignment(
-            for segment: RealtimeHistoryTrackSegment,
-            track: RealtimeHistoryTrack
-        ) -> RealtimeTranscriptRow.Alignment {
-            guard let rawSpeakerID = segment.speakerID,
-                  let dominantSpeakers = track.dominantConversationSpeakerIDs
-            else {
-                return .leading
-            }
-            let speakerID = track.conversationSpeakerID(for: rawSpeakerID)
-            return speakerID == dominantSpeakers[1] ? .trailing : .leading
-        }
     #endif
 
     private var visibleTranscriptSegments: [RealtimeHistorySegment] {
@@ -669,12 +658,13 @@ struct RealtimeHistoryDetailContent: View {
             if let selectedTrack {
                 // Resolved once per playback tick instead of once per row.
                 let activeSegmentID = selectedTrack.activeSegmentID(at: playbackTime)
-                let defaultSpeakers = Self.defaultSpeakerNames(for: selectedTrack)
+                let speakers = TrackSpeakers(selectedTrack)
                 ForEach(selectedTrack.segments) { segment in
                     transcriptRow(
                         segment,
+                        track: selectedTrack,
                         activeSegmentID: activeSegmentID,
-                        defaultSpeakers: defaultSpeakers,
+                        speakers: speakers,
                         annotation: annotations[segment.id.uuidString]
                     )
                     .id(segment.id)
@@ -699,13 +689,13 @@ struct RealtimeHistoryDetailContent: View {
                         trackHeader(track)
 
                         let activeSegmentID = track.activeSegmentID(at: playbackTime)
-                        let defaultSpeakers = Self.defaultSpeakerNames(for: track)
+                        let speakers = TrackSpeakers(track)
                         ForEach(track.segments) { segment in
                             transcriptRow(
                                 segment,
                                 track: track,
                                 activeSegmentID: activeSegmentID,
-                                defaultSpeakers: defaultSpeakers,
+                                speakers: speakers,
                                 annotation: annotations[segment.id.uuidString]
                             )
                             .id(segment.id)
@@ -899,14 +889,13 @@ struct RealtimeHistoryDetailContent: View {
 
     private func transcriptRow(
         _ segment: RealtimeHistoryTrackSegment,
-        track: RealtimeHistoryTrack? = nil,
+        track: RealtimeHistoryTrack,
         activeSegmentID: UUID?,
-        defaultSpeakers: [String: String] = [:],
+        speakers: TrackSpeakers,
         annotation: String?
     ) -> some View {
-        let track = track ?? selectedTrack
         let isActive = activeSegmentID == segment.id
-        let spokenWords = isActive ? track.map { spokenWords(for: segment, in: $0) } : nil
+        let spokenWords = isActive ? spokenWords(for: segment, in: track) : nil
         let onSeek: ((TimeInterval) -> Void)? = { time in
             playbackTime = time
         }
@@ -921,8 +910,8 @@ struct RealtimeHistoryDetailContent: View {
             segment: displaySegment(from: segment),
             duration: segment.duration,
             speakerID: segment.speakerID,
-            speakerName: speakerName(for: segment, track: track, defaultSpeakers: defaultSpeakers),
-            alignment: transcriptAlignment(for: segment, track: track),
+            speakerName: speakerName(for: segment, track: track, speakers: speakers),
+            alignment: transcriptAlignment(for: segment, track: track, speakers: speakers),
             isActive: isActive,
             spokenWords: spokenWords,
             // Only the active row reads the clock; the rest stay unchanged between ticks.
@@ -947,43 +936,52 @@ struct RealtimeHistoryDetailContent: View {
 
     private func transcriptAlignment(
         for segment: RealtimeHistoryTrackSegment,
-        track: RealtimeHistoryTrack?
+        track: RealtimeHistoryTrack,
+        speakers: TrackSpeakers
     ) -> RealtimeTranscriptRow.Alignment {
         guard let rawSpeakerID = segment.speakerID,
-              let dominantSpeakers = track?.dominantConversationSpeakerIDs
+              let dominantSpeakers = speakers.dominant
         else {
             return .leading
         }
-        let speakerID = track?.conversationSpeakerID(for: rawSpeakerID) ?? rawSpeakerID
+        let speakerID = track.conversationSpeakerID(for: rawSpeakerID)
         return speakerID == dominantSpeakers[1] ? .trailing : .leading
     }
 
     private func speakerName(
         for segment: RealtimeHistoryTrackSegment,
-        track: RealtimeHistoryTrack?,
-        defaultSpeakers: [String: String] = [:]
+        track: RealtimeHistoryTrack,
+        speakers: TrackSpeakers
     ) -> String? {
         guard let rawSpeakerID = segment.speakerID else { return nil }
         if let name = currentSession.speakerNames[rawSpeakerID] {
             return name
         }
-        let groupedSpeakerID = track?.conversationSpeakerID(for: rawSpeakerID) ?? rawSpeakerID
+        let groupedSpeakerID = track.conversationSpeakerID(for: rawSpeakerID)
         if let name = currentSession.speakerNames[groupedSpeakerID] {
             return name
         }
-        if let defaultName = defaultSpeakers[groupedSpeakerID] {
-            return defaultName
-        }
-        guard let dominantSpeakers = track?.dominantConversationSpeakerIDs,
-              let index = dominantSpeakers.firstIndex(of: groupedSpeakerID)
-        else {
-            return track.map { Self.defaultSpeakerNames(for: $0)[groupedSpeakerID] } ?? nil
-        }
-        return Self.defaultSpeakerName(for: index)
+        return speakers.defaultNames[groupedSpeakerID]
     }
 
-    private static func defaultSpeakerNames(for track: RealtimeHistoryTrack) -> [String: String] {
-        if let dominantSpeakers = track.dominantConversationSpeakerIDs {
+    /// Speaker grouping is O(segments), so it is resolved once per track per render
+    /// rather than once per row on every playback tick.
+    struct TrackSpeakers {
+        let dominant: [String]?
+        let defaultNames: [String: String]
+
+        init(_ track: RealtimeHistoryTrack) {
+            let dominant = track.dominantConversationSpeakerIDs
+            self.dominant = dominant
+            defaultNames = RealtimeHistoryDetailContent.defaultSpeakerNames(for: track, dominant: dominant)
+        }
+    }
+
+    private static func defaultSpeakerNames(
+        for track: RealtimeHistoryTrack,
+        dominant: [String]?
+    ) -> [String: String] {
+        if let dominantSpeakers = dominant {
             var names: [String: String] = [:]
             for (index, speakerID) in dominantSpeakers.enumerated() {
                 names[speakerID] = defaultSpeakerName(for: index)

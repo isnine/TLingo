@@ -82,7 +82,8 @@ private struct HistorySidebarLabel: View {
 @MainActor
 func conversationSession(for record: TranslationRecord) -> ConversationSession {
     let cachedModels = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.isDirectTranslation }
-    let recordModels = record.modelResults
+    let recordResults = record.modelResults
+    let recordModels = recordResults
         .filter {
             !ModelConfig.isDirectTranslationID($0.modelID)
                 && !ModelConfig.isFoundationModelID($0.modelID)
@@ -98,15 +99,13 @@ func conversationSession(for record: TranslationRecord) -> ConversationSession {
         guard !availableModels.contains(where: { $0.id == model.id }) else { continue }
         availableModels.append(model)
     }
-    let model = availableModels.first ?? ModelConfig(
-        id: "gpt-5-nano",
-        displayName: "GPT-5 Nano",
-        isDefault: true,
-        isPremium: false
-    )
-    let legacyMessages = [ChatMessage(role: "user", content: record.sourceText)]
-        + record.modelResults.map { ChatMessage(role: "assistant", content: $0.resultText) }
-    let messages = record.conversationMessages.isEmpty ? legacyMessages : record.conversationMessages
+    let model = availableModels.first ?? ModelConfig.nanoModel
+    // Each of these properties decodes stored JSON, so read them once.
+    let storedMessages = record.conversationMessages
+    let messages = storedMessages.isEmpty
+        ? [ChatMessage(role: "user", content: record.sourceText)]
+        + recordResults.map { ChatMessage(role: "assistant", content: $0.resultText) }
+        : storedMessages
     return ConversationSession(
         id: record.requestID,
         model: model,

@@ -236,7 +236,8 @@
                 return RealtimeNotchCaptionGroupWindow(groups: [], startIndex: 0)
             }
 
-            let endIndex = max(1, groups.count - min(captionScrollOffset, maxCaptionScrollOffset))
+            // Same bound as `maxCaptionScrollOffset`, without regrouping every caption line.
+            let endIndex = max(1, groups.count - min(captionScrollOffset, max(groups.count - 1, 0)))
             var remainingLineCount = Self.maximumVisibleCaptionLineCount
             var visibleGroups: [[RealtimeCaptionLine]] = []
             var startIndex = endIndex

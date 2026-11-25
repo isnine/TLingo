@@ -546,13 +546,17 @@ extension HomeView {
     #endif
 
     #if os(macOS)
+        /// Built once: line limits are recomputed on every results layout pass.
+        @MainActor private static let collapsedPreviewFont = NSFont.systemFont(ofSize: collapsedPreviewFontSize)
+        @MainActor private static let collapsedPreviewLineHeight = NSLayoutManager().defaultLineHeight(for: collapsedPreviewFont)
+
         func collapsedPreviewLineLimits(
             for runs: [HomeViewModel.ModelRunViewState],
             previews: [String: AttributedString],
             viewportHeight: CGFloat
         ) -> [String: Int] {
-            let font = NSFont.systemFont(ofSize: Self.collapsedPreviewFontSize)
-            let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+            let font = Self.collapsedPreviewFont
+            let lineHeight = Self.collapsedPreviewLineHeight
             let textWidth = collapsedResultsSize.width - collapsedPreviewLabelWidth(for: runs)
                 - Self.collapsedPreviewColumnSpacing
             guard textWidth > 0, lineHeight > 0, flatResultsPanelHeight > 0, collapsedResultsSize.height > 0 else {

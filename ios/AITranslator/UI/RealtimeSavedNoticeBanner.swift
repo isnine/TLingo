@@ -38,14 +38,18 @@ struct RealtimeSavedNoticeBanner: View {
     }
 }
 
+/// Applied at the app root, which deliberately does not observe the store:
+/// subscribing to the one published value keeps caption updates from
+/// re-running this modifier.
 private struct RealtimeSavedNoticeModifier: ViewModifier {
-    @ObservedObject var store: RealtimeSessionStore
+    let store: RealtimeSessionStore
     let onOpenHistory: (UUID) -> Void
+    @State private var notice: RealtimeSavedHistoryNotice?
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
-                if let notice = store.savedHistoryNotice {
+                if let notice {
                     RealtimeSavedNoticeBanner {
                         store.dismissSavedHistoryNotice()
                         onOpenHistory(notice.requestID)
@@ -59,7 +63,8 @@ private struct RealtimeSavedNoticeModifier: ViewModifier {
                     }
                 }
             }
-            .animation(.spring(duration: 0.35), value: store.savedHistoryNotice)
+            .animation(.spring(duration: 0.35), value: notice)
+            .onReceive(store.$savedHistoryNotice) { notice = $0 }
     }
 }
 

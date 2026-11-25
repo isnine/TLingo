@@ -522,12 +522,15 @@ private struct HistoryDaySection: Identifiable {
     }
 
     static func group(_ records: [TranslationRecord]) -> [HistoryDaySection] {
+        let calendar = Calendar.current
         var sections: [HistoryDaySection] = []
+        var sectionIndexByDay: [Date: Int] = [:]
         for record in records {
-            let day = Calendar.current.startOfDay(for: record.timestamp)
-            if let index = sections.firstIndex(where: { $0.id == day }) {
+            let day = calendar.startOfDay(for: record.timestamp)
+            if let index = sectionIndexByDay[day] {
                 sections[index].records.append(record)
             } else {
+                sectionIndexByDay[day] = sections.count
                 sections.append(HistoryDaySection(id: day, records: [record]))
             }
         }
