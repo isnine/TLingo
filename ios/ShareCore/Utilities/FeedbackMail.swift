@@ -129,23 +129,24 @@ enum FeedbackLogExporter {
         do {
             let localFile = try logger.writeLocalLog()
             let fileURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("tlingo-feedback-log-\(Self.fileDateStamp())-\(UUID()).log")
+                .appendingPathComponent("tlingo-feedback-log-\(DiagnosticLogExporter.fileDateStamp())-\(UUID()).log")
             try FileManager.default.copyItem(at: localFile, to: fileURL)
             return fileURL
         } catch {
             return nil
         }
     }
-
-    private static func fileDateStamp() -> String {
-        ISO8601DateFormatter()
-            .string(from: Date())
-            .replacingOccurrences(of: ":", with: "-")
-    }
 }
 
 @MainActor
 public enum DiagnosticLogExporter {
+    /// Filesystem-safe ISO 8601 stamp for exported log file names.
+    public static func fileDateStamp() -> String {
+        ISO8601DateFormatter()
+            .string(from: Date())
+            .replacingOccurrences(of: ":", with: "-")
+    }
+
     public static func writeLog(to fileURL: URL) throws {
         NetworkRequestLogger.shared.reloadFromFile()
         let records = NetworkRequestLogger.shared.records.sorted { $0.timestamp > $1.timestamp }
@@ -296,26 +297,25 @@ enum FeedbackLogSanitizer {
             || normalizedName.contains("cookie")
     }
 
+    // Compiled once: sanitizing runs for every log line and JSON string value.
+    private static let bearerTokenRegex = try? NSRegularExpression(
+        pattern: #"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#
+    )
+
+    private static let sensitiveAssignmentRegex = try? NSRegularExpression(
+        pattern: #"(?i)\b(code|state|token|access_token|refresh_token|id_token|secret|signature|password|api[_-]?key|authorization)=([^\s&]+)"#
+    )
+
     private static func redactingBearerTokens(in text: String) -> String {
-        replace(
-            pattern: #"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#,
-            in: text,
-            template: "Bearer <redacted>"
-        )
+        replace(bearerTokenRegex, in: text, template: "Bearer <redacted>")
     }
 
     private static func redactingSensitiveAssignments(in text: String) -> String {
-        let pattern =
-            #"(?i)\b(code|state|token|access_token|refresh_token|id_token|secret|signature|password|api[_-]?key|authorization)=([^\s&]+)"#
-        return replace(
-            pattern: pattern,
-            in: text,
-            template: "$1=<redacted>"
-        )
+        replace(sensitiveAssignmentRegex, in: text, template: "$1=<redacted>")
     }
 
-    private static func replace(pattern: String, in text: String, template: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+    private static func replace(_ regex: NSRegularExpression?, in text: String, template: String) -> String {
+        guard let regex else { return text }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
@@ -397,10 +397,15 @@ enum FeedbackLogFormatter {
         lines.append("\(timestamp) [Network] \(label): \(text)")
     }
 
-    static func timestamp(_ date: Date) -> String {
+    /// Built once: log export formats one timestamp per unified-log entry.
+    private static let timestampFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func timestamp(_ date: Date) -> String {
+        timestampFormatter.string(from: date)
     }
 }
 

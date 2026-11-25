@@ -178,7 +178,7 @@ struct AITranslatorApp: App {
 
         private func exportLogsFromHelpMenu() {
             let panel = NSSavePanel()
-            panel.nameFieldStringValue = "tlingo-logs-\(Self.fileDateStamp()).log"
+            panel.nameFieldStringValue = "tlingo-logs-\(DiagnosticLogExporter.fileDateStamp()).log"
             panel.allowedContentTypes = [UTType(filenameExtension: "log") ?? .plainText]
             panel.begin { response in
                 guard response == .OK, let url = panel.url else { return }
@@ -193,12 +193,6 @@ struct AITranslatorApp: App {
                     }
                 }
             }
-        }
-
-        private static func fileDateStamp() -> String {
-            ISO8601DateFormatter()
-                .string(from: Date())
-                .replacingOccurrences(of: ":", with: "-")
         }
     #endif
 }
