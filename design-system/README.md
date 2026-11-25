@@ -47,7 +47,7 @@ TLingo is a calm, native-feeling translator for iPhone, iPad and Mac. The interf
   - `.prominent` — the primary action, filled with `accent-fill`.
   - `.destructive` — stop / end actions, filled with `error`.
   Call `tlingoGlassSurface(_:cornerRadius:interactive:)`, `tlingoGlassCapsule(_:interactive:)` or `tlingoGlassCircle(_:interactive:)`; pass `interactive: true` when tappable.
-- Before 26, the same call falls back to `.ultraThinMaterial` + the style's `card-background` tint + a 1px `divider` stroke. With **Reduce Transparency** on, the material is replaced by an opaque `card-background`. The web previews in this system show the fallback.
+- The app requires iOS/macOS 26, so every call is real Liquid Glass; the system adapts it for **Reduce Transparency** and **Increase Contrast**. The web previews in this system approximate glass with `.ultraThinMaterial` + the style's `card-background` tint + a 1px `divider` stroke.
 - Keep glass on the floating layer only, never glass on glass; group neighbouring glass controls in a `GlassEffectContainer`.
 - Content (results, messages) is **solid**, never glass. Result cards are flat: `card-background`, no shadow; on the home screen they add a 1px `divider` outline.
 - Shadows only lift windows that float over other apps: `shadow-popup`, `shadow-overlay`, `shadow-prompt`, `shadow-banner`, `shadow-caption`. Paywall plans use `shadow-accent-glow`.

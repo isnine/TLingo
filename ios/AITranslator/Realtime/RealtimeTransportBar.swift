@@ -146,9 +146,7 @@
                 .tlingoGlassSurface(
                     cornerRadius: 20,
                     tint: colors.error.opacity(colorScheme == .dark ? 0.72 : 0.78),
-                    interactive: !store.isStopping,
-                    fallbackTint: colors.error.opacity(colorScheme == .dark ? 0.72 : 0.78),
-                    fallbackStroke: colors.error.opacity(0.24)
+                    interactive: !store.isStopping
                 )
                 .help(store.isStopping ? "Stopping realtime translation" : "End realtime translation")
             } else {

@@ -367,7 +367,7 @@ nonisolated extension AirCrashReports.Crash {
         let meta = crash.metaData
         var name: String?
         var message: String?
-        if #available(iOS 17.0, macOS 14.0, *), let reason = crash.exceptionReason {
+        if let reason = crash.exceptionReason {
             name = reason.exceptionName
             message = reason.composedMessage
         }

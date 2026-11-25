@@ -43,11 +43,7 @@
 
         @ViewBuilder
         private var popupGlassContainer: some View {
-            if #available(macOS 26.0, *) {
-                GlassEffectContainer(spacing: 10) {
-                    popupContent
-                }
-            } else {
+            GlassEffectContainer(spacing: 10) {
                 popupContent
             }
         }

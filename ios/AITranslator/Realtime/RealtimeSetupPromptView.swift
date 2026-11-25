@@ -282,9 +282,7 @@
             .padding(.vertical, 10)
             .tlingoGlassSurface(
                 cornerRadius: 12,
-                tint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10),
-                fallbackTint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10),
-                fallbackStroke: Color.orange.opacity(0.28)
+                tint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10)
             )
         }
     }

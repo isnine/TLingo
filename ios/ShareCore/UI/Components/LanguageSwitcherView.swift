@@ -297,11 +297,7 @@ public struct LanguageSwitcherView: View {
 
     @ViewBuilder
     private var glassLayoutContent: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            GlassEffectContainer(spacing: 6) {
-                layoutContent
-            }
-        } else {
+        GlassEffectContainer(spacing: 6) {
             layoutContent
         }
     }

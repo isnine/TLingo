@@ -75,11 +75,7 @@ public struct ConversationInputBar: View {
         #if os(macOS)
             inputSurfaceContent
         #else
-            if #available(iOS 26.0, macOS 26.0, *) {
-                GlassEffectContainer(spacing: 8) {
-                    inputSurfaceContent
-                }
-            } else {
+            GlassEffectContainer(spacing: 8) {
                 inputSurfaceContent
             }
         #endif

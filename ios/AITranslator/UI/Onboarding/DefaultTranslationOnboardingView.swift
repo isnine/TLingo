@@ -118,8 +118,6 @@
             static let inactiveDot: Double = 0.25
             static let disabledButton: Double = 0.28
             static let sealTint: Double = 0.14
-            static let sealFallbackTint: Double = 0.10
-            static let sealFallbackStroke: Double = 0.24
         }
 
         enum Animation {
@@ -680,9 +678,7 @@
                     .foregroundStyle(colors.success)
                     .frame(width: Constants.Layout.successSealSize, height: Constants.Layout.successSealSize)
                     .tlingoGlassCircle(
-                        tint: colors.success.opacity(Constants.Opacity.sealTint),
-                        fallbackTint: colors.success.opacity(Constants.Opacity.sealFallbackTint),
-                        fallbackStroke: colors.success.opacity(Constants.Opacity.sealFallbackStroke)
+                        tint: colors.success.opacity(Constants.Opacity.sealTint)
                     )
 
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
@@ -824,9 +820,7 @@
                     .foregroundStyle(colors.accent)
                     .frame(width: Constants.Layout.successSealSize, height: Constants.Layout.successSealSize)
                     .tlingoGlassCircle(
-                        tint: colors.accent.opacity(Constants.Opacity.sealTint),
-                        fallbackTint: colors.accent.opacity(Constants.Opacity.sealFallbackTint),
-                        fallbackStroke: colors.accent.opacity(Constants.Opacity.sealFallbackStroke)
+                        tint: colors.accent.opacity(Constants.Opacity.sealTint)
                     )
 
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
@@ -1383,14 +1377,7 @@
         }
 
         private func openDefaultTranslationSettings() {
-            let settingsURL: URL?
-            if #available(iOS 18.4, *) {
-                settingsURL = URL(string: UIApplication.openDefaultApplicationsSettingsURLString)
-            } else {
-                settingsURL = URL(string: UIApplication.openSettingsURLString)
-            }
-
-            guard let settingsURL else { return }
+            guard let settingsURL = URL(string: UIApplication.openDefaultApplicationsSettingsURLString) else { return }
             UIApplication.shared.open(settingsURL)
         }
 

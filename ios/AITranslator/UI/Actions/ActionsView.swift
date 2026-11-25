@@ -214,9 +214,7 @@ struct ActionsView: View {
                             .padding(.vertical, 6)
                             .tlingoGlassCapsule(
                                 tint: colors.accent.opacity(isEditing ? 0.16 : 0.08),
-                                interactive: true,
-                                fallbackTint: colors.accent.opacity(isEditing ? 0.12 : 0.06),
-                                fallbackStroke: colors.accent.opacity(0.22)
+                                interactive: true
                             )
                     }
                     .buttonStyle(.plain)
@@ -231,9 +229,7 @@ struct ActionsView: View {
                         .frame(width: 30, height: 30)
                         .tlingoGlassCircle(
                             tint: colors.accent.opacity(0.18),
-                            interactive: true,
-                            fallbackTint: colors.accent.opacity(0.12),
-                            fallbackStroke: colors.accent.opacity(0.24)
+                            interactive: true
                         )
                 }
                 .buttonStyle(.plain)

@@ -235,9 +235,7 @@ struct PaywallAppStoreContent: View {
             .tlingoGlassSurface(
                 cornerRadius: 14,
                 tint: isSelected ? colors.accent.opacity(0.20) : colors.cardBackground.opacity(0.10),
-                interactive: true,
-                fallbackTint: isSelected ? colors.accent.opacity(0.10) : Color.clear,
-                fallbackStroke: isSelected ? colors.accent.opacity(0.28) : Color.clear
+                interactive: true
             )
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

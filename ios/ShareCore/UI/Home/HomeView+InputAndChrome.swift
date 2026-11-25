@@ -158,11 +158,7 @@ extension HomeView {
 
     @ViewBuilder
     func inputComposerControls(isCollapsed: Bool) -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            GlassEffectContainer(spacing: 10) {
-                inputComposerControlsContent(isCollapsed: isCollapsed)
-            }
-        } else {
+        GlassEffectContainer(spacing: 10) {
             inputComposerControlsContent(isCollapsed: isCollapsed)
         }
     }

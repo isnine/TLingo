@@ -689,9 +689,7 @@ private struct PremiumSidebarFooter: View {
                 .padding(.vertical, 10)
                 .tlingoGlassSurface(
                     cornerRadius: 14,
-                    tint: accentColor.opacity(0.05),
-                    fallbackTint: accentColor.opacity(0.04),
-                    fallbackStroke: accentColor.opacity(0.14)
+                    tint: accentColor.opacity(0.05)
                 )
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
@@ -716,9 +714,7 @@ private struct PremiumSidebarFooter: View {
                     .tlingoGlassSurface(
                         cornerRadius: 14,
                         tint: accentColor.opacity(0.12),
-                        interactive: true,
-                        fallbackTint: accentColor.opacity(0.08),
-                        fallbackStroke: accentColor.opacity(0.22)
+                        interactive: true
                     )
                 }
                 .buttonStyle(.plain)

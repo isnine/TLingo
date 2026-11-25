@@ -387,9 +387,7 @@ struct CelebrationOverlay: View {
             .padding(.vertical, 22)
             .tlingoGlassSurface(
                 cornerRadius: 18,
-                tint: colors.cardBackground.opacity(0.18),
-                fallbackTint: colors.cardBackground.opacity(0.92),
-                fallbackStroke: colors.divider
+                tint: colors.cardBackground.opacity(0.18)
             )
             .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 8)
             .opacity(animate ? 1 : 0)

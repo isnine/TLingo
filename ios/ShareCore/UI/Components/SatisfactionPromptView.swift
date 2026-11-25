@@ -25,14 +25,8 @@ struct SatisfactionPromptView: View {
     var body: some View {
         switch style {
         case .toast:
-            Group {
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    GlassEffectContainer(spacing: 10) {
-                        toastContent
-                    }
-                } else {
-                    toastContent
-                }
+            GlassEffectContainer(spacing: 10) {
+                toastContent
             }
         case .resultCard:
             resultCardContent
@@ -55,9 +49,7 @@ struct SatisfactionPromptView: View {
                         .padding(.vertical, 8)
                         .tlingoGlassCapsule(
                             tint: colors.accent.opacity(0.34),
-                            interactive: true,
-                            fallbackTint: colors.accent,
-                            fallbackStroke: .clear
+                            interactive: true
                         )
                 }
                 .buttonStyle(.plain)

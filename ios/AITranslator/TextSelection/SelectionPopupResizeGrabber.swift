@@ -57,9 +57,7 @@
                 .tlingoGlassSurface(
                     cornerRadius: 8,
                     tint: Color.secondary.opacity(isHovering || isDragging ? 0.16 : 0.08),
-                    interactive: true,
-                    fallbackTint: Color.primary.opacity(isHovering || isDragging ? 0.10 : 0.06),
-                    fallbackStroke: Color.secondary.opacity(isHovering || isDragging ? 0.32 : 0.18)
+                    interactive: true
                 )
             }
             .padding(2)

@@ -279,21 +279,13 @@
                 sessionControlButton
             }
 
-            if #available(iOS 26.0, *) {
-                GlassEffectContainer(spacing: 10) {
-                    content
-                }
-            } else {
+            GlassEffectContainer(spacing: 10) {
                 content
             }
         }
 
         private var dockCapsuleTint: Color {
             colors.cardBackground.opacity(colorScheme == .dark ? 0.12 : 0.40)
-        }
-
-        private var dockCapsuleFallbackTint: Color {
-            colors.cardBackground.opacity(colorScheme == .dark ? 0.16 : 0.92)
         }
 
         /// Source and target share one capsule so the pair reads as a single direction, not two settings.
@@ -307,9 +299,7 @@
             .frame(maxWidth: .infinity)
             .frame(height: Self.dockHeight)
             .tlingoGlassCapsule(
-                tint: dockCapsuleTint,
-                fallbackTint: dockCapsuleFallbackTint,
-                fallbackStroke: colors.divider
+                tint: dockCapsuleTint
             )
         }
 
@@ -362,9 +352,7 @@
             .frame(maxWidth: .infinity)
             .frame(height: Self.dockHeight)
             .tlingoGlassCapsule(
-                tint: dockCapsuleTint,
-                fallbackTint: dockCapsuleFallbackTint,
-                fallbackStroke: colors.divider
+                tint: dockCapsuleTint
             )
         }
 
@@ -433,9 +421,7 @@
                 .frame(width: Self.dockHeight, height: Self.dockHeight)
                 .tlingoGlassCircle(
                     tint: sessionControlTint,
-                    interactive: true,
-                    fallbackTint: sessionControlTint,
-                    fallbackStroke: colors.divider.opacity(0.65)
+                    interactive: true
                 )
             }
             .buttonStyle(.plain)

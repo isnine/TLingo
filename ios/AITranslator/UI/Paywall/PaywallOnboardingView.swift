@@ -96,9 +96,7 @@ private struct PaywallOnboardingPageView: View {
                 .foregroundStyle(colors.accent)
                 .frame(width: 72, height: 72)
                 .tlingoGlassCircle(
-                    tint: colors.accent.opacity(0.12),
-                    fallbackTint: colors.accent.opacity(0.08),
-                    fallbackStroke: colors.accent.opacity(0.18)
+                    tint: colors.accent.opacity(0.12)
                 )
                 .accessibilityHidden(true)
 

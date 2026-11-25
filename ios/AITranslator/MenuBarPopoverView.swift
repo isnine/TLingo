@@ -84,11 +84,7 @@
 
         @ViewBuilder
         private func popoverGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-            if #available(macOS 26.0, *) {
-                GlassEffectContainer(spacing: 12) {
-                    content()
-                }
-            } else {
+            GlassEffectContainer(spacing: 12) {
                 content()
             }
         }
@@ -315,9 +311,7 @@
                         .frame(width: 18, height: 18)
                         .tlingoGlassCircle(
                             tint: colors.cardBackground.opacity(colorScheme == .dark ? 0.08 : 0.12),
-                            interactive: true,
-                            fallbackTint: colors.cardBackground.opacity(0.52),
-                            fallbackStroke: Color.clear
+                            interactive: true
                         )
                 }
                 .buttonStyle(.plain)
@@ -325,9 +319,7 @@
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .tlingoGlassCapsule(
-                tint: colors.accent.opacity(0.08),
-                fallbackTint: colors.cardBackground.opacity(0.58),
-                fallbackStroke: colors.divider.opacity(0.8)
+                tint: colors.accent.opacity(0.08)
             )
             .padding(.top, 4)
         }
