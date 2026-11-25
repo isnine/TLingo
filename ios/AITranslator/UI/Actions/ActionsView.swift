@@ -233,6 +233,7 @@ struct ActionsView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Voice")
 
                 Button {
                     isAddingNewAction = true
@@ -244,6 +245,7 @@ struct ActionsView: View {
                         .tlingoGlassCircle(.control, interactive: true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add")
             }
             .padding(.leading, 4)
 
@@ -285,7 +287,7 @@ struct ActionsView: View {
                                     .frame(width: 300)
                                     .padding(16)
                                     .background(colors.cardBackground)
-                                    .cornerRadius(12)
+                                    .clipShape(.rect(cornerRadius: TLingoRadius.medium, style: .continuous))
                                     .opacity(0.9)
                                 }
                                 .dropDestination(for: String.self) { items, _ in
@@ -398,6 +400,7 @@ struct ActionsView: View {
                     .tlingoGlassCircle(.control, interactive: true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
         }
         .padding(14)
         .tlingoGlassSurface(.control, cornerRadius: TLingoRadius.medium)

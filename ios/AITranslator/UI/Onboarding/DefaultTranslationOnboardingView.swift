@@ -1291,12 +1291,12 @@
             Button(action: action) {
                 Text(title)
                     .font(.system(size: Constants.FontSize.primaryButton, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(colors.onAccent)
                     .frame(maxWidth: .infinity)
                     .frame(height: Constants.Layout.primaryButtonHeight)
                     .background(
                         RoundedRectangle(cornerRadius: Constants.Radius.button, style: .continuous)
-                            .fill(isDisabled ? colors.textSecondary.opacity(Constants.Opacity.disabledButton) : colors.accent)
+                            .fill(isDisabled ? colors.textSecondary.opacity(Constants.Opacity.disabledButton) : colors.accentFill)
                     )
             }
             .buttonStyle(.plain)
@@ -1354,9 +1354,9 @@
             HStack(alignment: .top, spacing: Constants.Layout.setupStepSpacing) {
                 Text("\(number)")
                     .font(.system(size: Constants.FontSize.small, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(colors.onAccent)
                     .frame(width: Constants.Layout.stepBadgeSize, height: Constants.Layout.stepBadgeSize)
-                    .background(Circle().fill(colors.accent))
+                    .background(Circle().fill(colors.accentFill))
 
                 Text(text)
                     .font(.system(size: Constants.FontSize.caption, weight: .medium))

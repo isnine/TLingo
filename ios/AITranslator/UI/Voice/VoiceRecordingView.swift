@@ -8,6 +8,7 @@ import SwiftUI
 
 struct VoiceRecordingView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var speechService = SpeechRecognitionService()
     let onComplete: (String) -> Void
     let onCancel: () -> Void
@@ -78,7 +79,7 @@ struct VoiceRecordingView: View {
         VStack(spacing: 24) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.green)
+                .foregroundStyle(colors.success)
 
             VStack(spacing: 8) {
                 Text("Here's what I heard:", comment: "Transcript confirmation header")
@@ -151,9 +152,9 @@ struct VoiceRecordingView: View {
                 Circle()
                     .fill(micButtonGradient)
                     .frame(width: 80, height: 80)
-                    .scaleEffect(speechService.state == .recording ? 1.1 : 1.0)
+                    .scaleEffect(speechService.state == .recording && !reduceMotion ? 1.1 : 1.0)
                     .animation(
-                        .easeInOut(duration: 0.8).repeatForever(autoreverses: true),
+                        reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true),
                         value: speechService.state == .recording
                     )
 
@@ -174,7 +175,7 @@ struct VoiceRecordingView: View {
     private var micButtonGradient: LinearGradient {
         if speechService.state == .recording {
             LinearGradient(
-                colors: [.red, .orange],
+                colors: [colors.error, colors.error.opacity(0.8)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

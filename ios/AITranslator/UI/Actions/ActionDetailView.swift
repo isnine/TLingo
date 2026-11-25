@@ -304,22 +304,18 @@ struct ActionDetailView: View {
 
     private var deleteSection: some View {
         section(title: "Danger Zone") {
-            Button {
+            Button(role: .destructive) {
                 showDeleteConfirmation = true
             } label: {
-                HStack {
-                    Image(systemName: "trash")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text("Delete Action")
-                        .font(.system(size: 16, weight: .semibold))
-                }
-                .foregroundStyle(.red)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.red.opacity(0.1))
-                )
+                Label("Delete Action", systemImage: "trash")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(colors.error)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: TLingoRadius.large, style: .continuous)
+                            .fill(colors.error.opacity(0.1))
+                    )
             }
             .buttonStyle(.plain)
         }

@@ -66,17 +66,13 @@
 
         private var inputMenu: some View {
             Menu {
-                ForEach(RealtimeAudioInputSource.allCases) { source in
-                    Button {
-                        store.inputSource = source
-                    } label: {
-                        if source == store.inputSource {
-                            Label(source.title, systemImage: "checkmark")
-                        } else {
-                            Label(source.title, systemImage: source.systemImage)
-                        }
+                Picker("Input", selection: $store.inputSource) {
+                    ForEach(RealtimeAudioInputSource.allCases) { source in
+                        Label(source.title, systemImage: source.systemImage)
+                            .tag(source)
                     }
                 }
+                .pickerStyle(.inline)
             } label: {
                 Label(store.inputSource.title, systemImage: store.inputSource.systemImage)
             }

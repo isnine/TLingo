@@ -654,6 +654,8 @@ private extension SettingsView {
                                 .foregroundStyle(colors.textPrimary)
                         }
                         .buttonStyle(.borderless)
+                        .help("Clear")
+                        .accessibilityLabel("Clear")
                     }
                 }
             } label: {
@@ -852,12 +854,12 @@ struct ConfigurationEditorView: View {
                             validateAndSave()
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(colors.onAccent)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(colors.accent)
+                                .fill(colors.accentFill)
                         )
                         .disabled(!hasChanges)
                         .opacity(hasChanges ? 1 : 0.5)

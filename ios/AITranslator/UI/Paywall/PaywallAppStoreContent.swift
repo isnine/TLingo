@@ -285,7 +285,7 @@ struct PaywallAppStoreContent: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.green)
+                .foregroundStyle(colors.success)
 
             Text("You have the best plan")
                 .font(.system(size: 20, weight: .semibold))
@@ -321,7 +321,7 @@ struct PaywallAppStoreContent: View {
                 } label: {
                     Text("Restore")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(colors.accent)
                         .underline()
                 }
                 .buttonStyle(.plain)

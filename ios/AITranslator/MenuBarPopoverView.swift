@@ -315,6 +315,8 @@
                         )
                 }
                 .buttonStyle(.plain)
+                .help("Dismiss")
+                .accessibilityLabel("Dismiss")
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)

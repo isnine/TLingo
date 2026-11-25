@@ -1309,11 +1309,10 @@ private struct RealtimeTranscriptRow: View {
     private var timestampButton: some View {
         Group {
             if let onRenameSpeaker {
-                sideLabelText
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        onRenameSpeaker()
-                    }
+                Button(action: onRenameSpeaker) {
+                    sideLabelText
+                }
+                .buttonStyle(.plain)
             } else {
                 Button {
                     onSeek?(segment.offset)

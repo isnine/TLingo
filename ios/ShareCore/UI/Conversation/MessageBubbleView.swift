@@ -249,6 +249,7 @@ private struct ThinkingDisclosureView: View {
 private struct StreamingIndicator: View {
     let colors: AppColorPalette
     @State private var opacity: Double = 0.3
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
@@ -256,6 +257,10 @@ private struct StreamingIndicator: View {
             .frame(width: 6, height: 6)
             .opacity(opacity)
             .onAppear {
+                guard !reduceMotion else {
+                    opacity = 1
+                    return
+                }
                 withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) {
                     opacity = 1.0
                 }

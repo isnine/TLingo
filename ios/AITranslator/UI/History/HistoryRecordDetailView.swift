@@ -341,6 +341,8 @@ struct HistoryRecordDetailView: View {
                         .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
+                .help("Copy Source")
+                .accessibilityLabel("Copy Source")
             }
 
             HistoryMarkdownText(

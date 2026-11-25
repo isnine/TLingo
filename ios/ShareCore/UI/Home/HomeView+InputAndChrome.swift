@@ -435,6 +435,7 @@ extension HomeView {
         #endif
             .disabled(!viewModel.canSend)
             .opacity(viewModel.canSend ? 1.0 : 0.5)
+            .accessibilityLabel("Send")
     }
 
     @ViewBuilder
@@ -486,6 +487,8 @@ extension HomeView {
             .buttonStyle(.glass)
             .tint(viewModel.isSpeakingInputText ? colors.error : colors.textPrimary)
             .buttonBorderShape(.circle)
+            .help(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
+            .accessibilityLabel(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
         }
     }
 

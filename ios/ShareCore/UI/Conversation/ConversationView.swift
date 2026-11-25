@@ -209,6 +209,7 @@ public struct ConversationContentView: View {
                         .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Back")
             }
 
             Text(viewModel.action.displayName)
@@ -227,6 +228,7 @@ public struct ConversationContentView: View {
                         .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
         }
         .padding(.horizontal, 12)
@@ -348,6 +350,7 @@ public struct ConversationContentView: View {
                     .foregroundStyle(colors.textSecondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

@@ -294,6 +294,7 @@ public struct ConversationInputBar: View {
                     .tlingoGlassCircle(.destructive, interactive: true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Stop")
         } else {
             Button(action: onSend) {
                 Image(systemName: "arrow.up")
@@ -304,6 +305,7 @@ public struct ConversationInputBar: View {
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
+            .accessibilityLabel("Send")
         }
     }
 }

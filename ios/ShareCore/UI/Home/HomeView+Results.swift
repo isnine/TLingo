@@ -998,6 +998,7 @@ extension HomeView {
                 .foregroundStyle(colors.textPrimary)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(DeveloperMode.isEnabled ? "Request Detail" : "Model")
         .popover(isPresented: providerInfoBinding(for: runID)) {
             if let run = viewModel.modelRuns.first(where: { $0.id == runID }) {
                 providerInfoPopover(for: run)

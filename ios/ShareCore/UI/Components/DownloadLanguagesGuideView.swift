@@ -102,10 +102,10 @@ struct DownloadLanguagesGuideView: View {
                 Text("Open Settings")
                     .font(.system(size: 15, weight: .semibold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(colors.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(colors.accent)
+            .background(colors.accentFill)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -133,9 +133,9 @@ struct DownloadLanguagesGuideView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(colors.onAccent)
                 .frame(width: 24, height: 24)
-                .background(colors.accent)
+                .background(colors.accentFill)
                 .clipShape(Circle())
 
             Text(text)

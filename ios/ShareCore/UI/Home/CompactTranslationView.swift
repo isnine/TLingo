@@ -132,6 +132,7 @@
                         .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.accent)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
             }
         }
 
@@ -148,6 +149,7 @@
                         .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Chat")
             }
         }
 

@@ -193,14 +193,15 @@ struct VoicePickerView: View {
             } label: {
                 Image(systemName: isPlaying ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(isPlaying ? .red : colors.accent)
+                    .foregroundStyle(isPlaying ? colors.error : colors.accent)
                     .frame(width: 32, height: 32)
                     .background(
                         Circle()
-                            .fill(isPlaying ? Color.red.opacity(0.15) : colors.accent.opacity(0.15))
+                            .fill(isPlaying ? colors.error.opacity(0.15) : colors.accent.opacity(0.15))
                     )
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(isPlaying ? "Stop" : "Play")
         }
     }
 

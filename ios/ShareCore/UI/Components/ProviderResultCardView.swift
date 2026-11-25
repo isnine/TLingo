@@ -211,6 +211,7 @@ struct ResultContentView: View {
                 .foregroundStyle(colors.error)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Request Detail")
     }
 
     @ViewBuilder
@@ -224,6 +225,7 @@ struct ResultContentView: View {
                     .foregroundStyle(colors.error)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Error Details")
             .popover(isPresented: $showingErrorDetails) {
                 ErrorDetailsPopover(responseBody: responseBody)
             }
@@ -236,6 +238,7 @@ struct ResultContentView: View {
                     .foregroundStyle(colors.error)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Error Details")
             .sheet(isPresented: $showingErrorDetails) {
                 ErrorDetailsSheet(responseBody: responseBody)
             }

@@ -341,6 +341,7 @@ struct CelebrationOverlay: View {
     let toastTopInset: CGFloat?
 
     @State private var animate = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         colors: AppColorPalette,
@@ -358,7 +359,9 @@ struct CelebrationOverlay: View {
         ZStack {
             Color.black.opacity(0.001) // capture layout, no visual
 
-            ConfettiBurst()
+            if !reduceMotion {
+                ConfettiBurst()
+            }
 
             VStack(spacing: 12) {
                 Image(systemName: "checkmark.seal.fill")
@@ -372,7 +375,7 @@ struct CelebrationOverlay: View {
                     )
                     .scaleEffect(animate ? 1 : 0.4)
                     .opacity(animate ? 1 : 0)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.6), value: animate)
+                    .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.6), value: animate)
 
                 Text(title)
                     .font(.system(size: 20, weight: .bold))
@@ -392,7 +395,7 @@ struct CelebrationOverlay: View {
             .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 8)
             .opacity(animate ? 1 : 0)
             .scaleEffect(animate ? 1 : 0.85)
-            .animation(.spring(response: 0.5, dampingFraction: 0.75), value: animate)
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.75), value: animate)
             .padding(.top, toastTopInset ?? 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: toastTopInset == nil ? .center : .top)
         }
