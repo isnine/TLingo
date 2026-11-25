@@ -42,11 +42,6 @@ public struct ImageAttachment: Identifiable, Sendable {
         self.base64DataURL = "data:image/jpeg;base64,\(imageData.base64EncodedString())"
     }
 
-    /// Estimated size in megabytes
-    public var sizeMB: Double {
-        Double(imageData.count) / (1024 * 1024)
-    }
-
     #if canImport(AppKit)
         /// Creates an ImageAttachment from an NSImage, resizing and compressing automatically.
         public static func from(nsImage: NSImage) -> ImageAttachment? {

@@ -419,11 +419,6 @@ public final class StoreManager: ObservableObject {
 
     // MARK: - Convenience
 
-    /// Monthly product, if available.
-    public var monthlyProduct: Product? {
-        products.first { $0.id == SubscriptionProduct.monthly.rawValue }
-    }
-
     /// Annual product, if available.
     public var annualProduct: Product? {
         products.first { $0.id == SubscriptionProduct.annual.rawValue }

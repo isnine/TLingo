@@ -120,8 +120,6 @@ private final class AppleTranslationTimeoutState<T>: @unchecked Sendable {
 public final class AppleTranslationService: @unchecked Sendable {
     public static let shared = AppleTranslationService()
 
-    /// Deployment name for Apple Translation
-    public static let deploymentName = "Apple Translation"
     public static let operationTimeoutSeconds = 60
 
     private init() {}

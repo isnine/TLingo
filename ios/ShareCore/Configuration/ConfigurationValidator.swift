@@ -11,9 +11,6 @@ import Foundation
 public struct ConfigurationValidator: Sendable {
     public static let shared = ConfigurationValidator()
 
-    /// Current supported major version
-    public static let currentMajorVersion = 1
-
     /// Supported major version range (inclusive)
     public static let supportedVersionRange = 1 ... 1
 

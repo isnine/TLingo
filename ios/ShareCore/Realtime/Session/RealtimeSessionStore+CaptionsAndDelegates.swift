@@ -426,11 +426,6 @@ extension RealtimeSessionStore {
         translationState.updateSources(from: transcriptAccumulator)
     }
 
-    func updateTranscriptPresentation() {
-        updateTranslationSources()
-        syncTranslationStatePresentation()
-    }
-
     func enqueueFinalTranslationRequests(
         provider: RealtimeTranslationProvider,
         sourceLanguage: SourceLanguageOption,

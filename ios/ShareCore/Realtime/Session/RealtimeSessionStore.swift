@@ -127,11 +127,6 @@ public final class RealtimeSessionStore: ObservableObject {
         @Published public internal(set) var isIPhoneAudioCaptureReady = false
     #endif
 
-    public var audioLevelFraction: Double {
-        guard let audioLevel else { return 0 }
-        return min(max((Double(audioLevel) + 60) / 60, 0), 1)
-    }
-
     public var hasRequiredLanguageSelection: Bool {
         return RealtimeSetupPromptRequirement.hasRequiredLanguageSelection(
             sourceLanguage: preferences.realtimeSourceLanguage,
@@ -933,10 +928,6 @@ public final class RealtimeSessionStore: ObservableObject {
     /// Lets the next start show the system Apple Translate download prompt for a missing language pack.
     public func allowAppleTranslationDownloadOnNextStart() {
         allowsAppleTranslationDownloadPromptOnNextStart = true
-    }
-
-    public func cycleCaptionDisplayMode() {
-        captionDisplayMode = captionDisplayMode.next
     }
 
     public func togglePaused() {

@@ -103,10 +103,6 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
         }
     }
 
-    public var resolvedLocale: Locale {
-        Locale(identifier: resolvedIdentifier())
-    }
-
     public static var appLanguageIdentifier: String {
         // In an extension context Bundle.main refers to the extension's own
         // bundle whose preferredLocalizations may differ from the host app

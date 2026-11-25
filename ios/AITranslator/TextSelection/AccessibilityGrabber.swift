@@ -56,15 +56,6 @@
             case unavailable
         }
 
-        /// Read the selected text from the frontmost application using the Accessibility API.
-        @MainActor
-        static func grabSelectedText(near clickPoint: CGPoint? = nil) -> String? {
-            if case let .text(text, _) = selectionState(near: clickPoint) {
-                return text
-            }
-            return nil
-        }
-
         /// Validates that the click occurred near the focused element to filter stale selections.
         @MainActor
         static func selectionState(near clickPoint: CGPoint? = nil) -> SelectionState {
