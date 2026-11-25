@@ -208,10 +208,10 @@ struct HistoryView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("History")
                             .font(.system(size: 32, weight: .bold))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                         Text("\(visibleCount) translations")
                             .font(.system(size: 16))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
                     Spacer()
                     if !records.isEmpty {

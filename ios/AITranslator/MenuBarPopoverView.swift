@@ -243,7 +243,7 @@
                     } label: {
                         Image(systemName: "macwindow.on.rectangle")
                             .font(.system(size: 14))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
@@ -263,7 +263,7 @@
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
@@ -294,11 +294,11 @@
             HStack(spacing: 4) {
                 Image(systemName: "keyboard")
                     .font(.system(size: 10))
-                    .foregroundColor(colors.textSecondary.opacity(0.8))
+                    .foregroundStyle(colors.textSecondary.opacity(0.8))
 
                 Text("Set a shortcut in Settings → Hotkeys")
                     .font(.system(size: 11))
-                    .foregroundColor(colors.textSecondary.opacity(0.8))
+                    .foregroundStyle(colors.textSecondary.opacity(0.8))
 
                 Spacer()
 
@@ -307,7 +307,7 @@
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(colors.textSecondary.opacity(0.6))
+                        .foregroundStyle(colors.textSecondary.opacity(0.6))
                         .frame(width: 18, height: 18)
                         .tlingoGlassCircle(
                             tint: colors.cardBackground.opacity(colorScheme == .dark ? 0.08 : 0.12),
@@ -345,14 +345,14 @@
 
                     Text(verbatim: "⌘↩")
                         .font(.system(size: 12))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
 
                     Button {
                         executeTranslation()
                     } label: {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(canTranslate ? .white : colors.textSecondary)
+                            .foregroundStyle(canTranslate ? .white : colors.textSecondary)
                             .frame(width: 28, height: 28)
                             .tlingoGlassCircle(canTranslate ? .prominent : .control, interactive: canTranslate)
                     }
@@ -380,7 +380,7 @@
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2")
                     .font(.system(size: 13))
-                    .foregroundColor(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
+                    .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }

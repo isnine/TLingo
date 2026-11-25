@@ -374,11 +374,11 @@ public struct ModelSelectionList: View {
                         .minimumScaleFactor(0.85)
                 }
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(colors.textSecondary.opacity(0.6))
+                    .foregroundStyle(colors.textSecondary.opacity(0.6))
                     .rotationEffect(.degrees(showInstalledLanguages ? 180 : 0))
             }
             .padding(.vertical, 6)
@@ -397,10 +397,10 @@ public struct ModelSelectionList: View {
             HStack(spacing: 8) {
                 Text(language.nativeName)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                 Text(language.englishName)
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Spacer()
             }
             .padding(.leading, Self.dividerLeadingPadding)
@@ -420,7 +420,7 @@ public struct ModelSelectionList: View {
                 Text("How to Download More Languages")
                     .font(.system(size: 14, weight: .medium))
             }
-            .foregroundColor(colors.accent)
+            .foregroundStyle(colors.accent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .contentShape(Rectangle())
@@ -434,7 +434,7 @@ public struct ModelSelectionList: View {
         } label: {
             Text("Upgrade")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(
@@ -449,10 +449,10 @@ public struct ModelSelectionList: View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 28))
-                .foregroundColor(colors.error)
+                .foregroundStyle(colors.error)
             Text(message)
                 .font(.system(size: 14))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .multilineTextAlignment(.center)
             Button("Retry") {
                 Task { await loadCloudModels() }

@@ -103,14 +103,14 @@ private struct PaywallOnboardingPageView: View {
             VStack(spacing: 8) {
                 Text(page.title)
                     .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.82)
 
                 Text(page.subtitle)
                     .font(.system(size: 15))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
             }
@@ -120,11 +120,11 @@ private struct PaywallOnboardingPageView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .accessibilityHidden(true)
                         Text(page.bullets[index])
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                     }
                 }
             }

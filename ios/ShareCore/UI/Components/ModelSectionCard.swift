@@ -57,10 +57,10 @@ public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(tint ?? colors.textSecondary)
+                .foregroundStyle(tint ?? colors.textSecondary)
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(tint ?? colors.textSecondary)
+                .foregroundStyle(tint ?? colors.textSecondary)
                 .textCase(.uppercase)
             headerAccessory()
         }
@@ -103,10 +103,10 @@ public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
             HStack(spacing: 8) {
                 Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(colors.textSecondary.opacity(0.55))
+                    .foregroundStyle(colors.textSecondary.opacity(0.55))
                 Text("\(count) more models")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Spacer()
             }
             .padding(.horizontal, 16)

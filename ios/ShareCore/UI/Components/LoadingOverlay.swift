@@ -34,7 +34,7 @@ public struct LoadingOverlay: View {
                     .controlSize(.regular)
                 Text(message)
                     .font(messageFont)
-                    .foregroundColor(textColor)
+                    .foregroundStyle(textColor)
             }
         }
         .modifier(IgnoresSafeAreaModifier(enabled: ignoresSafeArea))

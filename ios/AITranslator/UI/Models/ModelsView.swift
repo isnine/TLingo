@@ -64,10 +64,10 @@ struct ModelsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Models")
                 .font(.system(size: 32, weight: .bold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             Text("Select models to use for translation")
                 .font(.system(size: 16))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
     }
 
@@ -80,20 +80,20 @@ struct ModelsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 20))
-                    .foregroundColor(colors.success)
+                    .foregroundStyle(colors.success)
                 Text("Powered by Built-in Cloud - No API key required")
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary.opacity(0.6))
+                        .foregroundStyle(colors.textSecondary.opacity(0.6))
                     Text("Your data is encrypted in transit. Processing is subject to each provider's privacy policy.")
                         .font(.system(size: 12))
-                        .foregroundColor(colors.textSecondary.opacity(0.8))
+                        .foregroundStyle(colors.textSecondary.opacity(0.8))
                 }
 
                 Link(destination: Self.privacyPolicyURL) {

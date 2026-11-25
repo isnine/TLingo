@@ -80,7 +80,7 @@ public struct ConversationContentView: View {
                 header
 
                 Divider()
-                    .foregroundColor(colors.divider)
+                    .foregroundStyle(colors.divider)
             }
 
             messageList
@@ -206,14 +206,14 @@ public struct ConversationContentView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
             }
 
             Text(viewModel.action.displayName)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .lineLimit(1)
 
             Spacer()
@@ -224,7 +224,7 @@ public struct ConversationContentView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -334,10 +334,10 @@ public struct ConversationContentView: View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 12))
-                .foregroundColor(colors.error)
+                .foregroundStyle(colors.error)
             Text(message)
                 .font(.system(size: 13))
-                .foregroundColor(colors.error)
+                .foregroundStyle(colors.error)
                 .lineLimit(2)
             Spacer()
             Button {
@@ -345,7 +345,7 @@ public struct ConversationContentView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             .buttonStyle(.plain)
         }

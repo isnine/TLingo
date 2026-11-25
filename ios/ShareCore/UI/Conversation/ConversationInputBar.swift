@@ -146,7 +146,7 @@ public struct ConversationInputBar: View {
                 if text.isEmpty {
                     Text(placeholder)
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.top, 8)
                         .padding(.leading, 4)
                 }
@@ -182,7 +182,7 @@ public struct ConversationInputBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 15, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .frame(width: 40, height: 40)
                 .tlingoGlassCircle(.control, interactive: true)
         }
@@ -218,7 +218,7 @@ public struct ConversationInputBar: View {
                     .font(.system(size: 7, weight: .semibold))
                     .opacity(0.65)
             }
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
             .frame(width: 132, alignment: .trailing)
             .frame(minHeight: 32)
             .contentShape(Rectangle())
@@ -289,7 +289,7 @@ public struct ConversationInputBar: View {
             Button(action: onStop) {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.onAccent)
+                    .foregroundStyle(colors.onAccent)
                     .frame(width: 32, height: 32)
                     .tlingoGlassCircle(.destructive, interactive: true)
             }
@@ -298,7 +298,7 @@ public struct ConversationInputBar: View {
             Button(action: onSend) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
+                    .foregroundStyle(canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
                     .frame(width: 32, height: 32)
                     .tlingoGlassCircle(canSend ? .prominent : .control, interactive: canSend)
             }

@@ -104,7 +104,7 @@ struct PaywallView: View {
                             } label: {
                                 Text("Continue Free")
                                     .font(.system(size: 15, weight: .medium))
-                                    .foregroundColor(colors.textSecondary)
+                                    .foregroundStyle(colors.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 44)
                             }
@@ -193,7 +193,7 @@ struct PaywallView: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(colors.textSecondary.opacity(0.6))
+                .foregroundStyle(colors.textSecondary.opacity(0.6))
                 .frame(width: 32, height: 32)
                 .tlingoGlassCircle(.control, interactive: true)
         }
@@ -242,7 +242,7 @@ struct PaywallHero: View {
                     : "Premium Active"
             )
             .font(.system(size: 28, weight: .bold))
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
 
             Text(
                 hasUpgradeOptions
@@ -254,7 +254,7 @@ struct PaywallHero: View {
                     : "Thank you for your support!"
             )
             .font(.system(size: 16))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .multilineTextAlignment(alignment == .leading ? .leading : .center)
         }
         .padding(.top, 8)
@@ -294,16 +294,16 @@ struct PaywallFeatures: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                 Text(description)
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
         }
     }
@@ -376,11 +376,11 @@ struct CelebrationOverlay: View {
 
                 Text(title)
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .multilineTextAlignment(.center)
                 Text(subtitle)
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 28)

@@ -203,7 +203,7 @@ struct RealtimeHistoryDetailContent: View {
             HStack(spacing: 8) {
                 Text(currentSession.metaLine)
                     .font(.system(size: 12))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
 
                 Spacer()
 
@@ -1331,7 +1331,7 @@ private struct RealtimeTranscriptRow: View {
         Text(sideLabel)
             .font(.system(size: 11, weight: .semibold, design: .monospaced))
             .monospacedDigit()
-            .foregroundColor(isActive ? colors.accent : colors.textSecondary.opacity(isBubble ? 1 : 0.8))
+            .foregroundStyle(isActive ? colors.accent : colors.textSecondary.opacity(isBubble ? 1 : 0.8))
             .frame(
                 width: isBubble ? 82 : 42,
                 alignment: alignment == .trailing ? .leading : .trailing

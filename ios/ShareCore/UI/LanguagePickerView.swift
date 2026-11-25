@@ -357,7 +357,7 @@ public struct LanguagePickerView: View {
     private var emptySearchState: some View {
         Text("No languages found")
             .font(.system(size: 14, weight: .medium))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
     }

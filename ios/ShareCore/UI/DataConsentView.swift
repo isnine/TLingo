@@ -31,27 +31,27 @@ public struct DataConsentView: View {
             // Icon
             Image(systemName: "hand.raised.fill")
                 .font(.system(size: 36))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .padding(.top, 24)
 
             // Title
             Text("Data Sharing Notice")
                 .font(.title3.bold())
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
 
             // Description
             VStack(alignment: .leading, spacing: 10) {
                 Text("Cloud models send text and images to their provider, sometimes through TLingo's servers:")
                     .font(.subheadline)
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
 
                 Text(verbatim: "Microsoft Azure · Google · DeepSeek · OpenRouter · AICODE007 · Apple Private Cloud Compute")
                     .font(.subheadline.bold())
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
 
                 Text("Cloud connections are encrypted. Provider privacy policies apply. On-device translation stays on your Mac.")
                     .font(.subheadline)
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             .padding(.horizontal, 24)
             .multilineTextAlignment(.leading)
@@ -88,7 +88,7 @@ public struct DataConsentView: View {
                 } label: {
                     Text("Decline")
                         .font(.subheadline)
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
             }

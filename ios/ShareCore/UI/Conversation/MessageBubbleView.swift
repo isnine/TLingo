@@ -35,7 +35,7 @@ public struct MessageBubbleView: View {
     private var systemBubble: some View {
         Text(message.content)
             .font(.system(size: 12))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .lineLimit(isSystemExpanded ? nil : 1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,7 +94,7 @@ public struct MessageBubbleView: View {
                         } label: {
                             Image(systemName: isSpeakingThis ? "stop.fill" : "speaker.wave.2.fill")
                                 .font(.system(size: 11))
-                                .foregroundColor(isSpeakingThis ? colors.error : colors.textSecondary)
+                                .foregroundStyle(isSpeakingThis ? colors.error : colors.textSecondary)
                         }
                         .buttonStyle(.plain)
                         .help(isSpeakingThis ? "Stop Speaking" : "Speak")
@@ -105,7 +105,7 @@ public struct MessageBubbleView: View {
                         } label: {
                             Image(systemName: "doc.on.doc")
                                 .font(.system(size: 11))
-                                .foregroundColor(colors.textSecondary)
+                                .foregroundStyle(colors.textSecondary)
                         }
                         .buttonStyle(.plain)
                         .help("Copy")

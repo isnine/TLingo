@@ -307,7 +307,7 @@ public struct LanguageSwitcherView: View {
     private var appLanguageLabel: some View {
         Text(String(localized: "Explanation language follows app language"))
             .font(textFont)
-            .foregroundColor(resolvedColor.opacity(0.7))
+            .foregroundStyle(resolvedColor.opacity(0.7))
             .lineLimit(1)
             .frame(height: chipHeight)
     }
@@ -315,7 +315,7 @@ public struct LanguageSwitcherView: View {
     private var autoDetectLabel: some View {
         Text(String(localized: "Language chosen by AI"))
             .font(textFont)
-            .foregroundColor(resolvedColor.opacity(0.7))
+            .foregroundStyle(resolvedColor.opacity(0.7))
             .lineLimit(1)
             .frame(height: chipHeight)
     }
@@ -325,7 +325,7 @@ public struct LanguageSwitcherView: View {
     private func baseLabel(_ text: String, foregroundColor: Color? = nil) -> some View {
         Text(text)
             .font(textFont)
-            .foregroundColor(foregroundColor ?? resolvedColor)
+            .foregroundStyle(foregroundColor ?? resolvedColor)
             .lineLimit(1)
     }
 
@@ -342,7 +342,7 @@ public struct LanguageSwitcherView: View {
     private var chevron: some View {
         Image(systemName: "chevron.up.chevron.down")
             .font(chevronFont)
-            .foregroundColor(resolvedColor.opacity(0.6))
+            .foregroundStyle(resolvedColor.opacity(0.6))
     }
 
     // MARK: - Directional layout: [Auto ▾] → [日本語 ▾]
@@ -374,7 +374,7 @@ public struct LanguageSwitcherView: View {
         } label: {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: usesCompactMetrics ? 12 : 16, weight: .medium))
-                .foregroundColor(resolvedColor)
+                .foregroundStyle(resolvedColor)
                 .frame(width: directionalIconWidth, height: chipHeight)
                 .contentShape(Rectangle())
         }

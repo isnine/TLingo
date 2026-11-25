@@ -564,13 +564,13 @@
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
                     Text("Translate without leaving the app you're in")
                         .font(.system(size: Constants.FontSize.introTitle, weight: .bold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text("Select text anywhere and translate it from the text menu.")
                         .font(.system(size: Constants.FontSize.body))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(Constants.Layout.bodyLineSpacing)
                         .fixedSize(horizontal: false, vertical: true)
@@ -594,7 +594,7 @@
                 VStack(spacing: Constants.Layout.settingsTitleSpacing) {
                     Text("Choose TLingo in Settings")
                         .font(.system(size: Constants.FontSize.pageTitle, weight: .bold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .multilineTextAlignment(.center)
 
                     VStack(alignment: .leading, spacing: Constants.Layout.setupStepsSpacing) {
@@ -623,12 +623,12 @@
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
                     Text("Translate this sentence now")
                         .font(.system(size: Constants.FontSize.pageTitle, weight: .bold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .multilineTextAlignment(.center)
 
                     Text("Select this sentence, then tap Translate from the text menu.")
                         .font(.system(size: Constants.FontSize.body))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(Constants.Layout.bodyLineSpacing)
                 }
@@ -663,12 +663,12 @@
                         onFinished(.dismissed)
                     }
                     .font(.system(size: Constants.FontSize.caption, weight: .semibold))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                     .buttonStyle(.plain)
                     .transition(.opacity)
                 }
             }
-            .foregroundColor(hasCompletedTrial ? colors.success : colors.textSecondary)
+            .foregroundStyle(hasCompletedTrial ? colors.success : colors.textSecondary)
         }
 
         private var successPage: some View {
@@ -684,12 +684,12 @@
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
                     Text("You're ready to translate")
                         .font(.system(size: Constants.FontSize.successTitle, weight: .bold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .multilineTextAlignment(.center)
 
                     Text("Translate selected text without copying and pasting. Try checking grammar with premium models.")
                         .font(.system(size: Constants.FontSize.body))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(Constants.Layout.bodyLineSpacing)
                 }
@@ -737,7 +737,7 @@
                     .scaleEffect(0.85)
                 Text("Loading models…")
                     .font(.system(size: Constants.FontSize.caption, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Constants.Premium.rowHorizontalPadding)
@@ -762,18 +762,18 @@
             VStack(spacing: Constants.Layout.textBlockSpacing) {
                 Text("Try Grammar Check")
                     .font(.system(size: Constants.FontSize.pageTitle, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .multilineTextAlignment(.center)
 
                 Text("Select the text below, then tap Translate from the text menu.")
                     .font(.system(size: Constants.FontSize.body))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(Constants.Layout.bodyLineSpacing)
 
                 Text("See how premium models correct grammar mistakes and explain the changes.")
                     .font(.system(size: Constants.FontSize.body))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(Constants.Layout.bodyLineSpacing)
             }
@@ -826,12 +826,12 @@
                 VStack(spacing: Constants.Layout.textBlockSpacing) {
                     Text(trialOfferHeadline)
                         .font(.system(size: Constants.FontSize.successTitle, weight: .bold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .multilineTextAlignment(.center)
 
                     Text(trialSubtitle)
                         .font(.system(size: Constants.FontSize.body))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(Constants.Layout.bodyLineSpacing)
                 }
@@ -857,11 +857,11 @@
                 HStack(alignment: .top, spacing: Constants.Layout.benefitRowSpacing) {
                     Image(systemName: "bell.badge")
                         .font(.system(size: Constants.FontSize.benefitIcon, weight: .semibold))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                         .frame(width: Constants.Layout.benefitIconSize, height: Constants.Layout.benefitIconSize)
                     Text("Remind me before the trial ends, so I can cancel in time.")
                         .font(.system(size: Constants.FontSize.caption, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -881,7 +881,7 @@
                 if let dateText = options.first(where: { $0.daysBefore == selectedReminderDaysBefore })?.dateText {
                     Text("We'll remind you on \(dateText).")
                         .font(.system(size: Constants.FontSize.small, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
             }
             .padding(Constants.Layout.cardPadding)
@@ -1269,7 +1269,7 @@
                     Link("Privacy Policy", destination: Self.privacyPolicyURL)
                 }
                 .font(.system(size: Constants.FontSize.small))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
 
                 let renewalText = String(localized: "Subscriptions renew automatically.")
                 let cancellationText = String(
@@ -1277,7 +1277,7 @@
                 )
                 Text("\(renewalText) \(cancellationText)")
                     .font(.system(size: Constants.FontSize.small))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.top, 4)
@@ -1291,7 +1291,7 @@
             Button(action: action) {
                 Text(title)
                     .font(.system(size: Constants.FontSize.primaryButton, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: Constants.Layout.primaryButtonHeight)
                     .background(
@@ -1307,7 +1307,7 @@
             Button(action: action) {
                 Text(title)
                     .font(.system(size: Constants.FontSize.secondaryButton, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: Constants.Layout.secondaryButtonHeight)
             }
@@ -1354,13 +1354,13 @@
             HStack(alignment: .top, spacing: Constants.Layout.setupStepSpacing) {
                 Text("\(number)")
                     .font(.system(size: Constants.FontSize.small, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .frame(width: Constants.Layout.stepBadgeSize, height: Constants.Layout.stepBadgeSize)
                     .background(Circle().fill(colors.accent))
 
                 Text(text)
                     .font(.system(size: Constants.FontSize.caption, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)

@@ -37,14 +37,14 @@ struct SatisfactionPromptView: View {
         VStack(spacing: 12) {
             Text("Was TLingo helpful today?")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 10) {
                 Button(action: onSatisfied) {
                     Label("Love it", systemImage: "heart.fill")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .tlingoGlassCapsule(
@@ -57,7 +57,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onFeedback) {
                     Label("Feedback", systemImage: "envelope")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .tlingoGlassCapsule(.chrome, interactive: true)
@@ -67,7 +67,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onDismiss) {
                     Text("Later")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .tlingoGlassCapsule(.control, interactive: true)
@@ -91,17 +91,17 @@ struct SatisfactionPromptView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "heart.text.square.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                     .frame(width: 28, height: 28)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Was TLingo helpful today?")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
 
                     Text("Share quick feedback so the translation experience keeps improving.")
                         .font(.system(size: 13))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -110,7 +110,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .frame(width: 28, height: 28)
                         .background(
                             Circle()
@@ -125,7 +125,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onSatisfied) {
                     Label("Love it", systemImage: "heart.fill")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.onAccent)
+                        .foregroundStyle(colors.onAccent)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(
@@ -138,7 +138,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onFeedback) {
                     Label("Feedback", systemImage: "envelope")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(
@@ -155,7 +155,7 @@ struct SatisfactionPromptView: View {
                 Button(action: onDismiss) {
                     Text("Later")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
                 }

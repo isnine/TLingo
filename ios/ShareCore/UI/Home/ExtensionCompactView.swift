@@ -151,7 +151,7 @@
                     Text("Open in TLingo", comment: "Button in extension to open selected text in the main app")
                         .font(.system(size: 14, weight: .medium))
                 }
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(

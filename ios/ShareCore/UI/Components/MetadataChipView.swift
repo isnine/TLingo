@@ -27,7 +27,7 @@ public struct MetadataChipView: View {
             Text(text)
                 .font(.system(size: 12))
         }
-        .foregroundColor(isPrimary ? colors.onAccent : colors.textSecondary)
+        .foregroundStyle(isPrimary ? colors.onAccent : colors.textSecondary)
         .padding(.horizontal, TLingoSpacing.xs)
         .padding(.vertical, TLingoSpacing.xxs)
         .background(isPrimary ? colors.accentFill : colors.chipSecondaryBackground)

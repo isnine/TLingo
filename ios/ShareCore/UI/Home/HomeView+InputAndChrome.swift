@@ -22,7 +22,7 @@ extension HomeView {
                     Button(action: onShowSidebarTap) {
                         Image(systemName: "sidebar.left")
                             .font(.system(size: 20))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Show Sidebar")
@@ -32,7 +32,7 @@ extension HomeView {
 
             Text("TLingo")
                 .font(.system(size: 28, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             Spacer()
             #if !os(macOS)
                 HStack(spacing: 18) {
@@ -40,7 +40,7 @@ extension HomeView {
                         Button(action: onHistoryTap) {
                             Image(systemName: "clock.arrow.circlepath")
                                 .font(.system(size: 20))
-                                .foregroundColor(colors.textPrimary)
+                                .foregroundStyle(colors.textPrimary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("History")
@@ -51,7 +51,7 @@ extension HomeView {
                         Button(action: onSettingsTap) {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 20))
-                                .foregroundColor(colors.textPrimary)
+                                .foregroundStyle(colors.textPrimary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Settings")
@@ -182,7 +182,7 @@ extension HomeView {
                     .tlingoGlassCapsule(.control, interactive: true)
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             }
 
             if !isCollapsed {
@@ -221,7 +221,7 @@ extension HomeView {
                                     .minimumScaleFactor(0.75)
                             }
                             .buttonStyle(.plain)
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .accessibilityLabel(Text("Translate to \(alternative.primaryLabel)"))
                             .accessibilityIdentifier("language_switcher_alternative_target")
                         }
@@ -338,7 +338,7 @@ extension HomeView {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8, weight: .semibold))
             }
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
             .padding(.horizontal, 10)
             .frame(height: 28)
             .tlingoGlassCapsule(.control, interactive: true)
@@ -360,7 +360,7 @@ extension HomeView {
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 8, weight: .semibold))
         }
-        .foregroundColor(colors.textPrimary)
+        .foregroundStyle(colors.textPrimary)
         .frame(width: usesPhoneComposerChrome ? nil : 170, alignment: .trailing)
         .frame(minHeight: 32)
         .contentShape(Rectangle())
@@ -442,7 +442,7 @@ extension HomeView {
         #if os(macOS)
             Image(systemName: "arrow.up")
                 .font(.system(size: 14, weight: .bold))
-                .foregroundColor(viewModel.canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
+                .foregroundStyle(viewModel.canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
                 .frame(width: 32, height: 32)
                 .tlingoGlassCircle(viewModel.canSend ? .prominent : .control, interactive: viewModel.canSend)
         #else
@@ -499,7 +499,7 @@ extension HomeView {
             HStack(spacing: 12) {
                 Text(displayText.isEmpty ? viewModel.inputPlaceholder : displayText)
                     .font(.system(size: 15))
-                    .foregroundColor(displayText.isEmpty ? colors.textSecondary : colors.textPrimary)
+                    .foregroundStyle(displayText.isEmpty ? colors.textSecondary : colors.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
@@ -507,7 +507,7 @@ extension HomeView {
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -528,7 +528,7 @@ extension HomeView {
                 #if !os(macOS)
                     if viewModel.inputText.isEmpty {
                         Text(viewModel.inputPlaceholder)
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .padding(.horizontal, 16)
                             .padding(.top, 16)
                     }
@@ -804,7 +804,7 @@ extension HomeView {
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 9, weight: .semibold))
                     }
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home_match_fallback_change")
@@ -824,7 +824,7 @@ extension HomeView {
                 }
             }
             .font(.system(size: 13))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .padding(.horizontal, 4)
         }
     #endif
@@ -845,7 +845,7 @@ extension HomeView {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                 }
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
             }
             #if os(macOS)
             .menuStyle(.borderlessButton)
@@ -854,7 +854,7 @@ extension HomeView {
             .accessibilityIdentifier("home_word_lookup_options")
         }
         .font(.system(size: 13))
-        .foregroundColor(colors.textSecondary)
+        .foregroundStyle(colors.textSecondary)
         .padding(.horizontal, 4)
         .accessibilityIdentifier("home_word_lookup_fallback_hint")
     }

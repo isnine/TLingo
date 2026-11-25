@@ -332,7 +332,7 @@ private struct ResultCardSnapshotContent: View {
                 Spacer(minLength: 0)
 
                 Divider()
-                    .foregroundColor(colors.divider)
+                    .foregroundStyle(colors.divider)
 
                 ConversationInputSnapshotBar()
             }
@@ -351,7 +351,7 @@ private struct ResultCardSnapshotContent: View {
             HStack(spacing: 8) {
                 Image(systemName: "plus")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(colors.cardBackground.opacity(colorScheme == .dark ? 0.16 : 0.72)))
                     .overlay(Circle().stroke(colors.divider, lineWidth: 1))
@@ -359,13 +359,13 @@ private struct ResultCardSnapshotContent: View {
                 HStack(spacing: 4) {
                     Text("Ask for follow-up changes")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary.opacity(0.75))
+                        .foregroundStyle(colors.textSecondary.opacity(0.75))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 12)
 
                     Image(systemName: "arrow.up")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(colors.textSecondary.opacity(0.45))
+                        .foregroundStyle(colors.textSecondary.opacity(0.45))
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(colors.chipSecondaryBackground.opacity(0.45)))
                         .padding(4)

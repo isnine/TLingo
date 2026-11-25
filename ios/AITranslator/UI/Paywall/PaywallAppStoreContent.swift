@@ -186,12 +186,12 @@ struct PaywallAppStoreContent: View {
                     HStack(spacing: 6) {
                         Text(title)
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
 
                         if let badge {
                             Text(badge)
                                 .font(.system(size: 9, weight: .heavy))
-                                .foregroundColor(.white)
+                                .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(
@@ -208,12 +208,12 @@ struct PaywallAppStoreContent: View {
 
                     Text(subtitle)
                         .font(.system(size: 13))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
 
                     if let trialText {
                         Text("Includes \(trialText) free trial")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                     }
                 }
 
@@ -222,11 +222,11 @@ struct PaywallAppStoreContent: View {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(priceLabel)
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                     if let periodLabel {
                         Text(periodLabel)
                             .font(.system(size: 11))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
                 }
             }
@@ -270,7 +270,7 @@ struct PaywallAppStoreContent: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .foregroundColor(hasSelection ? .white : colors.textSecondary.opacity(0.55))
+            .foregroundStyle(hasSelection ? .white : colors.textSecondary.opacity(0.55))
             .tlingoGlassSurface(hasSelection ? .prominent : .control, cornerRadius: 15, interactive: hasSelection && !storeManager.isPurchasing)
         }
         .buttonStyle(.plain)
@@ -285,15 +285,15 @@ struct PaywallAppStoreContent: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 44))
-                .foregroundColor(.green)
+                .foregroundStyle(.green)
 
             Text("You have the best plan")
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
 
             Text(entitlement.state.settingsSubtitle)
                 .font(.system(size: 15))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 32)
@@ -315,13 +315,13 @@ struct PaywallAppStoreContent: View {
             HStack(spacing: 4) {
                 Text("Already purchased in the App Store?")
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Button {
                     Task { await storeManager.restorePurchases() }
                 } label: {
                     Text("Restore")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.blue)
                         .underline()
                 }
                 .buttonStyle(.plain)
@@ -332,11 +332,11 @@ struct PaywallAppStoreContent: View {
                 Link("Privacy Policy", destination: Self.privacyPolicyURL)
             }
             .font(.system(size: 11))
-            .foregroundColor(colors.textSecondary.opacity(0.6))
+            .foregroundStyle(colors.textSecondary.opacity(0.6))
 
             Text(disclosureText)
                 .font(.system(size: 11))
-                .foregroundColor(colors.textSecondary.opacity(0.6))
+                .foregroundStyle(colors.textSecondary.opacity(0.6))
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 28)

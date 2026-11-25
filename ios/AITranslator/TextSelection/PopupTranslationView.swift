@@ -84,7 +84,7 @@
             HStack(alignment: .center, spacing: 8) {
                 Text(viewModel.inputText)
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .textSelection(.enabled)
@@ -107,7 +107,7 @@
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 11))
-                    .foregroundColor(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
+                    .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
             }
             .buttonStyle(.plain)
             .help(viewModel.isSpeakingInputText ? "Stop speaking" : "Speak text")

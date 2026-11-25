@@ -34,7 +34,7 @@ struct VoicePickerView: View {
             VStack(spacing: 0) {
                 Text("Select Voice")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 12)
 
@@ -55,7 +55,7 @@ struct VoicePickerView: View {
                         isPresented = false
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(
@@ -127,7 +127,7 @@ struct VoicePickerView: View {
                 .scaleEffect(1.2)
             Text("Loading voices...")
                 .font(.system(size: 14))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -166,11 +166,11 @@ struct VoicePickerView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(voice.name)
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                         if voice.isDefault {
                             Text("Default")
                                 .font(.system(size: 12))
-                                .foregroundColor(colors.textSecondary)
+                                .foregroundStyle(colors.textSecondary)
                         }
                     }
 
@@ -179,7 +179,7 @@ struct VoicePickerView: View {
                     if isSelected {
                         Image(systemName: "checkmark")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                     }
                 }
                 .contentShape(Rectangle())
@@ -193,7 +193,7 @@ struct VoicePickerView: View {
             } label: {
                 Image(systemName: isPlaying ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 14))
-                    .foregroundColor(isPlaying ? .red : colors.accent)
+                    .foregroundStyle(isPlaying ? .red : colors.accent)
                     .frame(width: 32, height: 32)
                     .background(
                         Circle()

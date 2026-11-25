@@ -818,10 +818,10 @@ struct ConfigurationEditorView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(configInfo.name)
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                         Text("Edit JSON configuration")
                             .font(.system(size: 13))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
 
                     Spacer()
@@ -834,13 +834,13 @@ struct ConfigurationEditorView: View {
                                 .font(.system(size: 13))
                         }
                         .buttonStyle(.plain)
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
 
                         Button("Cancel") {
                             handleCancel()
                         }
                         .buttonStyle(.plain)
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(
@@ -852,7 +852,7 @@ struct ConfigurationEditorView: View {
                             validateAndSave()
                         }
                         .buttonStyle(.plain)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(

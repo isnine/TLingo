@@ -52,7 +52,7 @@ struct StyledDiffView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label(title, systemImage: systemImage)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
 
                 Text(text)
                     .font(fontLibrary.style.font(size: 14))

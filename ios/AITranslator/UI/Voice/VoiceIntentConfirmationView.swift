@@ -50,10 +50,10 @@ struct VoiceIntentConfirmationView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("I understand you want:", comment: "AI intent confirmation header")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             Text(transcript)
                 .font(.system(size: 14))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .lineLimit(3)
         }
     }
@@ -63,7 +63,7 @@ struct VoiceIntentConfirmationView: View {
             ProgressView()
             Text("Generating options...", comment: "Loading AI options")
                 .font(.system(size: 14))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -73,7 +73,7 @@ struct VoiceIntentConfirmationView: View {
         VStack(spacing: 16) {
             Text(message)
                 .font(.system(size: 14))
-                .foregroundColor(colors.error)
+                .foregroundStyle(colors.error)
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 12) {
@@ -82,7 +82,7 @@ struct VoiceIntentConfirmationView: View {
                 } label: {
                     Text("Retry", comment: "Retry fetching options")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
 
@@ -91,7 +91,7 @@ struct VoiceIntentConfirmationView: View {
                 } label: {
                     Text("Create Manually", comment: "Fall back to manual creation")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -104,7 +104,7 @@ struct VoiceIntentConfirmationView: View {
         VStack(spacing: 10) {
             Text("Choose the best match:", comment: "Option selection prompt")
                 .font(.system(size: 14))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
 
             ForEach(options) { option in
                 optionCard(option)
@@ -126,17 +126,17 @@ struct VoiceIntentConfirmationView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(option.title)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                     Text(option.description)
                         .font(.system(size: 13))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
 
                 Spacer()
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
-                    .foregroundColor(isSelected ? colors.accent : colors.textSecondary.opacity(0.5))
+                    .foregroundStyle(isSelected ? colors.accent : colors.textSecondary.opacity(0.5))
             }
             .padding(16)
             .background(
@@ -164,17 +164,17 @@ struct VoiceIntentConfirmationView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Custom Description", comment: "Custom input option title")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(colors.textPrimary)
+                            .foregroundStyle(colors.textPrimary)
                         Text("Describe what you want in your own words", comment: "Custom input option hint")
                             .font(.system(size: 13))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
 
                     Spacer()
 
                     Image(systemName: isCustomSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 20))
-                        .foregroundColor(isCustomSelected ? colors.accent : colors.textSecondary.opacity(0.5))
+                        .foregroundStyle(isCustomSelected ? colors.accent : colors.textSecondary.opacity(0.5))
                 }
             }
             .buttonStyle(.plain)
@@ -187,7 +187,7 @@ struct VoiceIntentConfirmationView: View {
                 )
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .lineLimit(3 ... 6)
                 .padding(12)
                 .background(
@@ -234,7 +234,7 @@ struct VoiceIntentConfirmationView: View {
                 }
             }
             .font(.system(size: 16, weight: .semibold))
-            .foregroundColor(.white)
+            .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(

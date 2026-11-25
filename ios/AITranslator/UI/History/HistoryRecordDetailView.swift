@@ -321,7 +321,7 @@ struct HistoryRecordDetailView: View {
 
             Text(currentRecord.timestamp.formatted(date: .abbreviated, time: .shortened))
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
     }
 
@@ -331,14 +331,14 @@ struct HistoryRecordDetailView: View {
             HStack(spacing: 8) {
                 Label("Source", systemImage: "text.quote")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Spacer()
                 Button {
                     PasteboardHelper.copy(currentRecord.sourceText)
                 } label: {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -406,16 +406,16 @@ private struct HistoryResultCard: View {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "cpu")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(result.modelDisplayName.isEmpty ? String(localized: "Result") : result.modelDisplayName)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                     if let duration = durationText {
                         Text(duration)
                             .font(.system(size: 12))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
                 }
 
@@ -440,7 +440,7 @@ private struct HistoryResultCard: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.system(size: 16))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)

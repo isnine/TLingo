@@ -186,7 +186,7 @@ struct ResultContentView: View {
             HStack(spacing: 6) {
                 Text(isUnsupported ? String(localized: "Not Supported") : String(localized: "Request Failed"))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(isUnsupported ? colors.textSecondary : colors.error)
+                    .foregroundStyle(isUnsupported ? colors.textSecondary : colors.error)
 
                 if let onInspectRequest {
                     debugRequestDetailsButton(onInspectRequest: onInspectRequest)
@@ -196,7 +196,7 @@ struct ResultContentView: View {
             }
             Text(message)
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .textSelection(.enabled)
         }
     }
@@ -208,7 +208,7 @@ struct ResultContentView: View {
         } label: {
             Image(systemName: "exclamationmark.circle")
                 .font(.system(size: 12))
-                .foregroundColor(colors.error)
+                .foregroundStyle(colors.error)
         }
         .buttonStyle(.plain)
     }
@@ -221,7 +221,7 @@ struct ResultContentView: View {
             } label: {
                 Image(systemName: "exclamationmark.circle")
                     .font(.system(size: 12))
-                    .foregroundColor(colors.error)
+                    .foregroundStyle(colors.error)
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showingErrorDetails) {
@@ -233,7 +233,7 @@ struct ResultContentView: View {
             } label: {
                 Image(systemName: "exclamationmark.circle")
                     .font(.system(size: 12))
-                    .foregroundColor(colors.error)
+                    .foregroundStyle(colors.error)
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $showingErrorDetails) {
@@ -353,11 +353,11 @@ struct ResultBottomInfoBar: View {
             if showModelName {
                 Text(run.modelDisplayName)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             AnimatedEllipsis()
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             Spacer()
         }
     }
@@ -371,11 +371,11 @@ struct ResultBottomInfoBar: View {
             if showModelName {
                 Text(run.modelDisplayName)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             AnimatedEllipsis()
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             Spacer()
             LiveTimer(start: start)
         }
@@ -384,19 +384,19 @@ struct ResultBottomInfoBar: View {
     private func successBar(copyText: String, supplementalTexts: [String], sentencePairs: [SentencePair]) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(colors.success)
+                .foregroundStyle(colors.success)
                 .font(.system(size: 13))
 
             if let duration = run.durationText {
                 Text(duration)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             if showModelName {
                 Text(run.modelDisplayName)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             Spacer()
@@ -423,19 +423,19 @@ struct ResultBottomInfoBar: View {
     private var failureBar: some View {
         HStack(spacing: 10) {
             Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
-                .foregroundColor(run.status.isUnsupported ? colors.textSecondary : colors.error)
+                .foregroundStyle(run.status.isUnsupported ? colors.textSecondary : colors.error)
                 .font(.system(size: 13))
 
             if let duration = run.durationText {
                 Text(duration)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             if showModelName {
                 Text(run.modelDisplayName)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             Spacer()
@@ -452,7 +452,7 @@ struct ResultBottomInfoBar: View {
                         }
                     }
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
             }
@@ -516,7 +516,7 @@ struct DiffToggleButton: View {
             } label: {
                 Image(systemName: isShowingDiff ? "eye.slash" : "eye")
                     .font(.system(size: 13))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
             }
             .buttonStyle(.plain)
             .help(isShowingDiff ? "Hide changes" : "Show changes")
@@ -539,7 +539,7 @@ struct CopyButton: View {
         } label: {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 13))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
         }
         .buttonStyle(.plain)
     }
@@ -559,7 +559,7 @@ struct ContinueChatButton: View {
         } label: {
             Image(systemName: "text.bubble")
                 .font(.system(size: 13))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
         }
         .buttonStyle(.plain)
         .help("Continue conversation")
@@ -584,7 +584,7 @@ struct ReplaceButton: View {
                 .font(.system(size: 12, weight: .medium))
         }
         .buttonStyle(.plain)
-        .foregroundColor(colors.accent)
+        .foregroundStyle(colors.accent)
     }
 }
 
@@ -608,7 +608,7 @@ struct SpeakButton: View {
         } label: {
             Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 13))
-                .foregroundColor(isSpeaking ? colors.error : colors.accent)
+                .foregroundStyle(isSpeaking ? colors.error : colors.accent)
         }
         .buttonStyle(.plain)
         .help(isSpeaking ? "Stop speaking" : "Speak text")
@@ -630,7 +630,7 @@ struct LiveTimer: View {
             let elapsed = timeline.date.timeIntervalSince(start)
             Text(String(format: "%.0fs", elapsed))
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
     }
 }
@@ -671,7 +671,7 @@ struct SuggestedActionChips: View {
                     } label: {
                         Text(action)
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .lineLimit(1)
                             .fixedSize()
                             .padding(.horizontal, 10)
@@ -707,12 +707,12 @@ struct SentencePairsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(pair.original)
                         .font(fontLibrary.style.font(size: 12))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .textSelection(.enabled)
                         .contentDirectionAware(pair.original)
                     Text(pair.translation)
                         .font(fontLibrary.style.font(size: 13))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .textSelection(.enabled)
                         .contentDirectionAware(pair.translation)
                 }
@@ -739,12 +739,12 @@ struct SentencePairsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Error Details")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
 
                 ScrollView {
                     Text(responseBody)
                         .font(.system(size: 12, design: .monospaced))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -766,7 +766,7 @@ struct SentencePairsView: View {
                 ScrollView {
                     Text(responseBody)
                         .font(.system(size: 14, design: .monospaced))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)

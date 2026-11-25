@@ -111,7 +111,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: subtitleFontSize))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .lineLimit(1)
                 }
             }
@@ -121,14 +121,14 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
     private var selectionIcon: some View {
         Image(systemName: isLocked ? "lock.fill" : (isSelected ? "checkmark.circle.fill" : "circle"))
             .font(.system(size: isLocked ? 18 : 22))
-            .foregroundColor(iconColor)
+            .foregroundStyle(iconColor)
     }
 
     private var titleLine: some View {
         ModelTagFlowLayout(spacing: titleSpacing) {
             Text(model.displayName)
                 .font(.system(size: titleFontSize, weight: .semibold))
-                .foregroundColor(titleColor)
+                .foregroundStyle(titleColor)
                 .fixedSize(horizontal: false, vertical: true)
 
             ForEach(Array(additionalBadges.enumerated()), id: \.offset) { _, badge in
@@ -142,7 +142,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
             if showsPremiumCrown, model.isPremium {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 10))
-                    .foregroundColor(.orange)
+                    .foregroundStyle(.orange)
             }
 
             if showsModelTags {
@@ -200,7 +200,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
     private func tag(_ title: String, color: Color, background: Color? = nil) -> some View {
         Text(title)
             .font(.system(size: style == .compact ? 10 : 11, weight: style == .compact ? .semibold : .medium))
-            .foregroundColor(color)
+            .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
