@@ -15,7 +15,7 @@
   ],
   "products" : [
     {
-      "displayPrice" : "19.99",
+      "displayPrice" : "34.99",
       "familyShareable" : false,
       "internalID" : "6764878436",
       "localizations" : [
@@ -27,6 +27,21 @@
       ],
       "productID" : "com.zanderwang.AITranslator.lifetime",
       "referenceName" : "Premium Lifetime",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "24.99",
+      "familyShareable" : false,
+      "internalID" : "6841254021",
+      "localizations" : [
+        {
+          "description" : "Unlock all premium features forever.",
+          "displayName" : "Premium Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.zanderwang.AITranslator.lifetime.offer",
+      "referenceName" : "Premium Lifetime Offer",
       "type" : "NonConsumable"
     }
   ],
@@ -62,7 +77,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "9.99",
+          "displayPrice" : "14.99",
           "familyShareable" : true,
           "groupNumber" : 1,
           "internalID" : "6758880948",
@@ -95,7 +110,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "1.99",
+          "displayPrice" : "4.99",
           "familyShareable" : false,
           "groupNumber" : 2,
           "internalID" : "6758881056",

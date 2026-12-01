@@ -109,7 +109,6 @@
             static let pollIntervalSeconds = 1
             static let skipRevealSecond = 8
             static let celebrationVisibleMs = 1400
-            static let reviewDelayMs = 500
         }
 
         enum GIF {
@@ -127,7 +126,6 @@
         let onFinished: (DefaultTranslationOnboardingOutcome) -> Void
 
         @Environment(\.colorScheme) private var colorScheme
-        @Environment(\.requestReview) private var requestReview
         @Environment(\.scenePhase) private var scenePhase
         @ObservedObject private var preferences = AppPreferences.shared
         @ObservedObject private var storeManager = StoreManager.shared
@@ -369,6 +367,7 @@
                     await loadTrialProduct()
                 }
             }
+            .debugPurchaseAlert(isEnabled: !showSubscriptionPaywall && trialSheetRequest == nil)
             .fullScreenCover(
                 isPresented: $showSubscriptionPaywall,
                 onDismiss: finishAfterSubscriptionPaywallDismissIfNeeded
@@ -1088,9 +1087,8 @@
             if isEligibleForFreeTrial {
                 scheduleSelectedReminders()
             }
-            // Reuse the success celebration + review prompt so an in-flow
-            // trial purchase gets the same confetti and rating ask as the
-            // "Start translating" path. celebrateThenFinish self-guards
+            // Reuse the success celebration so an in-flow trial purchase
+            // gets the same confetti as the "Start translating" path. celebrateThenFinish self-guards
             // against duplicate triggers, so the fullScreenCover paywall
             // route stays correct too.
             await celebrateThenFinish()
@@ -1162,7 +1160,11 @@
                     advanceToTryPremium()
                 }
                 secondaryButton("Start translating") {
-                    Task { await celebrateThenFinish() }
+                    if entitlement.isPro || storeManager.isPremium {
+                        Task { await celebrateThenFinish() }
+                    } else {
+                        advanceFromTryPremium()
+                    }
                 }
             case .tryPremium:
                 primaryButton("Continue") {
@@ -1179,6 +1181,9 @@
                 }
                 secondaryButton("View other subscription plans") {
                     showSubscriptionPaywall = true
+                }
+                secondaryButton("Not now") {
+                    onFinished(.dismissed)
                 }
                 trialLegalFooter
             }
@@ -1356,8 +1361,6 @@
             withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
                 showCelebration = false
             }
-            try? await Task.sleep(for: .milliseconds(Constants.Timing.reviewDelayMs))
-            requestReview()
             onFinished(.dismissed)
         }
     }

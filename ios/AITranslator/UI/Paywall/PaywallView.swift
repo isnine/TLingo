@@ -35,6 +35,9 @@ struct PaywallView: View {
 
     @State private var celebrate = false
     @State private var didCelebrate = false
+    #if os(iOS)
+        @State private var lifetimeExitOffer: LifetimeExitOfferPresentation?
+    #endif
 
     init(
         context: PaywallPresentationContext = .standard,
@@ -50,6 +53,14 @@ struct PaywallView: View {
         currentTierPriority < 2
     }
 
+    private var isFrontmost: Bool {
+        #if os(iOS)
+            lifetimeExitOffer == nil
+        #else
+            true
+        #endif
+    }
+
     private var currentTierPriority: Int {
         guard let productID = storeManager.activePremiumProductID else { return -1 }
         return PremiumProduct.tierPriority(for: productID)
@@ -58,6 +69,7 @@ struct PaywallView: View {
     var body: some View {
         layout
             .tint(colors.accent)
+            .debugPurchaseAlert(isEnabled: isFrontmost)
             .onChange(of: storeManager.activePremiumProductID) { _, newID in
                 if newID != nil {
                     triggerCelebration()
@@ -99,8 +111,7 @@ struct PaywallView: View {
 
                         if context.showsContinueFree, !entitlement.isPro {
                             Button {
-                                onContinueFree?()
-                                dismiss()
+                                close()
                             } label: {
                                 Text("Continue Free")
                                     .font(.system(size: 15, weight: .medium))
@@ -118,6 +129,14 @@ struct PaywallView: View {
                 .navigationTitle("")
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay { celebrationOverlay }
+            }
+            .sheet(item: $lifetimeExitOffer, onDismiss: finishAfterLifetimeExitOffer) { presentation in
+                if let offer = storeManager.lifetimeExitOfferProduct {
+                    LifetimeExitOfferView(colors: colors, offer: offer, presentation: presentation) {
+                        lifetimeExitOffer = nil
+                    }
+                    .presentationDragIndicator(.visible)
+                }
             }
             .safeAreaInset(edge: .top) {
                 HStack {
@@ -188,8 +207,7 @@ struct PaywallView: View {
 
     private var closeButton: some View {
         Button {
-            onContinueFree?()
-            dismiss()
+            close()
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 14, weight: .semibold))
@@ -202,9 +220,36 @@ struct PaywallView: View {
         .accessibilityLabel("Close")
     }
 
+    private func close() {
+        #if os(iOS)
+            if !entitlement.isPro,
+               storeManager.lifetimeExitOfferProduct != nil,
+               LifetimeExitOffer.claimPresentation()
+            {
+                lifetimeExitOffer = LifetimeExitOfferPresentation(
+                    expiresAt: .now + LifetimeExitOffer.duration
+                )
+                return
+            }
+        #endif
+        onContinueFree?()
+        dismiss()
+    }
+
+    #if os(iOS)
+        private func finishAfterLifetimeExitOffer() {
+            guard !entitlement.isPro, !didCelebrate else { return }
+            onContinueFree?()
+            dismiss()
+        }
+    #endif
+
     private func triggerCelebration() {
         guard !didCelebrate else { return }
         didCelebrate = true
+        #if os(iOS)
+            lifetimeExitOffer = nil
+        #endif
         withAnimation(.easeOut(duration: 0.3)) {
             celebrate = true
         }
@@ -214,6 +259,42 @@ struct PaywallView: View {
         }
     }
 }
+
+// MARK: - Debug purchase notice
+
+extension View {
+    @ViewBuilder
+    func debugPurchaseAlert(isEnabled: Bool = true) -> some View {
+        #if DEBUG
+            modifier(DebugPurchaseAlert(isEnabled: isEnabled))
+        #else
+            self
+        #endif
+    }
+}
+
+#if DEBUG
+    private struct DebugPurchaseAlert: ViewModifier {
+        let isEnabled: Bool
+
+        @ObservedObject private var storeManager = StoreManager.shared
+
+        private var isPresented: Binding<Bool> {
+            Binding(
+                get: { isEnabled && storeManager.debugPurchasedProductID != nil },
+                set: { if !$0 { storeManager.debugPurchasedProductID = nil } }
+            )
+        }
+
+        func body(content: Content) -> some View {
+            content.alert(Text(verbatim: "Debug: Purchase Succeeded"), isPresented: isPresented) {
+                Button(role: .cancel) {} label: { Text(verbatim: "OK") }
+            } message: {
+                Text(verbatim: "\(storeManager.debugPurchasedProductID ?? "") was purchased in the StoreKit sandbox. Debug Premium is off, so Premium stays locked and this screen stays open. Release builds unlock Premium and close it.")
+            }
+        }
+    }
+#endif
 
 // MARK: - Shared building blocks
 

@@ -94,6 +94,7 @@ struct PaywallAppStoreContent: View {
     private var productsSection: some View {
         VStack(spacing: 0) {
             let annual = storeManager.annualProduct.flatMap { isUpgrade($0) ? $0 : nil }
+            let monthly = storeManager.monthlyProduct.flatMap { isUpgrade($0) ? $0 : nil }
             let lifetime = storeManager.lifetimeProduct.flatMap { isUpgrade($0) ? $0 : nil }
 
             if let annual {
@@ -103,11 +104,24 @@ struct PaywallAppStoreContent: View {
                     subtitle: annualSubtitle(annual: annual),
                     priceLabel: annual.displayPrice,
                     periodLabel: "/ year",
-                    badge: "BEST VALUE"
+                    badge: annualBadge(annual: annual, monthly: storeManager.monthlyProduct)
                 )
             }
 
-            if lifetime != nil, annual != nil { sectionDivider }
+            if monthly != nil, annual != nil { sectionDivider }
+
+            if let monthly {
+                productRow(
+                    product: monthly,
+                    title: "Monthly",
+                    subtitle: String(localized: "Billed monthly"),
+                    priceLabel: monthly.displayPrice,
+                    periodLabel: "/ month",
+                    badge: nil
+                )
+            }
+
+            if lifetime != nil, annual != nil || monthly != nil { sectionDivider }
 
             if let lifetime {
                 productRow(
@@ -116,7 +130,7 @@ struct PaywallAppStoreContent: View {
                     subtitle: String(localized: "One-time purchase, forever yours"),
                     priceLabel: lifetime.displayPrice,
                     periodLabel: nil,
-                    badge: "BEST VALUE"
+                    badge: nil
                 )
             }
         }
@@ -142,6 +156,13 @@ struct PaywallAppStoreContent: View {
     private func annualSubtitle(annual: Product) -> String {
         let perMonth = (annual.price / 12).formatted(annual.priceFormatStyle)
         return String(localized: "\(perMonth)/mo, billed annually")
+    }
+
+    private func annualBadge(annual: Product, monthly: Product?) -> LocalizedStringKey {
+        guard let monthly, monthly.price > 0 else { return "BEST VALUE" }
+        let saving = 1 - annual.price / (monthly.price * 12)
+        let percent = Int(NSDecimalNumber(decimal: saving * 100).doubleValue.rounded(.down))
+        return percent > 0 ? "SAVE \(percent)%" : "BEST VALUE"
     }
 
     private func subscribeButtonTitle(for product: Product?) -> String {
@@ -345,7 +366,7 @@ struct PaywallAppStoreContent: View {
     }
 
     private var disclosureText: String {
-        if selectedProduct?.id == LifetimeProduct.lifetime.rawValue {
+        if let id = selectedProduct?.id, LifetimeProduct.allIdentifiers.contains(id) {
             return String(localized: "Lifetime is a one-time purchase. Subscriptions restore from the App Store when available.")
         }
         let renewalText = String(localized: "Subscriptions renew automatically.")
