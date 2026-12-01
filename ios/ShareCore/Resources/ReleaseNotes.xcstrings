@@ -126,6 +126,131 @@
         }
       }
     },
+    "Add a Monthly plan to the upgrade screen, with the Annual saving shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف خطة شهرية إلى شاشة الترقية، مع عرض التوفير في الخطة السنوية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj et månedligt abonnement på opgraderingsskærmen, og vis besparelsen ved årsabonnementet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge dem Upgrade-Bildschirm ein Monatsabo hinzu und zeige die Ersparnis beim Jahresabo an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Monthly plan to the upgrade screen, with the Annual saving shown"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade un plan mensual a la pantalla de mejora y muestra el ahorro del plan anual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez une formule mensuelle à l’écran de mise à niveau et affichez les économies réalisées avec la formule annuelle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan paket Bulanan ke layar upgrade, dengan menampilkan penghematan paket Tahunan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un piano mensile alla schermata di upgrade e mostra il risparmio del piano annuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップグレード画面に月額プランを追加し、年額プランの割引額を表示する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업그레이드 화면에 월간 요금제를 추가하고 연간 요금제의 절감액을 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan pelan Bulanan pada skrin naik taraf dan paparkan penjimatan pelan Tahunan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til et månedsabonnement på oppgraderingsskjermen, og vis besparelsen med årsabonnementet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een maandabonnement toe aan het upgradescherm en toon de besparing bij het jaarabonnement"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj plan miesięczny do ekranu aktualizacji i pokaż oszczędność przy planie rocznym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione um plano mensal à tela de upgrade e mostre a economia do plano anual"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till ett månadsabonnemang på uppgraderingsskärmen och visa besparingen med årsabonnemanget"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükseltme ekranına aylık plan ekleyin ve yıllık planla sağlanan tasarrufu gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升級畫面加入月費計劃，並顯示年費計劃的節省金額"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升级页面添加月度方案，并显示年度方案的节省金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升級畫面加入月繳方案，並顯示年繳方案的節省金額"
+          }
+        }
+      }
+    },
     "Added a centered Quick Panel on macOS with a configurable shortcut, inline actions, and results that hand off to the main window." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6626,6 +6751,131 @@
         }
       }
     },
+    "Move the language bar into the top bar on Home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل شريط اللغة إلى الشريط العلوي في الصفحة الرئيسية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flyt sprogbjælken til den øverste bjælke på Hjem"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebe die Sprachleiste in die obere Leiste auf der Startseite"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the language bar into the top bar on Home"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve la barra de idiomas a la barra superior de Inicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez la barre de langues dans la barre supérieure de l’accueil"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan bilah bahasa ke bilah atas di Beranda"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta la barra delle lingue nella barra superiore della schermata Home"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームの言語バーを上部バーに移動する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈의 언어 선택 막대를 상단 바로 이동"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alihkan bar bahasa ke bar atas pada Laman Utama"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytt språklinjen til topplinjen på Hjem"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats de taalbalk naar de bovenbalk op het startscherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś pasek języków na górny pasek ekranu głównego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova a barra de idiomas para a barra superior da tela inicial"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta språkfältet till den övre raden på Hem"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dil çubuğunu Ana Sayfa'daki üst çubuğa taşıyın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將語言列移至主頁頂部列"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将语言栏移至首页顶部栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將語言列移至首頁頂端列"
+          }
+        }
+      }
+    },
     "Moved model reordering into the model picker sheet, with its own reset and done actions." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7122,6 +7372,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分開提供電子郵件支援與 App 內意見反映"
+          }
+        }
+      }
+    },
+    "Offer a one-time Lifetime discount when you close the upgrade screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قدّم خصمًا لمرة واحدة على الاشتراك مدى الحياة عند إغلاق شاشة الترقية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbyd en engangsrabat på livstidsadgang, når opgraderingsskærmen lukkes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biete beim Schließen des Upgrade-Bildschirms einen einmaligen Rabatt auf den lebenslangen Zugang an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offer a one-time Lifetime discount when you close the upgrade screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofrece un descuento único en el acceso de por vida al cerrar la pantalla de mejora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposez une remise unique sur l’accès à vie lors de la fermeture de l’écran de mise à niveau"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan diskon satu kali untuk akses Seumur Hidup saat layar upgrade ditutup"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offri uno sconto una tantum sull'accesso a vita quando viene chiusa la schermata di upgrade"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップグレード画面を閉じたときに、買い切りプランの一度限りの割引を提示する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업그레이드 화면을 닫을 때 평생 이용권 일회성 할인을 제공"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan diskaun sekali sahaja untuk akses Sepanjang Hayat apabila skrin naik taraf ditutup"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilby en engangsrabatt på livstidstilgang når oppgraderingsskjermen lukkes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bied een eenmalige korting op levenslange toegang aan wanneer het upgradescherm wordt gesloten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaoferuj jednorazową zniżkę na dostęp dożywotni po zamknięciu ekranu aktualizacji"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofereça um desconto único no acesso vitalício ao fechar a tela de upgrade"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erbjud en engångsrabatt på livstidsåtkomst när uppgraderingsskärmen stängs"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükseltme ekranı kapatıldığında ömür boyu erişim için tek seferlik indirim sunun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉升級畫面時，提供一次性終身計劃折扣"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭升级页面时，提供一次性的终身方案折扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉升級畫面時，提供一次性的終身方案折扣"
           }
         }
       }
@@ -8497,6 +8872,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 iOS 上重新啟用 iPhone 音訊即時輸入，並支援畫中畫即時字幕。"
+          }
+        }
+      }
+    },
+    "Redesign onboarding as typewriter receipts and end it with a free trial offer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعد تصميم تجربة البدء على شكل إيصالات مكتوبة بالآلة الكاتبة، واختتمها بعرض تجربة مجانية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giv introduktionen et nyt design som maskinskrevne kvitteringer, og afslut med et tilbud om en gratis prøveperiode"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestalte die Einführung als maschinengeschriebene Kassenbons neu und schließe sie mit einem Angebot für eine kostenlose Testphase ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesign onboarding as typewriter receipts and end it with a free trial offer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña la introducción como recibos escritos a máquina y termínala con una oferta de prueba gratuita"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repensez l’accueil sous forme de reçus tapés à la machine et terminez par une offre d’essai gratuit"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rancang ulang pengenalan awal dalam bentuk struk ketikan mesin tik dan akhiri dengan tawaran uji coba gratis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta l'introduzione come una serie di ricevute scritte a macchina e concludila con un'offerta di prova gratuita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンボーディングをタイプライターで打ったレシート風に再デザインし、最後に無料トライアルを案内する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온보딩을 타자기로 작성한 영수증 형태로 새롭게 디자인하고 마지막에 무료 체험을 제안"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula pengenalan awal dalam bentuk resit yang ditaip dengan mesin taip dan akhiri dengan tawaran percubaan percuma"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gi introduksjonen et nytt design som maskinskrevne kvitteringer, og avslutt med et tilbud om en gratis prøveperiode"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef de introductie opnieuw vorm als getypte bonnetjes en sluit af met een aanbod voor een gratis proefperiode"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaprojektuj wprowadzenie na nowo w formie paragonów pisanych na maszynie i zakończ je ofertą bezpłatnego okresu próbnego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reformule a apresentação inicial no formato de recibos datilografados e termine com uma oferta de teste grátis"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utforma introduktionen på nytt som maskinskrivna kvitton och avsluta med ett erbjudande om en gratis provperiod"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç deneyimini daktiloyla yazılmış fişler şeklinde yeniden tasarlayın ve ücretsiz deneme teklifiyle bitirin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將新手引導重新設計成打字機打印的收據，並以免費試用優惠作結"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将新手引导重新设计为打字机打印的收据样式，并以免费试用优惠收尾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將新手引導重新設計成打字機列印的收據樣式，並以免費試用優惠作結"
           }
         }
       }

@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "5.7.10",
+      "items": [
+        {
+          "kind": "added",
+          "text": "Add a Monthly plan to the upgrade screen, with the Annual saving shown"
+        },
+        {
+          "kind": "added",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Offer a one-time Lifetime discount when you close the upgrade screen"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Redesign onboarding as typewriter receipts and end it with a free trial offer"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Move the language bar into the top bar on Home"
+        }
+      ]
+    },
+    {
       "version": "5.7.9",
       "items": [
         {

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.10] - 2026-11-30
+
+### Added
+
+- [Both] Add a Monthly plan to the upgrade screen, with the Annual saving shown
+- [iOS] Offer a one-time Lifetime discount when you close the upgrade screen
+
+### Improved
+
+- [iOS] Redesign onboarding as typewriter receipts and end it with a free trial offer
+- [iOS] Move the language bar into the top bar on Home
+
 ## [5.7.9] - 2026-11-27
 
 ### Added
