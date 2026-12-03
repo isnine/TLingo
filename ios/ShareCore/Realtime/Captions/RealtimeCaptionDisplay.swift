@@ -375,9 +375,13 @@ public enum RealtimeCaptionDisplay {
         _ lines: [RealtimeCaptionLine],
         mode: RealtimeCaptionDisplayMode
     ) -> [RealtimeCaptionLine] {
-        let filtered = lines.filter { mode.includes($0.kind) }
-        if filtered.isEmpty, mode == .translationOnly {
-            return lines.filter { $0.kind == .source && $0.isPending }
+        var filtered = lines.filter { mode.includes($0.kind) }
+        // Speech still awaiting its translation shows an ellipsis instead of flashing the source.
+        if mode == .translationOnly,
+           lines.contains(where: { $0.kind == .source && $0.isPending }),
+           !filtered.contains(where: { $0.isPending })
+        {
+            filtered.append(RealtimeCaptionLine(id: "pending-translation", kind: .translation, text: "…", isPending: true))
         }
         return filtered
     }
