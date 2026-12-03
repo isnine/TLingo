@@ -1,6 +1,256 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة Gemini 3.5 Transcribe Live كنموذج تعرّف سحابي ضمن Premium"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj Gemini 3.5 Transcribe Live som en Premium-model til skybaseret genkendelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live als Premium-Modell für die Cloud-Erkennung hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir Gemini 3.5 Transcribe Live como modelo Premium de reconocimiento en la nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter Gemini 3.5 Transcribe Live comme modèle Premium de reconnaissance dans le cloud"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini 3.5 Transcribe Live sebagai model pengenalan berbasis cloud Premium"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Gemini 3.5 Transcribe Live come modello Premium di riconoscimento nel cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe LiveをPremiumのクラウド認識モデルとして追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live를 Premium 클라우드 인식 모델로 추가"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini 3.5 Transcribe Live sebagai model pengecaman awan Premium"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til Gemini 3.5 Transcribe Live som en Premium-modell for skybasert gjenkjenning"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg Gemini 3.5 Transcribe Live toe als Premium-model voor herkenning in de cloud"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Gemini 3.5 Transcribe Live jako model Premium do rozpoznawania w chmurze"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar Gemini 3.5 Transcribe Live como modelo Premium de reconhecimento na nuvem"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till Gemini 3.5 Transcribe Live som en Premium-modell för molnbaserad igenkänning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live'ı Premium bulut tabanlı tanıma modeli olarak ekle"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini 3.5 Transcribe Live 新增為 Premium 雲端辨識模型"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini 3.5 Transcribe Live 添加为 Premium 云端识别模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini 3.5 Transcribe Live 新增為 Premium 雲端辨識模型"
+          }
+        }
+      }
+    },
+    "Add Gemini Live Translate as a Premium realtime model, with optional spoken translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة Gemini Live Translate كنموذج فوري ضمن Premium، مع خيار الترجمة الصوتية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj Gemini Live Translate som en Premium-model i realtid med valgfri oplæsning af oversættelsen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate als Premium-Echtzeitmodell mit optionaler Sprachausgabe der Übersetzung hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Gemini Live Translate as a Premium realtime model, with optional spoken translation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir Gemini Live Translate como modelo Premium en tiempo real, con traducción hablada opcional"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter Gemini Live Translate comme modèle Premium en temps réel, avec traduction vocale facultative"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini Live Translate sebagai model real-time Premium, dengan opsi terjemahan lisan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Gemini Live Translate come modello Premium in tempo reale, con traduzione vocale facoltativa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live TranslateをPremiumのリアルタイムモデルとして追加。翻訳の音声読み上げも選択可能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate를 Premium 실시간 모델로 추가하고 번역 음성 출력 옵션 제공"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini Live Translate sebagai model masa nyata Premium, dengan pilihan terjemahan suara"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til Gemini Live Translate som en Premium-modell i sanntid med valgfri opplesing av oversettelsen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg Gemini Live Translate toe als Premium-model voor realtime gebruik, met optionele gesproken vertaling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Gemini Live Translate jako model Premium działający w czasie rzeczywistym, z opcją głosowego odtwarzania tłumaczenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar Gemini Live Translate como modelo Premium em tempo real, com tradução falada opcional"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till Gemini Live Translate som en Premium-modell i realtid med valfri uppläsning av översättningen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate'ı isteğe bağlı sesli çeviri sunan bir Premium gerçek zamanlı model olarak ekle"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live Translate 新增為 Premium 即時模型，並可選擇語音翻譯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini Live Translate 添加为 Premium 实时模型，并可选择语音播报译文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live Translate 新增為 Premium 即時模型，並可選擇語音播報翻譯"
+          }
+        }
+      }
+    },
     "Add Parakeet Unified for more accurate English live captions with punctuation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5501,6 +5751,131 @@
         }
       }
     },
+    "Keep your first words while the recognition model loads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احتفظ بكلماتك الأولى أثناء تحميل نموذج التعرّف"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevar dine første ord, mens genkendelsesmodellen indlæses"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten gesprochenen Worte beibehalten, während das Erkennungsmodell geladen wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your first words while the recognition model loads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar tus primeras palabras mientras se carga el modelo de reconocimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver vos premiers mots pendant le chargement du modèle de reconnaissance"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpan kata-kata pertama Anda saat model pengenalan dimuat"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva le tue prime parole durante il caricamento del modello di riconoscimento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認識モデルの読み込み中も、話し始めの言葉を保持"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인식 모델이 로드되는 동안 처음 말한 내용 유지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpan kata-kata pertama anda semasa model pengecaman dimuatkan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold de første ordene dine mens gjenkjenningsmodellen lastes inn"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behoud je eerste woorden terwijl het herkenningsmodel wordt geladen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowaj pierwsze wypowiedziane słowa podczas ładowania modelu rozpoznawania"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preservar suas primeiras palavras enquanto o modelo de reconhecimento carrega"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behåll dina första ord medan igenkänningsmodellen läses in"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanıma modeli yüklenirken ilk sözlerinizi koruyun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在辨識模型載入期間保留你最初說的話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在识别模型加载期间保留你最初说的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在辨識模型載入期間保留你最初說的話"
+          }
+        }
+      }
+    },
     "Kept iPhone Audio recognition and History running in the background even when Picture in Picture is off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7997,6 +8372,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可直接從「歷史記錄」通知開啟已儲存的 Realtime 工作階段。"
+          }
+        }
+      }
+    },
+    "Pause Gemini Transcribe Live automatically after 30 seconds of silence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف Gemini Transcribe Live مؤقتًا تلقائيًا بعد 30 ثانية من الصمت"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sæt automatisk Gemini Transcribe Live på pause efter 30 sekunders stilhed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Transcribe Live nach 30 Sekunden Stille automatisch pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Gemini Transcribe Live automatically after 30 seconds of silence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar Gemini Transcribe Live automáticamente tras 30 segundos de silencio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre automatiquement Gemini Transcribe Live en pause après 30 secondes de silence"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda Gemini Transcribe Live secara otomatis setelah 30 detik hening"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti automaticamente in pausa Gemini Transcribe Live dopo 30 secondi di silenzio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30秒間無音が続いたらGemini Transcribe Liveを自動的に一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30초간 소리가 없으면 Gemini Transcribe Live 자동 일시 정지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda Gemini Transcribe Live secara automatik selepas 30 saat senyap"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sett Gemini Transcribe Live automatisk på pause etter 30 sekunders stillhet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeer Gemini Transcribe Live automatisch na 30 seconden stilte"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie wstrzymaj Gemini Transcribe Live po 30 sekundach ciszy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar o Gemini Transcribe Live automaticamente após 30 segundos de silêncio"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa Gemini Transcribe Live automatiskt efter 30 sekunders tystnad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Transcribe Live'ı 30 saniye sessizlikten sonra otomatik olarak duraklat"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靜音 30 秒後自動暫停 Gemini Transcribe Live"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "静音 30 秒后自动暂停 Gemini Transcribe Live"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靜音 30 秒後自動暫停 Gemini Transcribe Live"
           }
         }
       }

@@ -1,6 +1,39 @@
 {
   "releases": [
     {
+      "version": "5.7.11",
+      "items": [
+        {
+          "kind": "added",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Add Gemini Live Translate as a Premium realtime model, with optional spoken translation"
+        },
+        {
+          "kind": "added",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model"
+        },
+        {
+          "kind": "added",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Pause Gemini Transcribe Live automatically after 30 seconds of silence"
+        },
+        {
+          "kind": "fixed",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Keep your first words while the recognition model loads"
+        }
+      ]
+    },
+    {
       "version": "5.7.10",
       "items": [
         {

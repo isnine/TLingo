@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.11] - 2026-12-02
+
+### Added
+
+- [iOS] Add Gemini Live Translate as a Premium realtime model, with optional spoken translation
+- [iOS] Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model
+- [iOS] Pause Gemini Transcribe Live automatically after 30 seconds of silence
+
+### Fixed
+
+- [iOS] Keep your first words while the recognition model loads
+
 ## [5.7.10] - 2026-11-30
 
 ### Added
