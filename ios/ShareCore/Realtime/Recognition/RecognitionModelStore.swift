@@ -45,6 +45,7 @@ public actor RecognitionModelStore {
         .nemotronStreaming2240,
         .nemotronMultilingual2240,
         .confuciusR2T2,
+        .geminiTranscribeLive,
     ]
     public static let selectableModels: [RecognitionModelDescriptor] = [
         .appleSpeech,
@@ -142,6 +143,9 @@ public actor RecognitionModelStore {
         if modelID == RecognitionModelDescriptor.mossTranscribeDiarize.id {
             return .mossTranscribeDiarize
         }
+        if modelID == RecognitionModelDescriptor.geminiTranscribeLive.id {
+            return isRuntimeSupported(.geminiTranscribeLive) ? .geminiTranscribeLive : .appleSpeech
+        }
         if retiredModelIDs.contains(modelID) {
             return defaultRealtimeModel
         }
@@ -169,6 +173,12 @@ public actor RecognitionModelStore {
             #endif
         case .mlxStreaming:
             #if os(macOS) && arch(arm64) && canImport(MLXAudioSTT)
+                return true
+            #else
+                return false
+            #endif
+        case .geminiTranscribeLive:
+            #if os(iOS)
                 return true
             #else
                 return false

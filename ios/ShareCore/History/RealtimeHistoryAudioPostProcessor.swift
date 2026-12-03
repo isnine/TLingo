@@ -134,7 +134,7 @@ public enum RealtimeHistoryAudioPostProcessor {
             #else
                 throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
             #endif
-        case .coreML, .mossOffline, .mlxStreaming, .onnx:
+        case .coreML, .mossOffline, .mlxStreaming, .onnx, .geminiTranscribeLive:
             throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
         }
     }
@@ -236,7 +236,7 @@ private extension RealtimeHistoryAudioPostProcessor {
         onSegmentUpdate: @escaping TranscriptSegmentUpdate = { _ in }
     ) async throws -> [RealtimeHistoryTranscriptSegment] {
         switch recognitionModel.runtime {
-        case .appleSpeech:
+        case .appleSpeech, .geminiTranscribeLive:
             return try await transcribeWithAppleSpeech(
                 recordings,
                 language: language,

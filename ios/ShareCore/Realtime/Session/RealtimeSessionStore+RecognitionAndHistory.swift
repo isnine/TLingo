@@ -529,6 +529,15 @@ extension RealtimeSessionStore {
                     #else
                         throw RealtimeRecognizerError.unsupportedModel(model.id)
                     #endif
+                case .geminiTranscribeLive:
+                    guard StoreManager.shared.isPremium else {
+                        throw RealtimeGeminiLiveError.premiumRequired
+                    }
+                    statusText = String(localized: "Connecting to \(model.title)...")
+                    let recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
+                    try await recognizer.start(model: model, locale: speechLocale(), sessionID: sessionID)
+                    activeRecognizer.set(recognizer)
+                    return recognizer.sampleRate
                 case .coreML, .mossOffline, .mlxStreaming, .onnx:
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 }

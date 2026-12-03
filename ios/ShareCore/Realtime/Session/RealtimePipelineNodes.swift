@@ -237,7 +237,7 @@
                 #else
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 #endif
-            case .coreML, .mossOffline, .onnx:
+            case .coreML, .mossOffline, .onnx, .geminiTranscribeLive:
                 throw RealtimeRecognizerError.unsupportedModel(model.id)
             }
 

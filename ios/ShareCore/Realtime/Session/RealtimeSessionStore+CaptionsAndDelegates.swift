@@ -660,6 +660,36 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
     }
 }
 
+#if os(iOS)
+    extension RealtimeSessionStore: RealtimeGeminiTranscribeRecognizerDelegate {
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didRecognize result: RealtimeRecognitionResult
+        ) {
+            let callbackDrain = callbackDrain
+            callbackDrain.enter()
+            Task { @MainActor [weak self] in
+                defer { callbackDrain.leave() }
+                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+                handleRecognized(result)
+            }
+        }
+
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didFail error: Error
+        ) {
+            let callbackDrain = callbackDrain
+            callbackDrain.untrackedMainActorTask { [weak self] in
+                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+                await handleRuntimeFailure(error, context: "geminiTranscribe")
+            }
+        }
+    }
+#endif
+
 #if arch(arm64) && canImport(FluidAudio)
     extension RealtimeSessionStore: RealtimeFluidAudioRecognizerDelegate {
         nonisolated func realtimeFluidAudioRecognizer(

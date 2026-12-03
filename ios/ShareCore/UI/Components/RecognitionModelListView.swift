@@ -43,6 +43,9 @@ public struct RecognitionModelListView: View {
             if offersGeminiLive {
                 Section("Cloud") {
                     geminiLiveRow
+                    if RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) {
+                        geminiTranscribeRow
+                    }
                 }
             }
 
@@ -200,6 +203,35 @@ public struct RecognitionModelListView: View {
         }
         .disabled(isDisabled)
         .accessibilityAddTraits(usesGeminiLive ? .isSelected : [])
+    }
+
+    private var geminiTranscribeRow: some View {
+        let model = RecognitionModelDescriptor.geminiTranscribeLive
+        let isSelected = isSelected(model) && !usesGeminiLive
+        return Button {
+            guard StoreManager.shared.isPremium else {
+                onPremiumRequired?()
+                return
+            }
+            use(model)
+        } label: {
+            HStack(spacing: 6) {
+                Text(model.title)
+                    .foregroundStyle(Color.primary)
+                Image(systemName: "crown.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                Spacer(minLength: 8)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .disabled(isDisabled)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var usesGeminiLive: Bool {

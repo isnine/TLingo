@@ -8,6 +8,7 @@ public enum RecognitionModelRuntime: String, Equatable, Sendable {
     case mossOffline
     case mlxStreaming
     case onnx
+    case geminiTranscribeLive
 }
 
 public enum RecognitionModelPlatform: String, Equatable, Hashable, Sendable {
@@ -163,7 +164,7 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
     public func supports(languageID: String) -> Bool {
         let supported: Set<String> = if !supportedLanguageIDs.isEmpty {
             Set(supportedLanguageIDs.map(Self.normalizedLanguageID))
-        } else if runtime == .appleSpeech {
+        } else if runtime == .appleSpeech || runtime == .geminiTranscribeLive {
             Self.commonLanguageIDs.union(Self.appleSpeechLanguageIDs)
         } else {
             // Unlisted models were validated against the common list before the full catalog existed.
@@ -210,6 +211,8 @@ public extension RecognitionModelRuntime {
             return "MLX"
         case .onnx:
             return "ONNX"
+        case .geminiTranscribeLive:
+            return "Gemini"
         }
     }
 }
@@ -257,6 +260,19 @@ public extension RecognitionModelDescriptor {
         sizeDisplayName: "1.83 GB",
         isExperimental: true,
         requiresAppleSilicon: true,
+        download: nil,
+        license: nil
+    )
+
+    static let geminiTranscribeLive = RecognitionModelDescriptor(
+        id: "gemini-3.5-transcribe-live",
+        title: "Gemini 3.5 Transcribe Live",
+        subtitle: "Cloud streaming speech recognition for 85+ languages.",
+        runtime: .geminiTranscribeLive,
+        supportedPlatforms: [.iOS],
+        supportedLanguageIDs: [],
+        sampleRate: 16000,
+        sizeDisplayName: "",
         download: nil,
         license: nil
     )

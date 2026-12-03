@@ -32,6 +32,7 @@ headers = X-Timestamp, X-Signature
 | `/{model}/chat/completions` | HMAC，会员模型另需 entitlement |
 | `/translate/microsoft` | HMAC |
 | `/realtime/gemini-live/token` | HMAC 加 App Store JWS |
+| `/realtime/gemini-transcribe/token` | HMAC 加 App Store JWS |
 | `/tts`、`/marketplace/actions*` | HMAC |
 
 模型 ID 含 `/` 时作为多级路径请求（如 `/api/qwen/qwen3.7-flash/chat/completions`），HMAC 对完整路径签名。
@@ -106,6 +107,10 @@ HMAC 签名路径 `/realtime/gemini-live/token`，并附 App Store JWS；Worker 
 须在 60 秒内建立会话，30 分钟后失效。本地 StoreKit 交易不被服务端认可，Debug 客户端另附 `X-TLingo-Development-Device`（DeviceCheck token），仅本团队开发签名包的 token 能通过 Apple 开发环境校验并视同会员。非会员 403 `premium_required`，语言码不合法 400，未配置密钥 503，上游失败 502。
 客户端直连 `BidiGenerateContentConstrained` WebSocket，发送 16 kHz Int16 PCM；静音约 5 秒后停止上传（Gemini 只有持续收到音频才会输出译文结尾）并发送 `audioStreamEnd`，
 连接断开或收到 `goAway` 时重新取 token 重连，连续 3 次失败即结束会话。
+
+iOS 识别模型可选 `gemini-3.5-transcribe-live`（仅会员），识别结果交给本地 Apple 翻译。客户端以 `POST /api/realtime/gemini-transcribe/token` 提交 `{}`，
+鉴权与 Debug 设备规则同上，返回同一结构；token 锁定 TEXT 输出与输入转写，服务端变量 `GEMINI_TRANSCRIBE_ENABLED` 不为 `"true"` 时返回 503，客户端提示不可用。
+客户端只发送 `{setup:{model}}`；`interimInputTranscription` 是会改写前文的滑动窗口，因此以确认句（`inputTranscription`）加当前窗口组成快照上报字幕。
 
 ## 客户端行为约定
 
