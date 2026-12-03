@@ -8,6 +8,7 @@ protocol RealtimeMicrophoneAudioCaptureDelegate: AnyObject {
         didReceiveAudioSampleCount count: Int,
         level: Float?
     )
+    func realtimeMicrophoneAudioCapture(_ capture: RealtimeMicrophoneAudioCapture, didReceiveRawInputLevel decibels: Float)
     func realtimeMicrophoneAudioCapture(_ capture: RealtimeMicrophoneAudioCapture, didFail error: Error)
 }
 
@@ -459,6 +460,10 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                     didReceiveAudioSampleCount: state.audioSampleCount,
                     level: realtimeAudioLevel(from: convertedBuffer)
                 )
+                delegate?.realtimeMicrophoneAudioCapture(
+                    self,
+                    didReceiveRawInputLevel: state.conditioner.lastInputDecibels
+                )
             }
         }
     #endif
@@ -467,6 +472,7 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
 extension RealtimeMicrophoneAudioCaptureDelegate {
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didOutput _: CMSampleBuffer) {}
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didOutput _: AVAudioPCMBuffer) {}
+    func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didReceiveRawInputLevel _: Float) {}
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didFail _: Error) {}
 }
 

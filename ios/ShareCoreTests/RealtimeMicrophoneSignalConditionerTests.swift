@@ -29,6 +29,7 @@ struct RealtimeMicrophoneSignalConditionerTests {
 
         #expect(gainDB >= 12.0)
         #expect(conditioner.currentGain > 5.0)
+        #expect(conditioner.lastInputDecibels > -42.0 && conditioner.lastInputDecibels < -38.0)
         #expect(peak < 1.0)
     }
 
@@ -178,5 +179,47 @@ struct RealtimeMicrophoneSignalConditionerTests {
         guard !slice.isEmpty else { return 0 }
         let sumSquares = slice.reduce(0.0) { $0 + Double($1) * Double($1) }
         return Float(sqrt(sumSquares / Double(slice.count)))
+    }
+}
+
+@MainActor
+@Suite("RealtimeInputLevel")
+struct RealtimeInputLevelTests {
+    @Test("AGC boost does not mask faint-speech hint when pre-AGC level is provided")
+    func agcDoesNotMaskFaintHint() {
+        let level = RealtimeInputLevel()
+        let start = Date()
+
+        for step in 0 ... 8 {
+            let now = start.addingTimeInterval(Double(step) * 0.5)
+            level.update(decibels: -20, now: now)
+            level.updateFaintLevel(decibels: -48, now: now)
+        }
+
+        #expect(level.fraction > 0.8)
+        #expect(level.isFaint == true)
+
+        level.update(decibels: -18, now: start.addingTimeInterval(4.5))
+        level.updateFaintLevel(decibels: -30, now: start.addingTimeInterval(4.5))
+        #expect(level.isFaint == false)
+    }
+
+    @Test("Triggers faint hint down to -55 dBFS but stays off for -65 dBFS silence")
+    func triggersDownToMinus55ButIgnoresSilence() {
+        let level = RealtimeInputLevel()
+        let start = Date()
+
+        for step in 0 ... 8 {
+            let now = start.addingTimeInterval(Double(step) * 0.5)
+            level.updateFaintLevel(decibels: -65, now: now)
+        }
+        #expect(level.isFaint == false)
+
+        let faintStart = start.addingTimeInterval(5.0)
+        for step in 0 ... 8 {
+            let now = faintStart.addingTimeInterval(Double(step) * 0.5)
+            level.updateFaintLevel(decibels: -55, now: now)
+        }
+        #expect(level.isFaint == true)
     }
 }

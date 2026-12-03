@@ -271,7 +271,7 @@
                         .transition(.opacity)
                 }
 
-                if store.isRunning {
+                if store.isRunning, store.inputSource == .microphone {
                     RealtimeFaintSpeechHint(level: store.inputLevel, isActive: !store.isPaused, color: .orange)
                 }
 

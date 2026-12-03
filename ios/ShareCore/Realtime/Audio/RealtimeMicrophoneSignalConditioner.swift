@@ -27,6 +27,7 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
 
     private(set) var currentGain: Float
     private(set) var noiseFloorRMS: Float
+    private(set) var lastInputDecibels: Float = -160
 
     private let b0: Double
     private let b1: Double
@@ -77,6 +78,7 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
         }
 
         let rms = Float(sqrt(sumSquares / Double(count)))
+        lastInputDecibels = Float(20.0 * log10(max(Double(rms), 0.000_001)))
         let dt = Double(count) / sampleRate
 
         if rms < noiseFloorRMS {

@@ -11,7 +11,7 @@ public final class RealtimeInputLevel: ObservableObject {
     private static let floorDecibels: Float = -50
     private static let ceilingDecibels: Float = -20
     /// Below this, the signal is silence or room noise rather than speech.
-    private static let audibleDecibels: Float = -52
+    private static let audibleDecibels: Float = -58
     /// Speech peaking only below this for the whole window is too faint to recognize reliably.
     private static let faintPeakDecibels: Float = -40
     private static let faintWindow: TimeInterval = 3
@@ -23,6 +23,7 @@ public final class RealtimeInputLevel: ObservableObject {
 
     private var faintWindowStart: Date?
     private var faintWindowPeak: Float = -.infinity
+    private var usesExternalFaintLevel = false
 
     public init() {}
 
@@ -44,11 +45,27 @@ public final class RealtimeInputLevel: ObservableObject {
             fraction = next
         }
 
-        updateFaintState(decibels: decibels, now: now)
+        if !usesExternalFaintLevel {
+            updateFaintState(decibels: decibels, now: now)
+        }
+    }
+
+    public func updateFaintLevel(decibels: Float?, now: Date = Date()) {
+        usesExternalFaintLevel = true
+        if let decibels {
+            updateFaintState(decibels: decibels, now: now)
+        } else {
+            resetFaintState()
+        }
     }
 
     func reset() {
         if fraction != 0 { fraction = 0 }
+        usesExternalFaintLevel = false
+        resetFaintState()
+    }
+
+    private func resetFaintState() {
         if isFaint { isFaint = false }
         faintWindowStart = nil
         faintWindowPeak = -.infinity

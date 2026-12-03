@@ -843,6 +843,18 @@ extension RealtimeSessionStore: RealtimeMicrophoneAudioCaptureDelegate {
         }
     }
 
+    nonisolated func realtimeMicrophoneAudioCapture(
+        _ capture: RealtimeMicrophoneAudioCapture,
+        didReceiveRawInputLevel decibels: Float
+    ) {
+        #if os(macOS)
+            guard capture === microphoneAudioCapture else { return }
+        #endif
+        Task { @MainActor [weak self] in
+            self?.inputLevel.updateFaintLevel(decibels: decibels)
+        }
+    }
+
     nonisolated func realtimeMicrophoneAudioCapture(_ capture: RealtimeMicrophoneAudioCapture, didFail error: Error) {
         Task { @MainActor [weak self] in
             guard let self else { return }
