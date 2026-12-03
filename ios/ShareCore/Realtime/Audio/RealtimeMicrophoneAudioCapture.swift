@@ -49,6 +49,7 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
         private var targetFormat: AVAudioFormat?
         private var engineSampleRate = 16000
         private var allowsPlayback = false
+        private var playbackNode: AVAudioPlayerNode?
         private var configurationChangeObserver: NSObjectProtocol?
         private var mediaServicesResetObserver: NSObjectProtocol?
         private var interruptionObserver: NSObjectProtocol?
@@ -141,6 +142,13 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             isInterrupted = false
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
+            if let playbackNode {
+                audioEngine.detach(playbackNode)
+                self.playbackNode = nil
+            }
+            if audioEngine.inputNode.isVoiceProcessingEnabled {
+                try? audioEngine.inputNode.setVoiceProcessingEnabled(false)
+            }
             targetFormat = nil
         #endif
         #if os(iOS)
@@ -203,8 +211,8 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
 
     #if os(iOS)
         /// `.measurement` disables the system's gain control, so distant speech arrived far too quiet.
-        /// Voice processing is left off: its noise suppression erased faint or distant speech
-        /// entirely, and capture never plays audio, so its echo cancellation is not needed.
+        /// Voice processing stays off unless capture plays audio: its noise suppression erased faint
+        /// or distant speech entirely, and only playback needs its echo cancellation.
         private func configureAudioSession(allowsPlayback: Bool) throws {
             let audioSession = AVAudioSession.sharedInstance()
             let options: AVAudioSession.CategoryOptions = allowsPlayback
@@ -216,7 +224,35 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
         }
 
+        /// Plays audio through the capture engine so voice processing can cancel it from the microphone.
+        @MainActor
+        func play(_ buffer: AVAudioPCMBuffer) {
+            guard let playbackNode, audioEngine.isRunning else { return }
+            playbackNode.scheduleBuffer(buffer)
+            if !playbackNode.isPlaying {
+                playbackNode.play()
+            }
+        }
+
+        private func configurePlayback(format: AVAudioFormat) {
+            do {
+                if !audioEngine.inputNode.isVoiceProcessingEnabled {
+                    try audioEngine.inputNode.setVoiceProcessingEnabled(true)
+                }
+            } catch {
+                RealtimeLog.warn("audio", "voice processing unavailable error=\(String(describing: error))")
+            }
+            guard playbackNode?.engine !== audioEngine else { return }
+            let node = AVAudioPlayerNode()
+            audioEngine.attach(node)
+            audioEngine.connect(node, to: audioEngine.mainMixerNode, format: format)
+            playbackNode = node
+        }
+
         private func startAudioEngine(sampleRate: Int) throws {
+            if allowsPlayback, let playbackFormat = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1) {
+                configurePlayback(format: playbackFormat)
+            }
             let inputNode = audioEngine.inputNode
             guard let inputFormat = validInputFormat(for: inputNode), let targetFormat = AVAudioFormat(
                 commonFormat: .pcmFormatInt16,

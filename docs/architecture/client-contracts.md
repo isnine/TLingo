@@ -31,6 +31,7 @@ headers = X-Timestamp, X-Signature
 | `/models` | Public |
 | `/{model}/chat/completions` | HMAC，会员模型另需 entitlement |
 | `/translate/microsoft` | HMAC |
+| `/realtime/gemini-live/token` | HMAC 加 App Store JWS |
 | `/tts`、`/marketplace/actions*` | HMAC |
 
 模型 ID 含 `/` 时作为多级路径请求（如 `/api/qwen/qwen3.7-flash/chat/completions`），HMAC 对完整路径签名。
@@ -96,6 +97,15 @@ header 等待减上游 header 等待仅是包含 Worker 前置开销的估计，
 ## 微软翻译
 
 `POST /api/translate/microsoft` 接收 `{text, sourceCode?, targetCode}`，省略源语言时自动检测，返回 `{text}`。文本上限 50000 UTF-16 code units。
+
+## Gemini Live 实时翻译
+
+iOS 实时翻译可选 `gemini_live_translate`（仅会员）。客户端以 `POST /api/realtime/gemini-live/token` 提交 `{targetLanguageCode}`，
+HMAC 签名路径 `/realtime/gemini-live/token`，并附 App Store JWS；Worker 用 secret `GEMINI_API_KEY` 签发单次 ephemeral token，
+返回 `{token, websocketURL, model, expiresAt}`。token 已锁定模型 `gemini-4-live-translate`、目标语言、输入/输出转写与 AUDIO 输出，
+须在 60 秒内建立会话，30 分钟后失效。本地 StoreKit 交易不被服务端认可，Debug 客户端另附 `X-TLingo-Development-Device`（DeviceCheck token），仅本团队开发签名包的 token 能通过 Apple 开发环境校验并视同会员。非会员 403 `premium_required`，语言码不合法 400，未配置密钥 503，上游失败 502。
+客户端直连 `BidiGenerateContentConstrained` WebSocket，发送 16 kHz Int16 PCM；静音约 5 秒后停止上传（Gemini 只有持续收到音频才会输出译文结尾）并发送 `audioStreamEnd`，
+连接断开或收到 `goAway` 时重新取 token 重连，连续 3 次失败即结束会话。
 
 ## 客户端行为约定
 

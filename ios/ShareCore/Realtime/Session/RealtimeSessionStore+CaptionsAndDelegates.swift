@@ -363,7 +363,7 @@ extension RealtimeSessionStore {
         switch provider {
         case .appleTranslator, .appleTranslationRealtime:
             return AppleTranslationErrorFormatter.describe(error, source: source, target: target)
-        case .transcriptionOnly:
+        case .transcriptionOnly, .geminiLiveTranslate:
             return describe(error)
         }
     }

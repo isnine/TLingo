@@ -89,6 +89,7 @@ public final class AppPreferences: ObservableObject {
     #if os(iOS)
         @Published public private(set) var realtimePictureInPictureEnabled: Bool
         @Published public private(set) var realtimePictureInPictureSize: RealtimePictureInPictureSize
+        @Published public private(set) var realtimeSpeechPlaybackEnabled: Bool
     #endif
 
     private let defaults: UserDefaults
@@ -161,6 +162,7 @@ public final class AppPreferences: ObservableObject {
                 .object(forKey: StorageKeys.realtimePictureInPictureEnabled) as? Bool ?? true
             realtimePictureInPictureSize = defaults.string(forKey: StorageKeys.realtimePictureInPictureSize)
                 .flatMap(RealtimePictureInPictureSize.init(rawValue:)) ?? .standard
+            realtimeSpeechPlaybackEnabled = defaults.bool(forKey: StorageKeys.realtimeSpeechPlaybackEnabled)
         #endif
 
         notificationObserver = NotificationCenter.default.addObserver(
@@ -490,6 +492,14 @@ public final class AppPreferences: ObservableObject {
     }
 
     #if os(iOS)
+        public func setRealtimeSpeechPlaybackEnabled(_ enabled: Bool) {
+            setPreference(
+                \.realtimeSpeechPlaybackEnabled,
+                to: enabled,
+                key: StorageKeys.realtimeSpeechPlaybackEnabled
+            )
+        }
+
         public func setRealtimePictureInPictureEnabled(_ enabled: Bool) {
             setPreference(
                 \.realtimePictureInPictureEnabled,
@@ -692,6 +702,7 @@ public final class AppPreferences: ObservableObject {
                 d.string(forKey: StorageKeys.realtimePictureInPictureSize)
                     .flatMap(RealtimePictureInPictureSize.init(rawValue:)) ?? .standard
             )
+            sync(\.realtimeSpeechPlaybackEnabled, d.bool(forKey: StorageKeys.realtimeSpeechPlaybackEnabled))
         #endif
 
         sync(\.enabledModelIDs, AppPreferences.readEnabledModelIDs(from: d))
@@ -881,7 +892,7 @@ public final class AppPreferences: ObservableObject {
     }
 
     private static func readRealtimeSentenceBySentenceEnabled(from defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: StorageKeys.realtimeSentenceBySentenceEnabled) as? Bool ?? true
+        defaults.object(forKey: StorageKeys.realtimeSentenceBySentenceEnabled) as? Bool ?? false
     }
 }
 
@@ -935,6 +946,7 @@ private enum StorageKeys {
     #if os(iOS)
         static let realtimePictureInPictureEnabled = "realtime_picture_in_picture_enabled"
         static let realtimePictureInPictureSize = "realtime_picture_in_picture_size"
+        static let realtimeSpeechPlaybackEnabled = "realtime_speech_playback_enabled"
     #endif
     static let satisfactionPromptLastResponseDate = "satisfaction_prompt_last_response_date"
     static let systemReviewSuccessStreak = "system_review_success_streak"

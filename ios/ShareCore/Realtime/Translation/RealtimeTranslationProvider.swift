@@ -5,6 +5,7 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
     case appleTranslator = "apple_translator"
     case appleTranslationRealtime = "apple_translation_realtime"
     case transcriptionOnly = "none"
+    case geminiLiveTranslate = "gemini_live_translate"
 
     public static let `default`: RealtimeTranslationProvider = .appleTranslator
 
@@ -20,6 +21,8 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
             return String(localized: "Apple Translation Realtime")
         case .transcriptionOnly:
             return String(localized: "Transcription Only")
+        case .geminiLiveTranslate:
+            return "Gemini Live Translate"
         }
     }
 
@@ -31,6 +34,8 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
             return "captions.bubble.fill"
         case .transcriptionOnly:
             return "text.alignleft"
+        case .geminiLiveTranslate:
+            return "waveform"
         }
     }
 
@@ -38,9 +43,18 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
         switch self {
         case .appleTranslator, .appleTranslationRealtime:
             return true
-        case .transcriptionOnly:
+        case .transcriptionOnly, .geminiLiveTranslate:
             return false
         }
+    }
+
+    /// Recognizes and translates the audio stream in one cloud session instead of translating text.
+    public var streamsSpeechTranslation: Bool {
+        self == .geminiLiveTranslate
+    }
+
+    public var requiresPremium: Bool {
+        model.isPremium
     }
 
     public var performsTranslation: Bool {
@@ -54,6 +68,12 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
             return false
         case .appleTranslator, .transcriptionOnly:
             return true
+        case .geminiLiveTranslate:
+            #if os(iOS)
+                return true
+            #else
+                return false
+            #endif
         }
     }
 
@@ -83,6 +103,13 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
                 isDefault: true,
                 isPremium: false
             )
+        case .geminiLiveTranslate:
+            return ModelConfig(
+                id: "gemini-4-live-translate",
+                displayName: "Gemini 4 Live Translate",
+                isDefault: false,
+                isPremium: true
+            )
         }
     }
 }
@@ -98,6 +125,7 @@ enum RealtimeLanguageMatcher {
 
 enum RealtimeTranslationError: Error {
     case transcriptionOnly
+    case streamsSpeechTranslation
 }
 
 enum RealtimeTranslationService {
@@ -124,6 +152,8 @@ enum RealtimeTranslationService {
             )
         case .transcriptionOnly:
             throw RealtimeTranslationError.transcriptionOnly
+        case .geminiLiveTranslate:
+            throw RealtimeTranslationError.streamsSpeechTranslation
         }
     }
 }

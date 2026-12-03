@@ -231,6 +231,8 @@ public final class RealtimeSessionStore: ObservableObject {
         var hostRecognitionRelayDrainTask: Task<Void, Never>?
         var hostRecognitionRelayReader: RealtimeAudioRelayReader?
         var isDrainingHostRecognitionRelay = false
+        var geminiLiveTranscript = RealtimeGeminiLiveTranscript()
+        var geminiLiveSettleTask: Task<Void, Never>?
         nonisolated static let hostRecognitionRelayPollInterval: Duration = .milliseconds(50)
         /// Audio older than this after a stall is dropped instead of overflowing the recognizer backlog.
         nonisolated static let hostRecognitionRelayMaximumChunkDuration: TimeInterval = 10
@@ -776,7 +778,7 @@ public final class RealtimeSessionStore: ObservableObject {
                 case .microphone:
                     try await microphoneAudioCapture.start(
                         sampleRate: audioSampleRate,
-                        allowsPlayback: false
+                        allowsPlayback: playsGeminiLiveSpeech
                     )
                 case .iphoneAudio:
                     throw RealtimeIPhoneAudioPreflightFailure.appleTranslateUnavailable
@@ -906,7 +908,9 @@ public final class RealtimeSessionStore: ObservableObject {
     /// Starts loading the selected local recognition model so a later start does not wait for it.
     public func prewarmRecognitionModel() async {
         #if os(iOS) && arch(arm64) && canImport(FluidAudio)
-            guard !isRunning, !isStarting, inputSource == .microphone else { return }
+            guard !isRunning, !isStarting, inputSource == .microphone,
+                  !preferences.realtimeTranslationProvider.streamsSpeechTranslation
+            else { return }
             let model = RecognitionModelStore.selectableDescriptor(
                 forModelID: preferences.realtimeRecognitionModelID
             )
@@ -1017,6 +1021,9 @@ public final class RealtimeSessionStore: ObservableObject {
         captionClearAnchor = .empty
         transcriptAccumulator.reset()
         translationState.reset()
+        #if os(iOS)
+            resetGeminiLiveTranscript()
+        #endif
         #if os(macOS)
             realtimePipelineCoordinator.reset()
             laneSnapshots = laneConfigurations.map {

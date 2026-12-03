@@ -24,6 +24,7 @@
         /// Set when presented full screen from Home; adds a Close button.
         private let onDismiss: (() -> Void)?
         @State private var isSettingsPresented = false
+        @State private var isPaywallPresented = false
         @State private var settingsPath: [RealtimeSettingsRoute] = []
         @State private var settingsDetent: PresentationDetent = .medium
         @State private var showsSwapUnsupportedAlert = false
@@ -146,7 +147,8 @@
                 .task(id: parakeetUnifiedTipKey) {
                     ParakeetUnifiedTip.updateEligibility(
                         source: preferences.realtimeSourceLanguage,
-                        modelID: preferences.realtimeRecognitionModelID
+                        modelID: preferences.realtimeRecognitionModelID,
+                        usesCloudModel: usesGeminiLive
                     )
                 }
                 .task(id: recognitionModelPrewarmKey) {
@@ -387,7 +389,7 @@
         }
 
         private var recognitionModelPrewarmKey: String {
-            "\(preferences.realtimeRecognitionModelID)|\(store.inputSource.rawValue)|\(scenePhase == .active)"
+            "\(preferences.realtimeRecognitionModelID)|\(store.inputSource.rawValue)|\(scenePhase == .active)|\(usesGeminiLive)"
         }
 
         private var languageDirectionSummary: String {
@@ -879,6 +881,7 @@
                                 revision: store.captionRevision
                             )
                             Divider()
+                                .opacity(lines.isEmpty ? 0 : 1)
                             RealtimeCaptionTextView(
                                 lines: lines.filter { $0.kind == .translation },
                                 style: splitCaptionStyle,
@@ -957,7 +960,7 @@
                     settingsDetent = .large
                     isSettingsPresented = true
                 } label: {
-                    emptyStateOptionRow("Speech Recognition", value: selectedRecognitionModel.title)
+                    emptyStateOptionRow("Speech Recognition", value: recognitionModelTitle)
                 }
                 .buttonStyle(.plain)
             }
@@ -1000,6 +1003,7 @@
                 mode: .bilingual
             )
             style.flowsIntoParagraphs = true
+            style.centersShortContent = true
             return style
         }
 
@@ -1007,17 +1011,7 @@
             NavigationStack(path: $settingsPath) {
                 Form {
                     Section {
-                        RealtimeCaptionModePicker(store: store)
-                        RealtimeSentenceBySentenceToggle(store: store, preferences: preferences)
-                        NavigationLink("Appearance", value: RealtimeSettingsRoute.captionAppearance)
-                    } header: {
-                        Text("Captions")
-                    } footer: {
-                        Text("When Sentence by Sentence is off, the original text is shown on top and the translation below.")
-                    }
-
-                    if RealtimeAudioInputSource.allCases.count > 1 {
-                        Section("Input") {
+                        if RealtimeAudioInputSource.allCases.count > 1 {
                             Picker("Input", selection: inputSourceBinding) {
                                 ForEach(RealtimeAudioInputSource.allCases) { source in
                                     Label(source.title, systemImage: source.systemImage)
@@ -1027,26 +1021,28 @@
                             .pickerStyle(.segmented)
                             .disabled(store.isRunning)
                         }
+                        NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
+                            LabeledContent("Recognition", value: recognitionModelTitle)
+                        }
+                        if usesGeminiLive {
+                            Toggle("Speak Translation", isOn: speechPlaybackBinding)
+                                .disabled(store.isRunning)
+                        } else {
+                            Picker("Translator", selection: translationProviderBinding) {
+                                ForEach(store.inputSource.supportedTranslationProviders.filter {
+                                    !$0.streamsSpeechTranslation
+                                }) { provider in
+                                    Text(provider.title)
+                                        .tag(provider)
+                                }
+                            }
+                            .disabled(store.isRunning)
+                        }
                     }
 
                     Section {
-                        NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
-                            LabeledContent("Model", value: selectedRecognitionModel.title)
-                        }
-                    } header: {
-                        Text("Speech Recognition")
-                    } footer: {
-                        Text(selectedRecognitionModel.recommendationText)
-                    }
-
-                    Section("Translation") {
-                        Picker("Translator", selection: translationProviderBinding) {
-                            ForEach(store.inputSource.supportedTranslationProviders) { provider in
-                                Text(provider.title)
-                                    .tag(provider)
-                            }
-                        }
-                        .disabled(store.isRunning)
+                        RealtimeSentenceBySentenceToggle(store: store, preferences: preferences)
+                        NavigationLink("Appearance", value: RealtimeSettingsRoute.captionAppearance)
                     }
 
                     if AVPictureInPictureController.isPictureInPictureSupported() {
@@ -1058,20 +1054,24 @@
                                     Text("Compact").tag(RealtimePictureInPictureSize.compact)
                                 }
                             }
-                        } footer: {
-                            Text("Keep showing microphone captions in a floating window after leaving TLingo.")
                         }
                     }
                 }
                 .navigationTitle("Realtime Options")
                 .navigationBarTitleDisplayMode(.inline)
+                .sheet(isPresented: $isPaywallPresented) {
+                    PaywallView(context: .featureLocked)
+                }
                 .navigationDestination(for: RealtimeSettingsRoute.self) { route in
                     switch route {
                     case .recognitionModels:
                         RecognitionModelListView(
                             preferences: preferences,
                             models: store.inputSource.supportedRecognitionModels,
-                            isDisabled: store.isRunning || store.isStopping
+                            isDisabled: store.isRunning || store.isStopping,
+                            offersGeminiLive: store.inputSource.supportedTranslationProviders
+                                .contains(.geminiLiveTranslate),
+                            onPremiumRequired: { isPaywallPresented = true }
                         )
                         .navigationBarTitleDisplayMode(.inline)
                     case .captionAppearance:
@@ -1101,7 +1101,15 @@
         }
 
         private var parakeetUnifiedTipKey: String {
-            "\(preferences.realtimeSourceLanguage.rawValue)|\(preferences.realtimeRecognitionModelID)"
+            "\(preferences.realtimeSourceLanguage.rawValue)|\(preferences.realtimeRecognitionModelID)|\(usesGeminiLive)"
+        }
+
+        private var usesGeminiLive: Bool {
+            preferences.realtimeTranslationProvider.streamsSpeechTranslation
+        }
+
+        private var recognitionModelTitle: String {
+            usesGeminiLive ? preferences.realtimeTranslationProvider.title : selectedRecognitionModel.title
         }
 
         private var selectedRecognitionModel: RecognitionModelDescriptor {
@@ -1131,6 +1139,13 @@
             Binding(
                 get: { preferences.realtimePictureInPictureSize },
                 set: { preferences.setRealtimePictureInPictureSize($0) }
+            )
+        }
+
+        private var speechPlaybackBinding: Binding<Bool> {
+            Binding(
+                get: { preferences.realtimeSpeechPlaybackEnabled },
+                set: { preferences.setRealtimeSpeechPlaybackEnabled($0) }
             )
         }
 
@@ -1424,7 +1439,8 @@
                 )
             }
 
-            guard preferences.realtimeRecognitionEngine.requiresSpeechRecognitionPermission
+            guard preferences.realtimeRecognitionEngine.requiresSpeechRecognitionPermission,
+                  !preferences.realtimeTranslationProvider.streamsSpeechTranslation
             else {
                 return nil
             }
@@ -1539,6 +1555,10 @@
             let model = RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
             if model.runtime != .fluidAudio {
                 preferences.setRealtimeRecognitionModelID(RecognitionModelDescriptor.appleSpeech.id)
+            }
+            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
+                preferences.setRealtimeTranslationProvider(.default)
+                store.languageSelectionDidChange()
             }
         }
     }

@@ -12,7 +12,7 @@ enum RealtimeTranslationSchedulingPolicy {
             return 0.5
         case .appleTranslationRealtime:
             return 0.35
-        case .transcriptionOnly:
+        case .transcriptionOnly, .geminiLiveTranslate:
             return 0
         }
     }

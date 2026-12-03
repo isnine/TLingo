@@ -495,6 +495,10 @@ extension RealtimeSessionStore {
         #else
             await activeRecognizer.stop()
 
+            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
+                return try await startGeminiLiveTranslation(sessionID: sessionID)
+            }
+
             switch preferences.realtimeRecognitionEngine {
             case .appleSpeech:
                 var model = RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
@@ -858,6 +862,12 @@ extension RealtimeSessionStore {
     }
 
     func finalizePendingRecognition() {
+        #if os(iOS)
+            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
+                settleGeminiLiveTranscript()
+                return
+            }
+        #endif
         let pending = transcriptAccumulator.pendingSentenceText
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pending.isEmpty else { return }
@@ -874,6 +884,7 @@ extension RealtimeSessionStore {
 
     func scheduleTranslation() {
         let provider = preferences.realtimeTranslationProvider
+        guard !provider.streamsSpeechTranslation else { return }
         guard provider.performsTranslation else {
             cancelTranslationWork()
             translationState.resetTranslationResults()

@@ -29,9 +29,10 @@
             Action(id: Self.chooseModelActionID, title: String(localized: "Choose Model"))
         }
 
-        static func updateEligibility(source: SourceLanguageOption, modelID: String) {
+        static func updateEligibility(source: SourceLanguageOption, modelID: String, usesCloudModel: Bool) {
             let model = RecognitionModelDescriptor.parakeetUnified
-            isEligible = source != .auto
+            isEligible = !usesCloudModel
+                && source != .auto
                 && model.supports(sourceLanguage: source)
                 && modelID != model.id
                 && RecognitionModelStore.isSelectable(model)
