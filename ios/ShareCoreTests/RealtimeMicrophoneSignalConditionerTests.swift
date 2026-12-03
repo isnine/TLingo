@@ -79,6 +79,20 @@ struct RealtimeMicrophoneSignalConditionerTests {
         #expect(conditioner.currentGain <= 1.05)
     }
 
+    @Test("Converges to elevated stationary noise floor without staying stuck at max gain")
+    func convergesToHigherStationaryNoiseFloor() {
+        for (decibels, expectedMinFloor) in [(-50.0 as Float, 0.002 as Float), (-45.0 as Float, 0.004 as Float)] {
+            let conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: sampleRate)
+            let noiseRMS: Float = pow(10.0, decibels / 20.0)
+            var samples = makeDeterministicNoise(rms: noiseRMS, duration: 12.0)
+
+            processInChunks(conditioner, samples: &samples)
+
+            #expect(conditioner.noiseFloorRMS > expectedMinFloor)
+            #expect(conditioner.currentGain < 1.15)
+        }
+    }
+
     @Test("Soft-limits loud and overdriven signals within [-1, 1]")
     func softLimitsLoudAndOverdrivenSignals() {
         let conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: sampleRate)

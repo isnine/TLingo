@@ -6,9 +6,9 @@ protocol RealtimeMicrophoneAudioCaptureDelegate: AnyObject {
     func realtimeMicrophoneAudioCapture(
         _ capture: RealtimeMicrophoneAudioCapture,
         didReceiveAudioSampleCount count: Int,
-        level: Float?
+        level: Float?,
+        rawLevel: Float?
     )
-    func realtimeMicrophoneAudioCapture(_ capture: RealtimeMicrophoneAudioCapture, didReceiveRawInputLevel decibels: Float)
     func realtimeMicrophoneAudioCapture(_ capture: RealtimeMicrophoneAudioCapture, didFail error: Error)
 }
 
@@ -261,6 +261,11 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             }
 
             guard let candidateSource else { return }
+            if builtInPort.selectedDataSource == candidateSource,
+               candidateSource.selectedPolarPattern == .omnidirectional
+            {
+                return
+            }
             do {
                 try candidateSource.setPreferredPolarPattern(.omnidirectional)
                 try builtInPort.setPreferredDataSource(candidateSource)
@@ -401,6 +406,7 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             RealtimeLog.log("audio", "microphone engine configuration changed; restarting")
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
+            configurePreferredInput(on: AVAudioSession.sharedInstance())
             do {
                 try startAudioEngine(sampleRate: engineSampleRate)
             } catch {
@@ -458,11 +464,8 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                 delegate?.realtimeMicrophoneAudioCapture(
                     self,
                     didReceiveAudioSampleCount: state.audioSampleCount,
-                    level: realtimeAudioLevel(from: convertedBuffer)
-                )
-                delegate?.realtimeMicrophoneAudioCapture(
-                    self,
-                    didReceiveRawInputLevel: state.conditioner.lastInputDecibels
+                    level: realtimeAudioLevel(from: convertedBuffer),
+                    rawLevel: state.conditioner.lastInputDecibels
                 )
             }
         }
@@ -472,7 +475,6 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
 extension RealtimeMicrophoneAudioCaptureDelegate {
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didOutput _: CMSampleBuffer) {}
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didOutput _: AVAudioPCMBuffer) {}
-    func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didReceiveRawInputLevel _: Float) {}
     func realtimeMicrophoneAudioCapture(_: RealtimeMicrophoneAudioCapture, didFail _: Error) {}
 }
 
@@ -491,7 +493,8 @@ extension RealtimeMicrophoneAudioCaptureDelegate {
                 delegate?.realtimeMicrophoneAudioCapture(
                     self,
                     didReceiveAudioSampleCount: audioSampleCount,
-                    level: realtimeAudioLevel(from: sampleBuffer)
+                    level: realtimeAudioLevel(from: sampleBuffer),
+                    rawLevel: nil
                 )
             }
         }

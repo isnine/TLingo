@@ -22,6 +22,8 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
         init() {}
     }
 
+    private static let noiseMinWindowDuration: Double = 2.0
+
     let sampleRate: Double
     let configuration: Configuration
 
@@ -36,6 +38,8 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
     private let a2: Double
     private var z1: Double = 0
     private var z2: Double = 0
+    private var windowMinRMS: Float = .greatestFiniteMagnitude
+    private var windowElapsed: Double = 0
 
     init(sampleRate: Double = 16000, configuration: Configuration = Configuration()) {
         let safeSampleRate = max(sampleRate, 1000)
@@ -88,6 +92,18 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
             let alpha = Float(1.0 - exp(-dt / 4.0))
             noiseFloorRMS += alpha * (rms - noiseFloorRMS)
         }
+
+        // Minimum-statistics tracking prevents noiseFloorRMS from stalling below elevated ambient noise.
+        windowMinRMS = min(windowMinRMS, rms)
+        windowElapsed += dt
+        if windowElapsed >= Self.noiseMinWindowDuration {
+            if windowMinRMS > noiseFloorRMS {
+                noiseFloorRMS += 0.65 * (windowMinRMS - noiseFloorRMS)
+            }
+            windowMinRMS = .greatestFiniteMagnitude
+            windowElapsed = 0
+        }
+
         noiseFloorRMS = min(
             configuration.maximumNoiseFloorRMS,
             max(configuration.minimumNoiseFloorRMS, noiseFloorRMS)
