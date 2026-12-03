@@ -684,6 +684,10 @@ public final class RealtimeSessionStore: ObservableObject {
         }
     #endif
 
+    #if os(iOS)
+        nonisolated static let startupCaptureSampleRate = 16000
+    #endif
+
     public func start() async {
         logRealtime(
             """
@@ -743,10 +747,23 @@ public final class RealtimeSessionStore: ObservableObject {
         errorMessage = nil
         startFailureAlert = nil
 
+        #if os(iOS)
+            let capturesBeforeRecognition = inputSource == .microphone
+        #endif
         do {
             #if os(macOS)
                 if importedAudioURL == nil {
                     try await startLiveCaptureBeforeRecognition()
+                }
+            #elseif os(iOS)
+                if capturesBeforeRecognition {
+                    activeRecognizer.beginStartupBuffering()
+                    startRealtimeHistorySessionIfNeeded()
+                    statusText = String(localized: "Starting \(inputSource.title)...")
+                    try await microphoneAudioCapture.start(
+                        sampleRate: Self.startupCaptureSampleRate,
+                        allowsPlayback: playsGeminiLiveSpeech
+                    )
                 }
             #endif
             let audioSampleRate = try await startRecognition(sessionID: sessionID)
@@ -755,7 +772,9 @@ public final class RealtimeSessionStore: ObservableObject {
                     startRealtimeHistorySessionIfNeeded()
                 }
             #else
-                startRealtimeHistorySessionIfNeeded()
+                if !capturesBeforeRecognition {
+                    startRealtimeHistorySessionIfNeeded()
+                }
             #endif
             guard shouldAcceptRealtimeCallback(sessionID: sessionID) else {
                 await stop()
@@ -776,10 +795,12 @@ public final class RealtimeSessionStore: ObservableObject {
                 statusText = String(localized: "Starting \(inputSource.title)...")
                 switch inputSource {
                 case .microphone:
-                    try await microphoneAudioCapture.start(
-                        sampleRate: audioSampleRate,
-                        allowsPlayback: playsGeminiLiveSpeech
-                    )
+                    if audioSampleRate != Self.startupCaptureSampleRate {
+                        try await microphoneAudioCapture.start(
+                            sampleRate: audioSampleRate,
+                            allowsPlayback: playsGeminiLiveSpeech
+                        )
+                    }
                 case .iphoneAudio:
                     throw RealtimeIPhoneAudioPreflightFailure.appleTranslateUnavailable
                 }
@@ -865,6 +886,7 @@ public final class RealtimeSessionStore: ObservableObject {
             await realtimePipelineCoordinator.stop()
             realtimePipelineAudioFanout.resetTimeline()
         #else
+            activeRecognizer.endStartupBuffering()
             await activeRecognizer.stop()
         #endif
         await callbackDrain.wait()

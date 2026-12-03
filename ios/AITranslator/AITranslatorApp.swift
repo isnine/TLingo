@@ -50,6 +50,9 @@ struct AITranslatorApp: App {
         #if (DEBUG || TLINGO_LOCAL_DEVICE_BENCHMARK) && os(iOS)
             if DebugDevicePerformanceView.isEnabled { return }
         #endif
+        #if DEBUG && os(iOS)
+            if DebugRealtimeCompareView.isEnabled { return }
+        #endif
         MetricKitReporter.shared.start()
         #if os(iOS)
             if !Self.isAutomatedLaunch {
@@ -107,6 +110,8 @@ struct AITranslatorApp: App {
                         DebugStreamingRenderView()
                     } else if DebugDevicePerformanceView.isEnabled {
                         DebugDevicePerformanceView()
+                    } else if DebugRealtimeCompareView.isEnabled {
+                        DebugRealtimeCompareView()
                     } else if ProcessInfo.processInfo.environment["TLINGO_TEXT_BENCHMARK"] == "1" {
                         TextTranslationBenchmarkView()
                     } else {

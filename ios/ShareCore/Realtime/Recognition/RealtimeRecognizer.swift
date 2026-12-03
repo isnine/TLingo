@@ -30,13 +30,43 @@ enum RealtimeRecognizerError: LocalizedError {
 }
 
 final class RealtimeRecognizerSlot: @unchecked Sendable {
+    /// Audio captured while the recognizer loads; replayed once it is set.
+    private static let maximumStartupBufferDuration: TimeInterval = 15
+
     private let lock = NSLock()
     private var recognizer: (any RealtimeRecognizer)?
+    private var startupBuffer: [AVAudioPCMBuffer] = []
+    private var startupBufferedDuration: TimeInterval = 0
+    private var isBufferingStartupAudio = false
+
+    func beginStartupBuffering() {
+        lock.lock()
+        startupBuffer.removeAll()
+        startupBufferedDuration = 0
+        isBufferingStartupAudio = true
+        lock.unlock()
+    }
+
+    func endStartupBuffering() {
+        lock.lock()
+        startupBuffer.removeAll()
+        startupBufferedDuration = 0
+        isBufferingStartupAudio = false
+        lock.unlock()
+    }
 
     func set(_ recognizer: (any RealtimeRecognizer)?) {
         lock.lock()
+        defer { lock.unlock() }
         self.recognizer = recognizer
-        lock.unlock()
+        guard let recognizer else { return }
+        let replay = startupBuffer
+        startupBuffer.removeAll()
+        startupBufferedDuration = 0
+        isBufferingStartupAudio = false
+        for buffer in replay {
+            recognizer.append(buffer)
+        }
     }
 
     func append(_ sampleBuffer: CMSampleBuffer) {
@@ -45,8 +75,21 @@ final class RealtimeRecognizerSlot: @unchecked Sendable {
     }
 
     func append(_ pcmBuffer: AVAudioPCMBuffer) {
-        let recognizer = currentRecognizer()
-        recognizer?.append(pcmBuffer)
+        lock.lock()
+        guard let recognizer else {
+            if isBufferingStartupAudio {
+                startupBuffer.append(pcmBuffer)
+                startupBufferedDuration += Double(pcmBuffer.frameLength) / pcmBuffer.format.sampleRate
+                while startupBufferedDuration > Self.maximumStartupBufferDuration, let first = startupBuffer.first {
+                    startupBuffer.removeFirst()
+                    startupBufferedDuration -= Double(first.frameLength) / first.format.sampleRate
+                }
+            }
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        recognizer.append(pcmBuffer)
     }
 
     func setPaused(_ isPaused: Bool) {
