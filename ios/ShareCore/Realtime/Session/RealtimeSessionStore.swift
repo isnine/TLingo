@@ -125,6 +125,8 @@ public final class RealtimeSessionStore: ObservableObject {
     #else
         /// True once the iPhone Audio broadcast extension is recognizing app audio.
         @Published public internal(set) var isIPhoneAudioCaptureReady = false
+        /// Set while a quiet Gemini Transcribe Live session counts down to an automatic pause.
+        @Published public internal(set) var autoPauseDeadline: Date?
     #endif
 
     public var audioLevelFraction: Double {
@@ -233,6 +235,8 @@ public final class RealtimeSessionStore: ObservableObject {
         var isDrainingHostRecognitionRelay = false
         var geminiLiveTranscript = RealtimeGeminiLiveTranscript()
         var geminiLiveSettleTask: Task<Void, Never>?
+        var geminiTranscribeIdleTask: Task<Void, Never>?
+        var geminiTranscribeLastSpeechAt = Date()
         nonisolated static let hostRecognitionRelayPollInterval: Duration = .milliseconds(50)
         /// Audio older than this after a stall is dropped instead of overflowing the recognizer backlog.
         nonisolated static let hostRecognitionRelayMaximumChunkDuration: TimeInterval = 10
@@ -886,6 +890,7 @@ public final class RealtimeSessionStore: ObservableObject {
             await realtimePipelineCoordinator.stop()
             realtimePipelineAudioFanout.resetTimeline()
         #else
+            stopGeminiTranscribeIdleWatch()
             activeRecognizer.endStartupBuffering()
             await activeRecognizer.stop()
         #endif
@@ -1002,6 +1007,8 @@ public final class RealtimeSessionStore: ObservableObject {
         activeRecognizer.setPaused(isPaused)
         #if os(macOS)
             realtimePipelineCoordinator.setPaused(isPaused)
+        #else
+            noteGeminiTranscribeSpeech()
         #endif
         statusText = isPaused ? String(localized: "Paused") : String(localized: "Listening to \(inputSource.title)")
         logRealtime("pause toggled paused=\(isPaused) translating=\(isTranslating) status=\(statusText)")

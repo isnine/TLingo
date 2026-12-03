@@ -33,6 +33,7 @@ headers = X-Timestamp, X-Signature
 | `/translate/microsoft` | HMAC |
 | `/realtime/gemini-live/token` | HMAC 加 App Store JWS |
 | `/realtime/gemini-transcribe/token` | HMAC 加 App Store JWS |
+| `GET /realtime/gemini-transcribe/status` | HMAC |
 | `/tts`、`/marketplace/actions*` | HMAC |
 
 模型 ID 含 `/` 时作为多级路径请求（如 `/api/qwen/qwen3.7-flash/chat/completions`），HMAC 对完整路径签名。
@@ -111,6 +112,8 @@ HMAC 签名路径 `/realtime/gemini-live/token`，并附 App Store JWS；Worker 
 iOS 识别模型可选 `gemini-3.5-transcribe-live`（仅会员），识别结果交给本地 Apple 翻译。客户端以 `POST /api/realtime/gemini-transcribe/token` 提交 `{}`，
 鉴权与 Debug 设备规则同上，返回同一结构；token 锁定 TEXT 输出与输入转写，服务端变量 `GEMINI_TRANSCRIBE_ENABLED` 不为 `"true"` 时返回 503，客户端提示不可用。
 客户端只发送 `{setup:{model}}`；`interimInputTranscription` 是会改写前文的滑动窗口，因此以确认句（`inputTranscription`）加当前窗口组成快照上报字幕。
+`GET /api/realtime/gemini-transcribe/status` 返回 `{enabled}`，「识别模型」页仅在 `enabled` 时显示该行（已选中时保留）。
+会话中约 30 秒没有新的识别结果后显示 10 秒倒计时，随后自动暂停，避免空跑；任何新识别结果或手动暂停/继续都会重新计时。
 
 ## 客户端行为约定
 

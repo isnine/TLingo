@@ -16,6 +16,7 @@ public struct RecognitionModelListView: View {
     @State private var pendingDownload: RecognitionModelDescriptor?
     @State private var unsupportedLanguageMessage = ""
     @State private var isUnsupportedLanguageAlertPresented = false
+    @State private var geminiTranscribeStatus = RealtimeGeminiTranscribeStatus.latest
 
     public init(
         preferences: AppPreferences = .shared,
@@ -43,7 +44,7 @@ public struct RecognitionModelListView: View {
             if offersGeminiLive {
                 Section("Cloud") {
                     geminiLiveRow
-                    if RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) {
+                    if offersGeminiTranscribe {
                         geminiTranscribeRow
                     }
                 }
@@ -54,6 +55,10 @@ public struct RecognitionModelListView: View {
             modelSection("Unavailable", models: models.filter { !isAvailable($0) })
         }
         .navigationTitle("Recognition Model")
+        .task {
+            guard offersGeminiLive, RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) else { return }
+            geminiTranscribeStatus = await RealtimeGeminiTranscribeStatus.refresh()
+        }
         .task {
             await refreshModelState()
             while !Task.isCancelled {
@@ -232,6 +237,12 @@ public struct RecognitionModelListView: View {
         }
         .disabled(isDisabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// The server can switch the model off; a saved selection stays visible so it can be changed.
+    private var offersGeminiTranscribe: Bool {
+        RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive)
+            && (geminiTranscribeStatus?.enabled == true || isSelected(.geminiTranscribeLive))
     }
 
     private var usesGeminiLive: Bool {

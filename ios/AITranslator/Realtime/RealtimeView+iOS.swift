@@ -279,6 +279,7 @@
             .animation(.snappy, value: translationPack)
             .animation(.smooth(duration: 0.35), value: isSessionActive)
             .animation(.snappy, value: store.isPaused)
+            .animation(.snappy, value: store.autoPauseDeadline)
             .sensoryFeedback(trigger: store.isRunning) { _, isRunning in
                 isRunning ? .start : .stop
             }
@@ -361,6 +362,11 @@
                             tint: colors.accent,
                             secondaryColor: colors.textSecondary
                         )
+                    } else if let deadline = store.autoPauseDeadline {
+                        Text("Pausing in \(Text(timerInterval: min(Date.now, deadline) ... deadline, countsDown: true))")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .monospacedDigit()
                     } else {
                         Text(languageDirectionSummary)
                             .font(.caption)

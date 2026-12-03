@@ -537,6 +537,7 @@ extension RealtimeSessionStore {
                     let recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
                     try await recognizer.start(model: model, locale: speechLocale(), sessionID: sessionID)
                     activeRecognizer.set(recognizer)
+                    startGeminiTranscribeIdleWatch()
                     return recognizer.sampleRate
                 case .coreML, .mossOffline, .mlxStreaming, .onnx:
                     throw RealtimeRecognizerError.unsupportedModel(model.id)

@@ -672,6 +672,7 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             Task { @MainActor [weak self] in
                 defer { callbackDrain.leave() }
                 guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+                noteGeminiTranscribeSpeech()
                 handleRecognized(result)
             }
         }

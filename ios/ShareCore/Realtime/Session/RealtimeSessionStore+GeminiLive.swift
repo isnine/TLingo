@@ -28,6 +28,49 @@
             return translator.sampleRate
         }
 
+        /// Quiet time before the countdown, then the countdown before Gemini Transcribe Live pauses to save minutes.
+        static let geminiTranscribeIdleDelay: TimeInterval = 30
+        static let geminiTranscribeAutoPauseCountdown: TimeInterval = 10
+
+        func startGeminiTranscribeIdleWatch() {
+            geminiTranscribeIdleTask?.cancel()
+            noteGeminiTranscribeSpeech()
+            geminiTranscribeIdleTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, !Task.isCancelled else { return }
+                    checkGeminiTranscribeIdle()
+                }
+            }
+        }
+
+        func stopGeminiTranscribeIdleWatch() {
+            geminiTranscribeIdleTask?.cancel()
+            geminiTranscribeIdleTask = nil
+            autoPauseDeadline = nil
+        }
+
+        /// Any new transcript, a pause or a resume restarts the quiet timer.
+        func noteGeminiTranscribeSpeech() {
+            geminiTranscribeLastSpeechAt = Date()
+            if autoPauseDeadline != nil {
+                autoPauseDeadline = nil
+            }
+        }
+
+        private func checkGeminiTranscribeIdle() {
+            guard isRunning, !isPaused, !isStopping else { return }
+            let countdownStart = geminiTranscribeLastSpeechAt.addingTimeInterval(Self.geminiTranscribeIdleDelay)
+            let deadline = countdownStart.addingTimeInterval(Self.geminiTranscribeAutoPauseCountdown)
+            let now = Date()
+            if now >= deadline {
+                logRealtime("gemini transcribe auto-paused after silence")
+                pause()
+            } else if now >= countdownStart, autoPauseDeadline == nil {
+                autoPauseDeadline = deadline
+            }
+        }
+
         func resetGeminiLiveTranscript() {
             geminiLiveSettleTask?.cancel()
             geminiLiveSettleTask = nil
