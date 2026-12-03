@@ -32,15 +32,26 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
         private var sessionObservers: [NSObjectProtocol] = []
         private var audioSampleCount = 0
     #elseif os(iOS)
-        /// Conversion state for one installed tap. Only the audio thread touches it,
+        /// Conversion and conditioning state for one installed tap. Only the audio thread touches it,
         /// so start, stop and restart on the main thread never race the tap.
         private final class TapState: @unchecked Sendable {
-            let converter: RealtimePCMBufferConverter
+            let floatConverter: RealtimePCMBufferConverter
+            let targetFormat: AVAudioFormat
+            let conditioner: RealtimeMicrophoneSignalConditioner
             var conversionFailureCount = 0
             var audioSampleCount = 0
 
-            init(targetFormat: AVAudioFormat) {
-                converter = RealtimePCMBufferConverter(targetFormat: targetFormat)
+            init?(targetFormat: AVAudioFormat) {
+                guard let floatConverter = RealtimePCMBufferConverter(
+                    sampleRate: targetFormat.sampleRate,
+                    channels: targetFormat.channelCount,
+                    commonFormat: .pcmFormatFloat32
+                ) else {
+                    return nil
+                }
+                self.floatConverter = floatConverter
+                self.targetFormat = targetFormat
+                self.conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: targetFormat.sampleRate)
             }
         }
 
@@ -222,6 +233,42 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             try? audioSession.setPreferredSampleRate(48000)
             try? audioSession.setPreferredInputNumberOfChannels(1)
             try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+            configurePreferredInput(on: audioSession)
+        }
+
+        private func configurePreferredInput(on audioSession: AVAudioSession) {
+            if audioSession.isInputGainSettable, audioSession.inputGain < 1.0 {
+                try? audioSession.setInputGain(1.0)
+            }
+
+            // Never override Bluetooth or wired headsets with built-in mic preferences.
+            guard audioSession.currentRoute.inputs.first?.portType == .builtInMic,
+                  let builtInPort = audioSession.availableInputs?.first(where: { $0.portType == .builtInMic })
+            else {
+                return
+            }
+
+            let candidateSource: AVAudioSessionDataSourceDescription? = if
+                let selected = builtInPort.selectedDataSource,
+                selected.supportedPolarPatterns?.contains(.omnidirectional) == true
+            {
+                selected
+            } else {
+                builtInPort.dataSources?.first {
+                    $0.supportedPolarPatterns?.contains(.omnidirectional) == true
+                }
+            }
+
+            guard let candidateSource else { return }
+            do {
+                try candidateSource.setPreferredPolarPattern(.omnidirectional)
+                try builtInPort.setPreferredDataSource(candidateSource)
+            } catch {
+                RealtimeLog.warn(
+                    "audio",
+                    "omnidirectional polar pattern unavailable source=\(candidateSource.dataSourceName) error=\(String(describing: error))"
+                )
+            }
         }
 
         /// Plays audio through the capture engine so voice processing can cancel it from the microphone.
@@ -254,18 +301,19 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                 configurePlayback(format: playbackFormat)
             }
             let inputNode = audioEngine.inputNode
-            guard let inputFormat = validInputFormat(for: inputNode), let targetFormat = AVAudioFormat(
-                commonFormat: .pcmFormatInt16,
-                sampleRate: Double(sampleRate),
-                channels: 1,
-                interleaved: false
-            )
+            guard let inputFormat = validInputFormat(for: inputNode),
+                  let targetFormat = AVAudioFormat(
+                      commonFormat: .pcmFormatInt16,
+                      sampleRate: Double(sampleRate),
+                      channels: 1,
+                      interleaved: false
+                  ),
+                  let tapState = TapState(targetFormat: targetFormat)
             else {
                 throw RealtimeCaptureError.microphoneUnavailable
             }
 
             self.targetFormat = targetFormat
-            let tapState = TapState(targetFormat: targetFormat)
             inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
                 self?.handleInputBuffer(buffer, state: tapState)
             }
@@ -280,11 +328,17 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                 inputNode.removeTap(onBus: 0)
                 throw RealtimeCaptureError.microphoneUnavailable
             }
+            let session = AVAudioSession.sharedInstance()
+            let inputPort = session.currentRoute.inputs.first
+            let dataSourceName = inputPort?.selectedDataSource?.dataSourceName ?? "none"
+            let polarPattern = inputPort?.selectedDataSource?.selectedPolarPattern?.rawValue ?? "none"
             RealtimeLog.log(
                 "audio",
                 """
                 microphone started input=\(inputFormat.sampleRate)Hz/\(inputFormat.channelCount)ch \
-                target=\(sampleRate)Hz route=\(AVAudioSession.sharedInstance().currentRoute.inputs.map(\.portType.rawValue))
+                target=\(sampleRate)Hz route=\(session.currentRoute.inputs.map(\.portType.rawValue)) \
+                source=\(dataSourceName) polar=\(polarPattern) inputGain=\(String(format: "%.2f", session.inputGain)) \
+                micMode=\(AVCaptureDevice.activeMicrophoneMode.rawValue) vpio=\(inputNode.isVoiceProcessingEnabled)
                 """
             )
         }
@@ -367,13 +421,31 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
         }
 
         private func handleInputBuffer(_ buffer: AVAudioPCMBuffer, state: TapState) {
-            guard let convertedBuffer = state.converter.pcmBuffer(from: buffer) else {
+            guard let floatBuffer = state.floatConverter.pcmBuffer(from: buffer),
+                  let floatSamples = floatBuffer.floatChannelData?[0]
+            else {
                 // Dropped audio never reaches the recognizer, so speech silently goes missing.
                 state.conversionFailureCount += 1
                 if state.conversionFailureCount == 1 || state.conversionFailureCount % 50 == 0 {
                     RealtimeLog.warn(
                         "audio",
                         "buffer conversion failed count=\(state.conversionFailureCount) input=\(buffer.format.description)"
+                    )
+                }
+                return
+            }
+
+            state.conditioner.process(floatSamples, count: Int(floatBuffer.frameLength))
+
+            guard let convertedBuffer = RealtimeMicrophoneSignalConditioner.quantizeFloatToInt16(
+                floatBuffer,
+                targetFormat: state.targetFormat
+            ) else {
+                state.conversionFailureCount += 1
+                if state.conversionFailureCount == 1 || state.conversionFailureCount % 50 == 0 {
+                    RealtimeLog.warn(
+                        "audio",
+                        "buffer quantization failed count=\(state.conversionFailureCount) input=\(buffer.format.description)"
                     )
                 }
                 return

@@ -213,6 +213,13 @@
                 }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if store.inputSource == .microphone && store.isRunning {
+                    Button("Microphone Mode", systemImage: "mic") {
+                        AVCaptureDevice.showSystemUserInterface(.microphoneModes)
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("realtime_microphone_mode_button")
+                }
                 RealtimeCaptionModeMenu(store: store) {
                     settingsPath = [.captionAppearance]
                     settingsDetent = .large
