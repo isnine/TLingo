@@ -36,21 +36,17 @@ Main schemes:
 ```text
 ios/          Apple app, shared framework, and extensions
 ci_scripts/   Xcode Cloud automation
-scripts/      Release notes tooling (release_notes.py)
-docs/         Client architecture, contracts, and workflows
+scripts/      Release notes and repository verification tooling
+docs/         Legal policies (PrivacyPolicy.md, TermsOfUse.md)
 ```
 
 The cloud Worker and Web frontend are maintained separately and are not part of this repository.
 
 ## Verification
 
-Build and test commands are documented in [`docs/verification.md`](docs/verification.md).
-
-## Documentation
-
-- [`docs/README.md`](docs/README.md)
-- [`docs/architecture/ios-overview.md`](docs/architecture/ios-overview.md)
-- [`docs/architecture/client-contracts.md`](docs/architecture/client-contracts.md)
+```bash
+python3 scripts/verify_repo.py
+```
 
 ## License
 
