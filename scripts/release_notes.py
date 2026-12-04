@@ -2,8 +2,9 @@
 """Generate in-app release notes from CHANGELOG.md.
 
 Usage:
-  scripts/release_notes.py draft   Print commits since the last version bump as a CHANGELOG section.
-  scripts/release_notes.py build   Write ReleaseNotes.json and sync ReleaseNotes.xcstrings from CHANGELOG.md.
+  scripts/release_notes.py draft    Print commits since the last version bump as a CHANGELOG section.
+  scripts/release_notes.py build    Write ReleaseNotes.json and sync ReleaseNotes.xcstrings from CHANGELOG.md.
+  scripts/release_notes.py --check  Verify CHANGELOG.md, ReleaseNotes.json, and ReleaseNotes.xcstrings are in sync.
 
 Commit subjects use `[Added]`, `[Improved]`, `[Fixed]`, or `[Chore]`, optionally followed by a
 platform tag `[iOS]`, `[Mac]`, or `[Both]` (no tag means both). CHANGELOG items keep the platform
@@ -130,7 +131,7 @@ def parse_changelog():
     return releases
 
 
-def build():
+def compute_outputs():
     releases = parse_changelog()
     missing = [
         f"{release['version']}: {item['text']}"
@@ -147,7 +148,7 @@ def build():
     for release in releases:
         for item in release["items"]:
             del item["_explicit"]
-    NOTES_JSON.write_text(json.dumps({"releases": releases}, indent=2, ensure_ascii=False) + "\n")
+    notes_text = json.dumps({"releases": releases}, indent=2, ensure_ascii=False) + "\n"
 
     texts = [item["text"] for release in releases for item in release["items"]]
     catalog = json.loads(CATALOG.read_text()) if CATALOG.exists() else {"sourceLanguage": "en", "strings": {}, "version": "1.0"}
@@ -158,12 +159,31 @@ def build():
     for text in texts:
         strings.setdefault(text, {"extractionState": "manual"})
     catalog["strings"] = dict(sorted(strings.items()))
-    CATALOG.write_text(json.dumps(catalog, indent=2, ensure_ascii=False, separators=(",", " : ")) + "\n")
+    catalog_text = json.dumps(catalog, indent=2, ensure_ascii=False, separators=(",", " : ")) + "\n"
+    return releases, texts, notes_text, catalog_text
+
+
+def build():
+    releases, texts, notes_text, catalog_text = compute_outputs()
+    NOTES_JSON.write_text(notes_text)
+    CATALOG.write_text(catalog_text)
     print(f"{len(releases)} releases, {len(texts)} items -> {NOTES_JSON.relative_to(ROOT)}, {CATALOG.relative_to(ROOT)}")
 
 
+def check():
+    releases, texts, notes_text, catalog_text = compute_outputs()
+    errors = []
+    if not NOTES_JSON.exists() or NOTES_JSON.read_text() != notes_text:
+        errors.append(f"{NOTES_JSON.relative_to(ROOT)} is out of sync with CHANGELOG.md (run scripts/release_notes.py build)")
+    if not CATALOG.exists() or CATALOG.read_text() != catalog_text:
+        errors.append(f"{CATALOG.relative_to(ROOT)} manual keys are out of sync with CHANGELOG.md (run scripts/release_notes.py build)")
+    if errors:
+        sys.exit("\n".join(errors))
+    print(f"OK: {len(releases)} releases, {len(texts)} items in sync")
+
+
 if __name__ == "__main__":
-    commands = {"draft": draft, "build": build}
+    commands = {"draft": draft, "build": build, "--check": check}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]]()

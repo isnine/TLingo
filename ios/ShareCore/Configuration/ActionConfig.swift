@@ -60,17 +60,6 @@ public struct ActionConfig: Identifiable, Hashable, Codable, Sendable {
             return jsonSchema.trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
-        public func responseFormatPayload() -> [String: Any]? {
-            guard let schemaObject = jsonSchemaObject() else {
-                return nil
-            }
-
-            return [
-                "type": "json_schema",
-                "json_schema": schemaObject,
-            ]
-        }
-
         private func jsonSchemaObject() -> [String: Any]? {
             guard let data = jsonSchema.data(using: .utf8) else {
                 return nil

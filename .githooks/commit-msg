@@ -1,0 +1,17 @@
+#!/bin/bash
+
+set -euo pipefail
+
+MSG_FILE="${1:?commit message file required}"
+SUBJECT=$(head -n1 "$MSG_FILE" | tr -d '\r')
+
+if [[ "$SUBJECT" =~ ^(Merge|Revert)[[:space:]] ]]; then
+    exit 0
+fi
+
+PATTERN='^\[(Added|Improved|Fixed|Chore)\]([[:space:]]*\[(iOS|Mac|Both)\])?[[:space:]]+.+'
+if [[ ! "$SUBJECT" =~ $PATTERN ]]; then
+    echo "❌ Invalid commit subject: $SUBJECT" >&2
+    echo "Expected: [Added|Improved|Fixed|Chore] ([iOS|Mac|Both]) <Brief description>" >&2
+    exit 1
+fi
