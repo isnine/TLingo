@@ -529,13 +529,17 @@
             case .ready:
                 nil
             case .needsDownload:
-                String(localized: "Download \(sourceLanguageDisplayName) and \(targetLanguageDisplayName) for Apple Translate to start.")
+                String(
+                    localized: "Download \(sourceLanguageDisplayName) and \(targetLanguageDisplayName) for Apple Translate to start."
+                )
             case .downloading:
                 String(localized: "Tap Download in the iOS prompt.")
             case .downloadingInBackground:
                 String(localized: "iOS is downloading these languages. Realtime starts when they are ready.")
             case .unsupported:
-                String(localized: "Apple Translate does not support \(sourceLanguageDisplayName) to \(targetLanguageDisplayName). Pick another pair.")
+                String(
+                    localized: "Apple Translate does not support \(sourceLanguageDisplayName) to \(targetLanguageDisplayName). Pick another pair."
+                )
             }
         }
 
@@ -979,8 +983,12 @@
             }
             .padding(.horizontal, TLingoSpacing.md)
             .background(
-                colors.cardBackground,
-                in: .rect(cornerRadius: TLingoRadius.medium, style: .continuous)
+                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                    .fill(colors.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                            .stroke(colors.divider, lineWidth: 1)
+                    )
             )
             .frame(maxWidth: 320)
         }
@@ -1023,53 +1031,58 @@
         private var settingsSheet: some View {
             NavigationStack(path: $settingsPath) {
                 Form {
-                    Section {
-                        if RealtimeAudioInputSource.allCases.count > 1 {
-                            Picker("Input", selection: inputSourceBinding) {
-                                ForEach(RealtimeAudioInputSource.allCases) { source in
-                                    Label(source.title, systemImage: source.systemImage)
-                                        .tag(source)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .disabled(store.isRunning)
-                        }
-                        NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
-                            LabeledContent("Recognition", value: recognitionModelTitle)
-                        }
-                        if usesGeminiLive {
-                            Toggle("Speak Translation", isOn: speechPlaybackBinding)
-                                .disabled(store.isRunning)
-                        } else {
-                            Picker("Translator", selection: translationProviderBinding) {
-                                ForEach(store.inputSource.supportedTranslationProviders.filter {
-                                    !$0.streamsSpeechTranslation
-                                }) { provider in
-                                    Text(provider.title)
-                                        .tag(provider)
-                                }
-                            }
-                            .disabled(store.isRunning)
-                        }
-                    }
-
-                    Section {
-                        RealtimeSentenceBySentenceToggle(store: store, preferences: preferences)
-                        NavigationLink("Appearance", value: RealtimeSettingsRoute.captionAppearance)
-                    }
-
-                    if AVPictureInPictureController.isPictureInPictureSupported() {
+                    Group {
                         Section {
-                            Toggle("Picture in Picture", isOn: pictureInPictureBinding)
-                            if preferences.realtimePictureInPictureEnabled {
-                                Picker("Window Size", selection: pictureInPictureSizeBinding) {
-                                    Text("Standard").tag(RealtimePictureInPictureSize.standard)
-                                    Text("Compact").tag(RealtimePictureInPictureSize.compact)
+                            if RealtimeAudioInputSource.allCases.count > 1 {
+                                Picker("Input", selection: inputSourceBinding) {
+                                    ForEach(RealtimeAudioInputSource.allCases) { source in
+                                        Label(source.title, systemImage: source.systemImage)
+                                            .tag(source)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                .disabled(store.isRunning)
+                            }
+                            NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
+                                LabeledContent("Recognition", value: recognitionModelTitle)
+                            }
+                            if usesGeminiLive {
+                                Toggle("Speak Translation", isOn: speechPlaybackBinding)
+                                    .disabled(store.isRunning)
+                            } else {
+                                Picker("Translator", selection: translationProviderBinding) {
+                                    ForEach(store.inputSource.supportedTranslationProviders.filter {
+                                        !$0.streamsSpeechTranslation
+                                    }) { provider in
+                                        Text(provider.title)
+                                            .tag(provider)
+                                    }
+                                }
+                                .disabled(store.isRunning)
+                            }
+                        }
+
+                        Section {
+                            RealtimeSentenceBySentenceToggle(store: store, preferences: preferences)
+                            NavigationLink("Appearance", value: RealtimeSettingsRoute.captionAppearance)
+                        }
+
+                        if AVPictureInPictureController.isPictureInPictureSupported() {
+                            Section {
+                                Toggle("Picture in Picture", isOn: pictureInPictureBinding)
+                                if preferences.realtimePictureInPictureEnabled {
+                                    Picker("Window Size", selection: pictureInPictureSizeBinding) {
+                                        Text("Standard").tag(RealtimePictureInPictureSize.standard)
+                                        Text("Compact").tag(RealtimePictureInPictureSize.compact)
+                                    }
                                 }
                             }
                         }
                     }
+                    .listRowBackground(colors.cardBackground)
                 }
+                .scrollContentBackground(.hidden)
+                .background(colors.background.ignoresSafeArea())
                 .navigationTitle("Realtime Options")
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(isPresented: $isPaywallPresented) {
@@ -1110,6 +1123,7 @@
                     }
                 }
             }
+            .tint(colors.accent)
             .presentationDetents([.medium, .large], selection: $settingsDetent)
         }
 

@@ -353,6 +353,10 @@ struct HistoryRecordDetailView: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(colors.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(colors.divider, lineWidth: 1)
+                )
         )
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(
@@ -378,6 +382,10 @@ struct HistoryRecordDetailView: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(colors.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(colors.divider, lineWidth: 1)
+                )
         )
     }
 
@@ -457,6 +465,10 @@ private struct HistoryResultCard: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(colors.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(colors.divider, lineWidth: 1)
+                )
         )
     }
 }

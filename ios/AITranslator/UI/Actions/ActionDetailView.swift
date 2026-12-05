@@ -24,10 +24,10 @@ struct ActionDetailView: View {
     @State private var showValidationError = false
     @State private var validationErrorMessage = ""
 
-    // Collapsible section state
+    /// Collapsible section state
     @State private var isOutputTypeExpanded: Bool
 
-    // Delete confirmation state
+    /// Delete confirmation state
     @State private var showDeleteConfirmation = false
 
     private let isAIGenerated: Bool
@@ -292,13 +292,12 @@ struct ActionDetailView: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
     private func selectionRowBackground(isSelected: Bool) -> some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
             .fill(colors.cardBackground)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(isSelected ? colors.accent : .clear, lineWidth: 2)
+                    .stroke(isSelected ? colors.accent : colors.divider, lineWidth: isSelected ? 2 : 1)
             )
     }
 
@@ -325,7 +324,6 @@ struct ActionDetailView: View {
         }
     }
 
-    @ViewBuilder
     private func section(
         title: LocalizedStringKey,
         subtitle: LocalizedStringKey? = nil,
@@ -346,7 +344,6 @@ struct ActionDetailView: View {
         }
     }
 
-    @ViewBuilder
     private func collapsibleSection(
         title: LocalizedStringKey,
         subtitle: LocalizedStringKey? = nil,

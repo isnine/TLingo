@@ -713,6 +713,10 @@ extension HomeView {
     var providerResultCardBackground: some View {
         RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
             .fill(colors.cardBackground)
+            .overlay(
+                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                    .stroke(colors.divider, lineWidth: 1)
+            )
     }
 
     var providerResultsSection: some View {

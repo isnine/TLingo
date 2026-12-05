@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     "%@ %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -145565,6 +145567,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在所有 App 中使用 TLingo"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在每個 App 中使用 TLingo"
           }
         }
       }

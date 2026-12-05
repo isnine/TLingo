@@ -34,11 +34,8 @@ public struct VocabularyView: View {
 
     public var body: some View {
         content
-        #if os(macOS)
-            // Match the window ground used by the other sidebar destinations.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(colors.background)
-        #endif
+            .background(colors.background.ignoresSafeArea())
             .navigationTitle("Vocabulary")
             .searchable(text: $searchText, prompt: Text("Search Vocabulary"))
             .toolbar {
@@ -116,15 +113,14 @@ public struct VocabularyView: View {
                     } label: {
                         VocabularyRow(entry: entry)
                     }
+                    .listRowBackground(colors.cardBackground)
                 }
                 .onDelete { offsets in
                     let entries = offsets.map { filteredEntries[$0] }
                     try? store.delete(entries)
                 }
             }
-            #if os(macOS)
             .scrollContentBackground(.hidden)
-            #endif
         }
     }
 }
@@ -171,6 +167,7 @@ private struct VocabularyEntryDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
+        .background(colors.background.ignoresSafeArea())
         .navigationTitle(term)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -219,11 +216,11 @@ struct VocabularyExport: Transferable, Sendable {
         @Binding var fileURL: URL?
         let onPresented: () -> Void
 
-        func makeUIViewController(context: Context) -> UIViewController {
+        func makeUIViewController(context _: Context) -> UIViewController {
             UIViewController()
         }
 
-        func updateUIViewController(_ controller: UIViewController, context: Context) {
+        func updateUIViewController(_ controller: UIViewController, context _: Context) {
             guard let fileURL, controller.presentedViewController == nil else { return }
             let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
             activity.completionWithItemsHandler = { _, _, _, _ in

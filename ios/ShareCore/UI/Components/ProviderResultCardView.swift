@@ -54,7 +54,9 @@ public struct ProviderResultCardView: View {
         let isSpeaking = viewModel.isSpeaking(runID: run.id)
         let offersLanguageDownload = run.id == ModelConfig.appleTranslateID && viewModel.appleTranslateNeedsLanguageDownload
         let copyText: String = {
-            if case let .success(result) = run.status { return result.copyText }
+            if case let .success(result) = run.status {
+                return result.copyText
+            }
             return ""
         }()
 
@@ -99,10 +101,13 @@ public struct ProviderResultCardView: View {
         .background(cardBackground)
     }
 
-    @ViewBuilder
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
             .fill(colors.cardBackground)
+            .overlay(
+                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                    .stroke(colors.divider, lineWidth: 1)
+            )
     }
 }
 
@@ -180,7 +185,6 @@ struct ResultContentView: View {
         }
     }
 
-    @ViewBuilder
     private func failureContent(message: String, responseBody: String?, isUnsupported: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -201,7 +205,6 @@ struct ResultContentView: View {
         }
     }
 
-    @ViewBuilder
     private func debugRequestDetailsButton(onInspectRequest: @escaping () -> Void) -> some View {
         Button {
             onInspectRequest()
@@ -242,7 +245,6 @@ struct ResultContentView: View {
         #endif
     }
 
-    @ViewBuilder
     private func successContent(
         text: String,
         copyText: String,
@@ -481,18 +483,16 @@ struct ResultActionButtons: View {
     @ThemeColors private var colors: AppColorPalette
 
     var body: some View {
-        Group {
-            if showDiffToggle {
-                DiffToggleButton(hasDiff: hasDiff, isShowingDiff: isShowingDiff, onToggle: onToggleDiff)
-            }
-            SpeakButton(isSpeaking: isSpeaking, onSpeak: onSpeak, onStop: onStopSpeaking)
-            CopyButton(text: copyText, onCopy: onCopy)
-            if let onReplace {
-                ReplaceButton(text: copyText, onReplace: onReplace)
-            }
-            if let onChat {
-                ContinueChatButton(onChat: onChat)
-            }
+        if showDiffToggle {
+            DiffToggleButton(hasDiff: hasDiff, isShowingDiff: isShowingDiff, onToggle: onToggleDiff)
+        }
+        SpeakButton(isSpeaking: isSpeaking, onSpeak: onSpeak, onStop: onStopSpeaking)
+        CopyButton(text: copyText, onCopy: onCopy)
+        if let onReplace {
+            ReplaceButton(text: copyText, onReplace: onReplace)
+        }
+        if let onChat {
+            ContinueChatButton(onChat: onChat)
         }
     }
 }

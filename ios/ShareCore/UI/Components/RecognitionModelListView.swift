@@ -17,6 +17,7 @@ public struct RecognitionModelListView: View {
     @State private var unsupportedLanguageMessage = ""
     @State private var isUnsupportedLanguageAlertPresented = false
     @State private var geminiTranscribeStatus = RealtimeGeminiTranscribeStatus.latest
+    @ThemeColors private var colors: AppColorPalette
 
     public init(
         preferences: AppPreferences = .shared,
@@ -34,26 +35,32 @@ public struct RecognitionModelListView: View {
 
     public var body: some View {
         Form {
-            if isDisabled {
-                Section {
-                    Label("Stop realtime to change the recognition model.", systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if offersGeminiLive {
-                Section("Cloud") {
-                    geminiLiveRow
-                    if offersGeminiTranscribe {
-                        geminiTranscribeRow
+            Group {
+                if isDisabled {
+                    Section {
+                        Label("Stop realtime to change the recognition model.", systemImage: "info.circle")
+                            .foregroundStyle(.secondary)
                     }
                 }
-            }
 
-            modelSection("On This Device", models: models.filter { isAvailable($0) && isCached($0) })
-            modelSection("Available to Download", models: models.filter { isAvailable($0) && !isCached($0) })
-            modelSection("Unavailable", models: models.filter { !isAvailable($0) })
+                if offersGeminiLive {
+                    Section("Cloud") {
+                        geminiLiveRow
+                        if offersGeminiTranscribe {
+                            geminiTranscribeRow
+                        }
+                    }
+                }
+
+                modelSection("On This Device", models: models.filter { isAvailable($0) && isCached($0) })
+                modelSection("Available to Download", models: models.filter { isAvailable($0) && !isCached($0) })
+                modelSection("Unavailable", models: models.filter { !isAvailable($0) })
+            }
+            .listRowBackground(colors.cardBackground)
         }
+        .scrollContentBackground(.hidden)
+        .background(colors.background.ignoresSafeArea())
+        .tint(colors.accent)
         .navigationTitle("Recognition Model")
         .task {
             guard offersGeminiLive, RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) else { return }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.12] - 2026-12-05
+
+### Improved
+
+- [Both] Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent
+- [iOS] Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture
+- [iOS] Route Gemini Live speech translation directly through live caption lanes
+- [iOS] Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen
+
 ## [5.7.11] - 2026-12-02
 
 ### Added

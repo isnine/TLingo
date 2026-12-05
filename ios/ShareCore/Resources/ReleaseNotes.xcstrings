@@ -3126,6 +3126,131 @@
         }
       }
     },
+    "Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إبراز أحدث ترجمة في الترجمة الفورية ثنائية اللغة وتحسين التقاط الميكروفون عند انخفاض الصوت"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremhæv den seneste oversættelse i tosprogede live-undertekster, og forbedr mikrofonoptagelse ved lav lydstyrke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neueste Übersetzung in zweisprachigen Live-Untertiteln hervorheben und Mikrofonaufnahme bei geringer Lautstärke verbessern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaca la última traducción en los subtítulos en vivo bilingües y mejora la captura de micrófono a bajo volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise en avant de la dernière traduction dans les sous-titres en direct bilingues et amélioration de la capture micro à faible volume"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorot terjemahan terbaru di teks langsung dwibahasa dan tingkatkan tangkapan mikrofon bervolume rendah"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in risalto l'ultima traduzione nei sottotitoli in tempo reale bilingui e migliora l'acquisizione del microfono a basso volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2言語ライブ字幕で最新の翻訳を強調表示し、小音量時のマイク集音を改善"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이중 언어 실시간 자막에서 최신 번역을 강조하고 낮은 볼륨의 마이크 수음 개선"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serlahkan terjemahan terkini dalam kapsyen langsung dwibahasa dan tingkatkan rakaman mikrofon bervolume rendah"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremhev den nyeste oversettelsen i tospråklige direktetekster og forbedre mikrofonopptak ved lavt volum"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benadruk de nieuwste vertaling in tweetalige live bijschriften en verbeter microfoonopname bij laag volume"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyróżnienie najnowszego tłumaczenia w dwujęzycznych napisach na żywo i lepsze przechwytywanie dźwięku z mikrofonu przy niskiej głośności"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaca a tradução mais recente nas legendas ao vivo bilíngues e melhora a captura de microfone em volume baixo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Framhäv den senaste översättningen i tvåspråkiga direktundertexter och förbättra mikrofonupptagning vid låg volym"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çift dilli canlı altyazılarda en son çeviriyi vurgula ve düşük sesli mikrofon yakalamayı iyileştir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在雙語即時字幕中強調最新翻譯，並改善低音量咪高峰收音效果"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在双语实时字幕中突出显示最新翻译，并改善低音量麦克风收音效果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在雙語即時字幕中強調最新翻譯，並改善低音量麥克風收音效果"
+          }
+        }
+      }
+    },
     "Enabled downloaded local speech recognition models for iPhone Audio, with automatic Apple Speech fallback." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10501,6 +10626,131 @@
         }
       }
     },
+    "Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث تصميم التطبيق بألوان الورق الدافئ في الوضعين الفاتح والداكن ولون تمييز افتراضي بلون الطين المحروق"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opfrisk appen med en varm papirpalet i lys og mørk tilstand samt terrakotta som standardaccentfarve"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Design mit warmer Papier-Farbpalette im Hell- und Dunkelmodus sowie Terrakotta als Standard-Akzentfarbe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renueva la app con una paleta de papel cálido en modos claro y oscuro y un color de acento terracota predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refonte visuelle avec une palette papier chaleureuse en modes clair et sombre et une couleur d'accentuation terre cuite par défaut"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segarkan tampilan aplikasi dengan palet kertas hangat di mode terang dan gelap serta aksen default terakota"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinnova l'app con una palette carta calda in modalità chiara e scura e un colore in risalto terracotta predefinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライト・ダークモードに温かみのある紙色のパレットを採用し、デフォルトのアクセントカラーをテラコッタに刷新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이트 및 다크 모드에 따뜻한 종이 팔레트와 기본 테라코타 강조 색상을 적용해 앱 디자인 개편"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segarkan aplikasi dengan palet kertas hangat dalam mod cerah dan gelap serta warna aksen lalai terakota"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forny appen med en varm papirpalett i lys og mørk modus og terrakotta som standard aksentfarge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vernieuw de app met een warm papierpalet in de lichte en donkere modus en terracotta als standaard accentkleur"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odświeżony wygląd aplikacji z ciepłą paletą papieru w trybie jasnym i ciemnym oraz domyślnym akcentem terakotowym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renova o app com uma paleta de papel quente nos modos claro e escuro e cor de destaque terracota padrão"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fräscha upp appen med en varm papperspalett i ljust och mörkt läge samt terrakotta som standardaccentfärg"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı açık ve koyu modlarda sıcak kağıt paleti ve varsayılan terakota vurgu rengiyle yenile"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以淺色及深色模式的暖紙色調與預設赤陶重點色，煥新 App 外觀"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采用浅色与深色模式下的暖纸色调及默认赤陶强调色，焕新应用界面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以淺色與深色模式的暖紙色調及預設赤陶強調色，煥新 App 外觀"
+          }
+        }
+      }
+    },
     "Refreshed App Store titles, subtitles, and keywords." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11497,6 +11747,256 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從「沒有模型」錯誤卡片重試"
+          }
+        }
+      }
+    },
+    "Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تصميم خطوات البدء حول الترجمة متعددة النماذج وعرض جميع خطط الاشتراك على شاشة الترقية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omlæg introduktionen omkring multimodel-oversættelse, og vis alle abonnementsplaner på opgraderingsskærmen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung rund um Multi-Modell-Übersetzung überarbeiten und alle Abo-Pläne auf dem Upgrade-Bildschirm anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña la introducción en torno a la traducción multimodelo y muestra todos los planes de suscripción en la pantalla de mejora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refonte de l'accueil autour de la traduction multimodèle et affichage de tous les forfaits sur l'écran de mise à niveau"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rancang ulang panduan awal seputar terjemahan multimodel dan tampilkan semua paket langganan di layar upgrade"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta l'introduzione attorno alla traduzione multimodello e mostra tutti i piani di abbonamento nella schermata di aggiornamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マルチモデル翻訳を中心にオンボーディングを刷新し、アップグレード画面にすべてのサブスクリプションプランを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멀티 모델 번역을 중심으로 온보딩을 개편하고 업그레이드 화면에 모든 구독 요금제 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula pengenalan sekitar terjemahan berbilang model dan paparkan semua pelan langganan pada skrin naik taraf"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omarbeid introduksjonen rundt multimodell-oversettelse og vis alle abonnementsplaner på oppgraderingsskjermen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herontwerp de introductie rond multimodelvertaling en toon alle abonnementen op het upgradescherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przebudowa wprowadzenia wokół tłumaczenia wielomodelowego i wyświetlanie wszystkich planów subskrypcji na ekranie ulepszenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reformula a introdução em torno da tradução multimodelo e exibe todos os planos de assinatura na tela de upgrade"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör om introduktionen kring multimodellöversättning och visa alla abonnemangsplaner på uppgraderingsskärmen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç akışını çoklu model çeviri etrafında yeniden düzenle ve yükseltme ekranında tüm abonelik planlarını göster"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圍繞多模型翻譯重設新手引導，並在升級畫面顯示所有訂閱方案"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "围绕多模型翻译重构新手引导，并在升级界面显示所有订阅方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圍繞多模型翻譯重塑新手引導，並在升級畫面顯示所有訂閱方案"
+          }
+        }
+      }
+    },
+    "Route Gemini Live speech translation directly through live caption lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توجيه الترجمة الصوتية من Gemini Live مباشرة عبر مسارات الترجمة الفورية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send taleoversættelse fra Gemini Live direkte gennem live-undertekstsporene"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live-Sprachübersetzung direkt über Live-Untertitelspuren leiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route Gemini Live speech translation directly through live caption lanes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirige la traducción de voz de Gemini Live directamente a través de los carriles de subtítulos en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acheminement direct de la traduction vocale Gemini Live dans les pistes de sous-titres en direct"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arahkan terjemahan suara Gemini Live langsung melalui jalur teks langsung"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrada la traduzione vocale di Gemini Live direttamente nelle corsie dei sottotitoli in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live の音声翻訳をライブ字幕レーンへ直接ルーティング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live 음성 번역을 실시간 자막 레인으로 직접 라우팅"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halakan terjemahan pertuturan Gemini Live terus melalui lorong kapsyen langsung"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rute taleoversettelse fra Gemini Live direkte gjennom direktetekstfeltene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leid Gemini Live-spraakvertaling rechtstreeks via de sporen voor live bijschriften"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kierowanie tłumaczenia mowy Gemini Live bezpośrednio przez ścieżki napisów na żywo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direciona a tradução de fala do Gemini Live diretamente pelas faixas de legendas ao vivo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirigera röstöversättning från Gemini Live direkt genom spåren för direktundertexter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live konuşma çevirisini doğrudan canlı altyazı şeritlerinden yönlendir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live 語音翻譯直接串流至即時字幕軌"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini Live 语音翻译直接接入实时字幕轨道"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live 語音翻譯直接導向即時字幕軌"
           }
         }
       }

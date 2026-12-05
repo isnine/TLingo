@@ -8,17 +8,17 @@
 import os
 import ShareCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ConfigEditor")
-import UniformTypeIdentifiers
 #if os(macOS)
     import AppKit
     import Carbon
 #endif
 
 struct SettingsView: View {
-    // Child screens push value-based links, so these rows must use value-based routes too;
-    // mixing them with view-destination links reorders the navigation stack.
+    /// Child screens push value-based links, so these rows must use value-based routes too;
+    /// mixing them with view-destination links reorders the navigation stack.
     private enum Route: Hashable {
         case models
         case actions
@@ -76,25 +76,32 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                accountSection
-                translationSection
-                #if os(macOS)
-                    macControlsSection
-                    realtimeCaptionsSection
-                #endif
-                appearanceSection
-                if DeveloperMode.isEnabled {
-                    developerSection
+                Group {
+                    accountSection
+                    translationSection
+                    #if os(macOS)
+                        macControlsSection
+                        realtimeCaptionsSection
+                    #endif
+                    appearanceSection
+                    if DeveloperMode.isEnabled {
+                        developerSection
+                    }
+                    helpSection
+                    otherAppsSection
                 }
-                helpSection
-                otherAppsSection
+                #if os(iOS)
+                .listRowBackground(colors.cardBackground)
+                #endif
             }
             #if os(macOS)
-                .formStyle(CardFormStyle(colors: colors))
-                .font(.system(size: 15))
-                .background(colors.background)
+            .formStyle(CardFormStyle(colors: colors))
+            .font(.system(size: 15))
+            .background(colors.background)
             #else
-                .formStyle(.grouped)
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(colors.background.ignoresSafeArea())
             #endif
             .navigationTitle("Settings")
             .navigationDestination(for: Route.self) { route in
@@ -108,24 +115,24 @@ struct SettingsView: View {
                 }
             }
             #if os(iOS)
-                .toolbar {
-                    if let onShowSidebarTap {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(action: onShowSidebarTap) {
-                                Image(systemName: "sidebar.left")
-                            }
-                            .tint(colors.textPrimary)
-                            .accessibilityLabel("Show Sidebar")
-                            .accessibilityIdentifier("ipad_show_sidebar_button")
+            .toolbar {
+                if let onShowSidebarTap {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: onShowSidebarTap) {
+                            Image(systemName: "sidebar.left")
                         }
-                    }
-                    if showsDoneButton {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { dismiss() }
-                                .accessibilityIdentifier("settings_done_button")
-                        }
+                        .tint(colors.textPrimary)
+                        .accessibilityLabel("Show Sidebar")
+                        .accessibilityIdentifier("ipad_show_sidebar_button")
                     }
                 }
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                            .accessibilityIdentifier("settings_done_button")
+                    }
+                }
+            }
             #endif
         }
         .tint(colors.accent)
@@ -140,6 +147,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showFeedback) {
             FeedbackView()
                 .accessibilityIdentifier("feedback_form")
+                .tint(colors.accent)
         }
         #if os(iOS)
         .sheet(item: $feedbackDraft) { draft in
@@ -275,7 +283,11 @@ struct SettingsView: View {
             actionRow {
                 showFeedback = true
             } label: {
-                settingsLabel("Feedback", systemImage: "bubble.left", subtitle: Text("Send feedback and optional screenshots directly from the app."))
+                settingsLabel(
+                    "Feedback",
+                    systemImage: "bubble.left",
+                    subtitle: Text("Send feedback and optional screenshots directly from the app.")
+                )
             }
             .accessibilityIdentifier("settings_feedback_row")
 
@@ -420,7 +432,7 @@ struct SettingsView: View {
         }
         .navigationLinkIndicatorVisibility(.hidden)
         #if os(macOS)
-        .buttonStyle(.plain)
+            .buttonStyle(.plain)
         #endif
     }
 
@@ -1087,10 +1099,18 @@ struct ConfigEditorItem: Identifiable {
     extension NSEvent.ModifierFlags {
         var carbonModifiers: UInt32 {
             var modifiers: UInt32 = 0
-            if contains(.control) { modifiers |= UInt32(controlKey) }
-            if contains(.option) { modifiers |= UInt32(optionKey) }
-            if contains(.shift) { modifiers |= UInt32(shiftKey) }
-            if contains(.command) { modifiers |= UInt32(cmdKey) }
+            if contains(.control) {
+                modifiers |= UInt32(controlKey)
+            }
+            if contains(.option) {
+                modifiers |= UInt32(optionKey)
+            }
+            if contains(.shift) {
+                modifiers |= UInt32(shiftKey)
+            }
+            if contains(.command) {
+                modifiers |= UInt32(cmdKey)
+            }
             return modifiers
         }
     }
