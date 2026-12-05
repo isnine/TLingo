@@ -48,6 +48,7 @@ enum PaywallPresentationContext: Equatable, Identifiable {
 
 struct PaywallView: View {
     let context: PaywallPresentationContext
+    let prioritizeLifetime: Bool
     let onContinueFree: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -58,14 +59,17 @@ struct PaywallView: View {
 
     @State private var selectedProduct: Product?
     @State private var selectedTrialDuration: String?
+    @State private var proFeatures: [OnboardingFeature] = []
     @State private var celebrate = false
     @State private var didCelebrate = false
 
     init(
         context: PaywallPresentationContext = .standard,
+        prioritizeLifetime: Bool = false,
         onContinueFree: (() -> Void)? = nil
     ) {
         self.context = context
+        self.prioritizeLifetime = prioritizeLifetime
         self.onContinueFree = onContinueFree
     }
 
@@ -147,6 +151,8 @@ struct PaywallView: View {
         PaywallAppStoreContent(
             colors: colors,
             usesPaperStyle: usesPaperStyle,
+            prioritizeLifetime: prioritizeLifetime,
+            onDecline: prioritizeLifetime ? { close() } : nil,
             selectedProduct: $selectedProduct,
             selectedTrialDuration: $selectedTrialDuration
         )
@@ -219,7 +225,9 @@ struct PaywallView: View {
             HStack {
                 topStatusPill
                 Spacer()
-                closeButton
+                if !prioritizeLifetime {
+                    closeButton
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -327,18 +335,22 @@ struct PaywallView: View {
                     ReceiptRule()
 
                     VStack(alignment: .leading, spacing: 10) {
-                        receiptCheckRow(
-                            title: "Flagship AI Models",
-                            detail: "Compare top models for natural tone and nuance"
-                        )
-                        receiptCheckRow(
-                            title: "Real-Time Speech & Captions",
-                            detail: "Live bilingual captions for meetings and videos"
-                        )
-                        receiptCheckRow(
-                            title: "iPhone, iPad & Mac Included",
-                            detail: "Always up-to-date, with Family Sharing on Annual"
-                        )
+                        if proFeatures.isEmpty {
+                            receiptFeatureRow(symbol: "mic", title: "Live speech translation", models: [])
+                            receiptFeatureRow(symbol: "text.alignleft", title: "Unlimited translations", models: [])
+                            receiptFeatureRow(symbol: "sparkles", title: "Premium AI models", models: [])
+                        } else {
+                            ForEach(proFeatures) { feature in
+                                if let (title, symbol) = Self.proFeatureLabel(feature.id) {
+                                    receiptFeatureRow(symbol: symbol, title: title, models: feature.models)
+                                }
+                            }
+                        }
+                    }
+                    .task {
+                        if proFeatures.isEmpty {
+                            proFeatures = (try? await OnboardingFeaturesService.fetch()) ?? []
+                        }
                     }
                 }
 
@@ -508,6 +520,40 @@ struct PaywallView: View {
         .contentShape(Rectangle())
         .accessibilityLabel("Close")
     }
+
+    private static func proFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
+        switch id {
+        case "live_speech": ("Live speech translation", "mic")
+        case "unlimited_translations": ("Unlimited translations", "text.alignleft")
+        case "premium_models": ("Premium AI models", "sparkles")
+        default: nil
+        }
+    }
+
+    #if os(iOS)
+    private func receiptFeatureRow(symbol: String, title: LocalizedStringKey, models: [String]) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(OnboardingPaperPalette.accent)
+                .frame(width: 20, alignment: .center)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(OnboardingPaperPalette.ink)
+                if !models.isEmpty {
+                    Text(verbatim: models.joined(separator: " · "))
+                        .font(.system(size: 11))
+                        .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+    #endif
 
     private func close() {
         onContinueFree?()

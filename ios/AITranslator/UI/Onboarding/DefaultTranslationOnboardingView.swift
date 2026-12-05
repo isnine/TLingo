@@ -42,7 +42,6 @@
             static let scrollFooterTopPadding: CGFloat = 20
             static let footerControlsSpacing: CGFloat = 10
             static let legalTopPadding: CGFloat = 12
-            static let legalSpacing: CGFloat = 6
             static let legalLinkSpacing: CGFloat = 6
 
             static let introSpacing: CGFloat = 26
@@ -75,8 +74,8 @@
             static let tryItWidth: CGFloat = 290
             static let modelsWidth: CGFloat = 290
             static let tryPremiumWidth: CGFloat = 300
-            static let trialWidth: CGFloat = 270
-            static let reminderWidth: CGFloat = 300
+            static let trialWidth: CGFloat = 320
+            static let reminderWidth: CGFloat = 320
         }
 
         enum FontSize {
@@ -84,7 +83,6 @@
             static let body: CGFloat = 15
             static let caption: CGFloat = 14
             static let legalLink: CGFloat = 11
-            static let legalDisclosure: CGFloat = 10
             static let primaryButton: CGFloat = 17
             static let secondaryButton: CGFloat = 15
         }
@@ -96,10 +94,6 @@
 
         enum Stroke {
             static let hairline: CGFloat = 1
-        }
-
-        enum Opacity {
-            static let legalDisclosure: Double = 0.7
         }
 
         enum Animation {
@@ -281,6 +275,36 @@
                         scrollingLayout(metrics: metrics)
                     }
 
+                    if step == .success, premiumStage == .trialOffer {
+                        VStack {
+                            HStack {
+                                Text(verbatim: "IPHONE · IPAD · MAC")
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(paper.subtitle)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule().fill(
+                                            colorScheme == .dark
+                                                ? Color.white.opacity(0.07)
+                                                : paper.paper.opacity(0.85)
+                                        )
+                                    )
+                                    .overlay(
+                                        Capsule().stroke(
+                                            OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.25 : 0.45),
+                                            lineWidth: 1
+                                        )
+                                    )
+                                Spacer(minLength: 0)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, metrics.topPadding)
+                        .padding(.horizontal, metrics.horizontalPadding)
+                        .allowsHitTesting(false)
+                    }
+
                     if showCelebration || showTrialCelebration {
                         CelebrationOverlay(
                             colors: colors,
@@ -383,7 +407,7 @@
                 isPresented: $showSubscriptionPaywall,
                 onDismiss: finishAfterSubscriptionPaywallDismissIfNeeded
             ) {
-                PaywallView(context: .standard) {
+                PaywallView(context: .standard, prioritizeLifetime: true) {
                     finishAfterSubscriptionPaywallDismiss = true
                     showSubscriptionPaywall = false
                 }
@@ -796,10 +820,14 @@
 
         private var trialOfferPage: some View {
             VStack(spacing: 0) {
+                pageTitle(trialOfferHeadline)
+                    .padding(.top, 28)
+                    .padding(.bottom, 16)
+
                 ReceiptPaper(
                     width: Constants.Receipt.trialWidth,
-                    spacing: 8,
-                    insets: EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20)
+                    spacing: 10,
+                    insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
                 ) {
                     ReceiptHeader(number: 6) {
                         Text(verbatim: "PRO")
@@ -812,50 +840,88 @@
                             renewDate: Self.timelineDateFormatter.string(from: trialEnd).uppercased(),
                             renewPrice: String(localized: "\(price)/yr")
                         )
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 6)
+                    }
+                    if !trialFeatures.isEmpty {
                         ReceiptRule()
+                        trialFeatureList
+                            .padding(.top, 2)
                     }
-                    HStack {
-                        Text("DUE TODAY")
-                        Spacer(minLength: 8)
-                        Text(verbatim: dueTodayText)
-                    }
-                    .font(.system(size: 16, weight: .bold, design: .monospaced))
                 }
 
                 if isEligibleForFreeTrial, !reminderOptions.isEmpty {
                     reminderPicker
                         .frame(width: Constants.Receipt.reminderWidth)
-                        .padding(.top, Constants.Layout.reminderTopSpacing)
+                        .padding(.top, 16)
                 }
 
-                pageTitle(trialOfferHeadline)
-                    .padding(.top, Constants.Layout.trialTitleTopSpacing)
-
-                trialFeatureList
-                    .padding(.top, Constants.Layout.trialFeaturesTopSpacing)
+                if let annual = trialProduct ?? storeManager.annualProduct {
+                    trialAnnualPlanCard(product: annual)
+                        .padding(.top, 16)
+                }
             }
             .frame(maxWidth: .infinity)
         }
 
+        private func trialAnnualPlanCard(product: Product) -> some View {
+            let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
+            return HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Annual")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(paper.title)
+                    Text("\(perMonth)/mo")
+                        .font(.system(size: 12))
+                        .foregroundStyle(paper.subtitle)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(product.displayPrice)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(paper.title)
+                    Text("/ year")
+                        .font(.system(size: 11))
+                        .foregroundStyle(paper.subtitle)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color(rgb: 0xF3ECE3).opacity(0.06)
+                            : paper.paper
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(paper.buttonFill, lineWidth: 2)
+            )
+        }
+
         private var trialFeatureList: some View {
-            VStack(alignment: .leading, spacing: Constants.Layout.trialFeatureSpacing) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(trialFeatures) { feature in
                     if let (title, symbol) = Self.trialFeatureLabel(feature.id) {
-                        HStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 10) {
                             Image(systemName: symbol)
-                                .font(.system(size: 17, weight: .medium))
+                                .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(OnboardingPaperPalette.accent)
-                                .frame(width: 24)
+                                .frame(width: 20, alignment: .center)
+                                .padding(.top, 1)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(title)
-                                    .font(.system(size: Constants.FontSize.body, weight: .medium))
+                                    .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(OnboardingPaperPalette.ink)
                                 if !feature.models.isEmpty {
                                     Text(verbatim: feature.models.joined(separator: " · "))
-                                        .font(.system(size: Constants.FontSize.legalLink))
-                                        .foregroundStyle(paper.title.opacity(0.7))
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         }
@@ -863,7 +929,7 @@
                     }
                 }
             }
-            .frame(width: Constants.Receipt.reminderWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         private static func trialFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
@@ -881,10 +947,11 @@
                 : "Unlock every AI translation model"
         }
 
-        private var dueTodayText: String {
-            guard let product = trialProduct ?? storeManager.annualProduct else { return "" }
+        private var trialPrimarySubtitle: String? {
+            guard let product = trialProduct ?? storeManager.annualProduct else { return nil }
             if isEligibleForFreeTrial {
-                return Decimal.zero.formatted(product.priceFormatStyle)
+                let zero = Decimal.zero.formatted(product.priceFormatStyle)
+                return String(localized: "Due today: \(zero), then \(product.displayPrice)/yr")
             }
             return String(localized: "\(product.displayPrice)/yr")
         }
@@ -1267,14 +1334,15 @@
                     }
                 }
             case .trialOffer:
-                primaryButton(trialPrimaryTitle, isDisabled: storeManager.isPurchasing) {
+                primaryButton(
+                    trialPrimaryTitle,
+                    subtitle: trialPrimarySubtitle,
+                    isDisabled: storeManager.isPurchasing
+                ) {
                     Task { await startFreeTrial() }
                 }
                 secondaryButton("View other subscription plans") {
                     showSubscriptionPaywall = true
-                }
-                secondaryButton("Not now") {
-                    onFinished(.dismissed)
                 }
                 trialLegalFooter
             }
@@ -1288,50 +1356,48 @@
         )!
 
         private var trialLegalFooter: some View {
-            VStack(spacing: Constants.Layout.legalSpacing) {
-                HStack(spacing: Constants.Layout.legalLinkSpacing) {
-                    Button("Restore") {
-                        Task {
-                            await storeManager.restorePurchases()
-                            await entitlement.refresh()
-                        }
+            HStack(spacing: Constants.Layout.legalLinkSpacing) {
+                Button("Restore") {
+                    Task {
+                        await storeManager.restorePurchases()
+                        await entitlement.refresh()
                     }
-                    .buttonStyle(.plain)
-                    .disabled(storeManager.isPurchasing)
-
-                    Text(verbatim: "·")
-                    Link("Terms of Use", destination: Self.termsOfUseURL)
-                    Text(verbatim: "·")
-                    Link("Privacy Policy", destination: Self.privacyPolicyURL)
                 }
-                .font(.system(size: Constants.FontSize.legalLink, weight: .medium))
-                .foregroundStyle(paper.subtitle)
+                .font(.system(size: Constants.FontSize.legalLink, weight: .semibold))
+                .foregroundStyle(paper.title)
+                .buttonStyle(.plain)
+                .disabled(storeManager.isPurchasing)
 
-                let renewalText = String(localized: "Subscriptions renew automatically.")
-                let cancellationText = String(
-                    localized: "Cancel at least 24 hours before the end of the current period to avoid renewal."
-                )
-                Text("\(renewalText) \(cancellationText)")
-                    .font(.system(size: Constants.FontSize.legalDisclosure))
-                    .foregroundStyle(paper.subtitle.opacity(Constants.Opacity.legalDisclosure))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: "·")
+                Link("Terms of Use", destination: Self.termsOfUseURL)
+                Text(verbatim: "·")
+                Link("Privacy Policy", destination: Self.privacyPolicyURL)
             }
+            .font(.system(size: Constants.FontSize.legalLink, weight: .medium))
+            .foregroundStyle(paper.subtitle)
             .padding(.top, Constants.Layout.legalTopPadding)
         }
 
         private func primaryButton(
             _ title: LocalizedStringKey,
+            subtitle: String? = nil,
             isDisabled: Bool = false,
             action: @escaping () -> Void
         ) -> some View {
             Button(action: action) {
-                Text(title)
-                    .font(.system(size: Constants.FontSize.primaryButton, weight: .semibold))
-                    .foregroundStyle(paper.buttonText)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Constants.Layout.primaryButtonHeight)
-                    .background(Capsule().fill(isDisabled ? paper.disabledButtonFill : paper.buttonFill))
+                VStack(spacing: 2) {
+                    Text(title)
+                        .font(.system(size: Constants.FontSize.primaryButton, weight: .semibold))
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 12, weight: .medium))
+                            .opacity(0.8)
+                    }
+                }
+                .foregroundStyle(paper.buttonText)
+                .frame(maxWidth: .infinity)
+                .frame(height: subtitle == nil ? Constants.Layout.primaryButtonHeight : 56)
+                .background(Capsule().fill(isDisabled ? paper.disabledButtonFill : paper.buttonFill))
             }
             .buttonStyle(.plain)
             .disabled(isDisabled)
@@ -1429,6 +1495,7 @@
                     step = .success
                     premiumStage = .trialOffer
                     Task { await loadTrialProduct() }
+                    Task { trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? [] }
                 default:
                     break
                 }
