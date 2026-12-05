@@ -144,6 +144,8 @@
         @State private var hasSelectedPracticeText = false
         @State private var premiumStage: PremiumStage?
         @State private var premiumModels: [ModelConfig] = []
+        @State private var freeModels: [ModelConfig] = []
+        @State private var showCustomEndpointSheet = false
         @State private var trialFeatures: [OnboardingFeature] = []
         @State private var selectedPremiumIDs: Set<String> = []
         @State private var trialProduct: Product?
@@ -170,6 +172,7 @@
 
         private enum Step: Int, CaseIterable {
             case intro
+            case provider
             case settings
             case tryIt
             case success
@@ -331,7 +334,7 @@
                     trialInvocationAtEntry = preferences.lastDefaultTranslationTrialAt
                     didCelebrateTrialInvocation = false
                     showSkipOption = false
-                case .settings:
+                case .provider, .settings:
                     // Warm the ModelsService cache the moment the user heads
                     // to system Settings — the network round-trip can finish
                     // while they're outside the app, so the premium picker
@@ -389,6 +392,13 @@
                 OnboardingTrialSheet(inputText: request.inputText, trialModels: request.models)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: $showCustomEndpointSheet, onDismiss: {
+                if CustomEndpointService.shared.configuration != nil {
+                    advanceToSettings()
+                }
+            }) {
+                CustomEndpointSheet()
             }
             .sheet(item: $feedbackDraft) { draft in
                 FeedbackMailComposerView(draft: draft) {
@@ -452,6 +462,8 @@
             switch step {
             case .intro:
                 centeredContent(fill: fill) { introPage(metrics: metrics) }
+            case .provider:
+                centeredContent(fill: fill) { providerPage }
             case .settings:
                 centeredContent(fill: fill) { settingsPage }
             case .tryIt:
@@ -459,11 +471,7 @@
             case .success:
                 switch premiumStage {
                 case .none:
-                    if isMember {
-                        centeredContent(fill: fill) { memberPage }
-                    } else {
-                        centeredContent(fill: fill) { modelsPage }
-                    }
+                    centeredContent(fill: fill) { memberPage }
                 case .tryPremium:
                     centeredContent(fill: fill) { tryPremiumPage }
                 case .trialOffer:
@@ -488,12 +496,17 @@
         /// Total pages across the whole onboarding, including the premium
         /// sub-flow that follows the success step.
         private var progressTotal: Int {
-            isMember ? Step.allCases.count : Step.allCases.count + PremiumStage.allCases.count
+            isMember ? Step.allCases.count : premiumBaseIndex + PremiumStage.allCases.count
+        }
+
+        /// Non-members skip the member page that `.success` shows on its own.
+        private var premiumBaseIndex: Int {
+            Step.allCases.count - 1
         }
 
         private var progressIndex: Int {
             if let premiumStage {
-                return Step.allCases.count + premiumStage.rawValue
+                return premiumBaseIndex + premiumStage.rawValue
             }
             return step.rawValue
         }
@@ -530,7 +543,7 @@
         private func goToPage(_ index: Int) {
             guard index < progressIndex else { return }
             withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                let baseStepCount = Step.allCases.count
+                let baseStepCount = premiumBaseIndex
                 if index < baseStepCount {
                     premiumStage = nil
                     step = Step(rawValue: index) ?? step
@@ -549,16 +562,7 @@
                     .scaleEffect(scale, anchor: .top)
                     .frame(width: TypewriterHero.size.width * scale, height: TypewriterHero.size.height * scale)
 
-                VStack(spacing: Constants.Layout.textBlockSpacing) {
-                    pageTitle("Translate without leaving the app you're in")
-
-                    Text("Select text anywhere and translate it from the text menu.")
-                        .font(.system(size: Constants.FontSize.body))
-                        .foregroundStyle(paper.subtitle)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(Constants.Layout.bodyLineSpacing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                pageTitle("One sentence, many translations")
             }
         }
 
@@ -581,10 +585,69 @@
             .frame(maxWidth: .infinity)
         }
 
+        private var providerPage: some View {
+            receiptPage("The latest models") {
+                ReceiptPaper(
+                    width: Constants.Receipt.modelsWidth,
+                    spacing: 2,
+                    insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
+                ) {
+                    ReceiptHeader(number: 2) {
+                        Text(verbatim: "MODELS")
+                    }
+                    ReceiptRule()
+                        .padding(.bottom, 4)
+                    if premiumModels.isEmpty, freeModels.isEmpty, isLoadingPremiumModels {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Constants.Premium.loadingVerticalPadding)
+                    } else {
+                        ForEach(premiumModels, id: \.id) { model in
+                            catalogModelRow(model, tag: "PRO", isPro: true)
+                        }
+                        if !premiumModels.isEmpty, !freeModels.isEmpty {
+                            ReceiptRule()
+                                .padding(.vertical, 4)
+                        }
+                        ForEach(freeModels, id: \.id) { model in
+                            catalogModelRow(model, tag: "FREE", isPro: false)
+                        }
+                    }
+                }
+            }
+        }
+
+        private func catalogModelRow(_ model: ModelConfig, tag: String, isPro: Bool) -> some View {
+            HStack(spacing: 12) {
+                Text(verbatim: String(model.displayName.prefix(1)).uppercased())
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: Constants.Premium.monogramSize, height: Constants.Premium.monogramSize)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(OnboardingPaperPalette.ink)
+                    )
+                    .accessibilityHidden(true)
+                Text(model.displayName)
+                    .font(.system(size: Constants.FontSize.body, weight: .semibold))
+                    .foregroundStyle(OnboardingPaperPalette.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(verbatim: tag)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(isPro ? .white : OnboardingPaperPalette.inkSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(isPro ? OnboardingPaperPalette.accent : OnboardingPaperPalette.ink.opacity(0.08)))
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 2)
+        }
+
         private var settingsPage: some View {
             receiptPage("Set TLingo as your translator") {
                 ReceiptPaper(width: Constants.Receipt.settingsWidth) {
-                    ReceiptHeader(number: 2)
+                    ReceiptHeader(number: 3)
                     ReceiptRule()
                     Text("Settings › Apps › Default Apps")
                         .font(.system(size: 11, design: .monospaced))
@@ -605,7 +668,7 @@
         private var tryItPage: some View {
             receiptPage(hasCompletedTrial ? "Ready" : "Try it now") {
                 ReceiptPaper(width: Constants.Receipt.tryItWidth) {
-                    ReceiptHeader(number: 3, leading: { EmptyView() }, trailing: {
+                    ReceiptHeader(number: 4, leading: { EmptyView() }, trailing: {
                         TrialWaitingDot(isDone: hasCompletedTrial)
                     })
                     ReceiptRule()
@@ -652,7 +715,7 @@
                     spacing: 6,
                     insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
                 ) {
-                    ReceiptHeader(number: 4) {
+                    ReceiptHeader(number: 5) {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 13))
                             .foregroundStyle(OnboardingPaperPalette.accent)
@@ -686,73 +749,6 @@
                         .offset(x: 6, y: 12)
                 }
             }
-        }
-
-        private var modelsPage: some View {
-            receiptPage("Pick models to try") {
-                ReceiptPaper(
-                    width: Constants.Receipt.modelsWidth,
-                    spacing: 6,
-                    insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
-                ) {
-                    ReceiptHeader(number: 4) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(OnboardingPaperPalette.accent)
-                            .accessibilityLabel(Text("Premium Models"))
-                    }
-                    ReceiptRule()
-                        .padding(.bottom, 4)
-                    if selectablePremiumModels.isEmpty, isLoadingPremiumModels {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                                .scaleEffect(0.85)
-                            Text("Loading models…")
-                                .font(.system(size: Constants.FontSize.caption, weight: .medium))
-                                .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Constants.Premium.loadingVerticalPadding)
-                    } else {
-                        ForEach(selectablePremiumModels, id: \.id) { model in
-                            premiumModelRow(model)
-                        }
-                    }
-                }
-            }
-        }
-
-        private func premiumModelRow(_ model: ModelConfig) -> some View {
-            let isSelected = selectedPremiumIDs.contains(model.id)
-            return Button {
-                togglePremiumModel(model)
-            } label: {
-                HStack(spacing: 12) {
-                    Text(verbatim: String(model.displayName.prefix(1)).uppercased())
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: Constants.Premium.monogramSize, height: Constants.Premium.monogramSize)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(OnboardingPaperPalette.ink)
-                        )
-                        .accessibilityHidden(true)
-                    Text(model.displayName)
-                        .font(.system(size: Constants.FontSize.body, weight: .semibold))
-                        .foregroundStyle(OnboardingPaperPalette.ink)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22))
-                        .foregroundStyle(isSelected ? OnboardingPaperPalette.accent : OnboardingPaperPalette.rule)
-                        .accessibilityHidden(true)
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 2)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
 
         private var tryPremiumPage: some View {
@@ -1051,25 +1047,21 @@
             }
         }
 
-        private func togglePremiumModel(_ model: ModelConfig) {
-            if selectedPremiumIDs.contains(model.id) {
-                guard selectedPremiumIDs.count > 1 else { return }
-                selectedPremiumIDs.remove(model.id)
-            } else {
-                selectedPremiumIDs.insert(model.id)
-            }
-        }
-
         private func loadPremiumModels() async {
-            let cached = (ModelsService.shared.getCachedModels() ?? []).filter { $0.isPremium && !$0.hidden }
+            let cached = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.hidden }
             if !cached.isEmpty {
-                applyPremiumModels(cached)
+                applyCatalogModels(cached)
                 return
             }
             isLoadingPremiumModels = true
             defer { isLoadingPremiumModels = false }
             let fetched = (try? await ModelsService.shared.fetchModels()) ?? []
-            applyPremiumModels(fetched.filter { $0.isPremium && !$0.hidden })
+            applyCatalogModels(fetched.filter { !$0.hidden })
+        }
+
+        private func applyCatalogModels(_ models: [ModelConfig]) {
+            freeModels = models.filter { !$0.isPremium }
+            applyPremiumModels(models.filter(\.isPremium))
         }
 
         private func applyPremiumModels(_ models: [ModelConfig]) {
@@ -1108,12 +1100,6 @@
                 return
             }
             hasFreeTrialOffer = true
-        }
-
-        private func advanceToTryPremium() {
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                premiumStage = .tryPremium
-            }
         }
 
         /// Resolve trial eligibility once, then keep the user inside the
@@ -1206,8 +1192,13 @@
                 case .intro:
                     primaryButton("Continue") {
                         withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                            step = .settings
+                            step = .provider
                         }
+                    }
+                case .provider:
+                    primaryButton("Use TLingo models", action: advanceToSettings)
+                    secondaryButton("I have my own provider") {
+                        showCustomEndpointSheet = true
                     }
                 case .settings:
                     if didLeaveForSettings {
@@ -1219,21 +1210,13 @@
                     }
                 case .tryIt:
                     if !hasCompletedTrial, showSkipOption {
-                        Button("Skip for now") {
-                            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                                step = .success
-                            }
-                        }
-                        .font(.system(size: Constants.FontSize.caption, weight: .semibold))
-                        .foregroundStyle(OnboardingPaperPalette.accentDeep)
-                        .buttonStyle(.plain)
-                        .transition(.opacity)
+                        Button("Skip for now", action: advanceFromTryIt)
+                            .font(.system(size: Constants.FontSize.caption, weight: .semibold))
+                            .foregroundStyle(OnboardingPaperPalette.accentDeep)
+                            .buttonStyle(.plain)
+                            .transition(.opacity)
                     }
-                    primaryButton("Continue", isDisabled: !hasCompletedTrial) {
-                        withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                            step = .success
-                        }
-                    }
+                    primaryButton("Continue", isDisabled: !hasCompletedTrial, action: advanceFromTryIt)
                     secondaryButton("Back to setup") {
                         withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
                             step = .settings
@@ -1241,6 +1224,21 @@
                     }
                 case .success:
                     successFooter
+                }
+            }
+        }
+
+        private func advanceToSettings() {
+            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                step = .settings
+            }
+        }
+
+        private func advanceFromTryIt() {
+            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                step = .success
+                if !isMember {
+                    premiumStage = .tryPremium
                 }
             }
         }
@@ -1254,20 +1252,9 @@
         @ViewBuilder
         private var successFooter: some View {
             switch premiumStage {
-            case .none where isMember:
+            case .none:
                 primaryButton("Start translating") {
                     Task { await celebrateThenFinish() }
-                }
-            case .none:
-                primaryButton("Try Grammar Check", isDisabled: selectedPremiumIDs.isEmpty) {
-                    advanceToTryPremium()
-                }
-                secondaryButton("Start translating") {
-                    if entitlement.isPro || storeManager.isPremium {
-                        Task { await celebrateThenFinish() }
-                    } else {
-                        advanceFromTryPremium()
-                    }
                 }
             case .tryPremium:
                 primaryButton("Continue") {
@@ -1276,6 +1263,7 @@
                 secondaryButton("Back") {
                     withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
                         premiumStage = nil
+                        step = .tryIt
                     }
                 }
             case .trialOffer:
@@ -1424,6 +1412,9 @@
         #if DEBUG
             private func applyDebugPage(_ page: String) {
                 switch page {
+                case "provider":
+                    step = .provider
+                    Task { await loadPremiumModels() }
                 case "settings":
                     step = .settings
                 case "tryIt":

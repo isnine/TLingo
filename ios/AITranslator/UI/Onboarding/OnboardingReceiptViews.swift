@@ -276,7 +276,7 @@
             .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
             .environment(\.colorScheme, .light)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("A typewriter types the English translation of a Spanish greeting."))
+            .accessibilityLabel(Text("A typewriter types English translations of a Spanish greeting from several AI models."))
         }
 
         private static let paperWindowHeight: CGFloat = 282
@@ -299,21 +299,8 @@
                 scallopBottom: false,
                 minHeight: Self.paperWindowHeight
             ) {
-                HStack(spacing: 10) {
-                    Text(verbatim: "TL")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(palette.paper)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(OnboardingPaperPalette.ink))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "TLINGO")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
-                            .tracking(1.5)
-                        Text("Translate anywhere")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                    }
-                }
+                Text(verbatim: "Hola, ¿cómo estás?")
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
                 ReceiptRule()
                 HStack {
                     Text(verbatim: "Español → English")
@@ -322,22 +309,27 @@
                 }
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                Text(verbatim: "Hola, ¿cómo estás?")
-                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                HStack(spacing: 1) {
-                    Text(verbatim: String(Self.typedText.prefix(typedCount)))
-                        .font(.system(size: 20, weight: .bold, design: .monospaced))
-                        .lineLimit(1)
-                        .fixedSize()
-                    Rectangle()
-                        .fill(OnboardingPaperPalette.accent)
-                        .frame(width: 2, height: 22)
-                        .opacity(caretVisible ? 1 : 0)
+                modelLine("GPT") {
+                    Text(verbatim: "Hi, how are you?")
                 }
-                .frame(height: 26)
+                modelLine("GEMINI") {
+                    Text(verbatim: "Hey, how are you?")
+                }
+                modelLine("DEEPSEEK") {
+                    HStack(spacing: 1) {
+                        Text(verbatim: String(Self.typedText.prefix(typedCount)))
+                            .lineLimit(1)
+                            .fixedSize()
+                        Rectangle()
+                            .fill(OnboardingPaperPalette.accent)
+                            .frame(width: 2, height: 18)
+                            .opacity(caretVisible ? 1 : 0)
+                    }
+                }
+                Text(verbatim: "…")
+                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
                 ReceiptRule()
                 HStack {
-                    Text("Text menu · Translate")
                     Spacer(minLength: 0)
                     Text(verbatim: "0.4s")
                 }
@@ -347,6 +339,20 @@
             .offset(y: feedOffset)
             .frame(width: 260, height: Self.paperWindowHeight, alignment: .bottom)
             .clipped()
+        }
+
+        private func modelLine(_ name: String, @ViewBuilder translation: () -> some View) -> some View {
+            HStack(spacing: 10) {
+                Text(verbatim: name)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                    .frame(width: 56, alignment: .leading)
+                translation()
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(height: 22)
         }
 
         private var platen: some View {
