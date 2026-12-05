@@ -462,7 +462,7 @@ extension RealtimeSessionStore {
     func startRecognition(sessionID: UUID) async throws -> Int {
         recognitionAudioPosition = 0
         #if os(macOS)
-            for configuration in laneConfigurations {
+            for configuration in laneConfigurations where !configuration.translationProvider.streamsSpeechTranslation {
                 let model = configuration.recognitionModel
                 if model.runtime == .mossOffline {
                     guard importedAudioURL != nil else {
@@ -491,6 +491,9 @@ extension RealtimeSessionStore {
                 serializesMOSS: Self.shouldSerializeMOSS(configurations: laneConfigurations) ||
                     isRealtimeMemoryConstrained
             )
+            if importedAudioURL == nil, laneConfigurations.contains(where: \.usesGeminiTranscribe) {
+                startGeminiTranscribeIdleWatch()
+            }
             return 16000
         #else
             await activeRecognizer.stop()

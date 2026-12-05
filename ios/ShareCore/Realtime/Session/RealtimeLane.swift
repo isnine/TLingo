@@ -49,6 +49,22 @@ public struct RealtimeLaneConfiguration: Codable, Identifiable, Hashable, Sendab
     public var title: String {
         "\(recognitionModel.title) → \(translationProvider.title)"
     }
+
+    var usesGeminiTranscribe: Bool {
+        !translationProvider.streamsSpeechTranslation && recognitionModel.runtime == .geminiTranscribeLive
+    }
+
+    /// Lanes with the same ID share one node that consumes the audio.
+    var recognitionNodeID: String {
+        translationProvider.streamsSpeechTranslation ? translationProvider.rawValue : recognitionModel.id
+    }
+
+    /// A speech translator ignores the recognition model, so it identifies the lane on its own.
+    var combinationKey: String {
+        translationProvider.streamsSpeechTranslation
+            ? translationProvider.rawValue
+            : "\(recognitionModelID)|\(translationProvider.rawValue)"
+    }
 }
 
 public struct RealtimeLaneLatency: Equatable, Sendable {
@@ -157,8 +173,7 @@ enum RealtimeLaneConfigurationPersistence {
                 if !stored.translationProvider.isAvailableOnCurrentOS {
                     migrated.translationProvider = .default
                 }
-                let key = "\(migrated.recognitionModelID)|\(migrated.translationProvider.rawValue)"
-                return combinations.insert(key).inserted ? migrated : nil
+                return combinations.insert(migrated.combinationKey).inserted ? migrated : nil
             }
             .prefix(3)
             .map { $0 }

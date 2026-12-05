@@ -2,9 +2,9 @@
 //  PaywallAppStoreContent.swift
 //  TLingo
 //
-//  App Store target paywall body: StoreKit 2 product list, subscribe
-//  button, "current plan" badge, and the legal footer (Apple-mandated
-//  Restore + Terms + Privacy links and the auto-renew disclosure).
+//  App Store target paywall body: StoreKit 2 product list (Annual default +
+//  real 30-minute Lifetime discount + Monthly), subscribe button,
+//  dynamic single-line Guideline 3.1.2 disclosure, and legal footer.
 //
 
 import ShareCore
@@ -13,10 +13,14 @@ import SwiftUI
 
 struct PaywallAppStoreContent: View {
     let colors: AppColorPalette
+    var usesPaperStyle = false
+    @Binding var selectedProduct: Product?
+    @Binding var selectedTrialDuration: String?
 
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var storeManager = StoreManager.shared
     @ObservedObject private var entitlement = Entitlement.shared
-    @State private var selectedProduct: Product?
+    @ObservedObject private var offerWindow = LifetimeOfferWindow.shared
     @State private var trialDurations: [String: String] = [:]
 
     private var currentTierPriority: Int {
@@ -34,30 +38,73 @@ struct PaywallAppStoreContent: View {
 
     private var defaultProduct: Product? {
         if let annual = storeManager.annualProduct, isUpgrade(annual) { return annual }
-        if let lifetime = storeManager.lifetimeProduct, isUpgrade(lifetime) { return lifetime }
+        if let lifetime = activeLifetimeProduct(at: Date()), isUpgrade(lifetime) { return lifetime }
         return nil
     }
 
+    private func activeLifetimeProduct(at date: Date) -> Product? {
+        if !entitlement.isPro,
+           offerWindow.isActive(at: date, isPremium: entitlement.isPro),
+           let offer = storeManager.lifetimeExitOfferProduct
+        {
+            return offer
+        }
+        return storeManager.lifetimeProduct
+    }
+
     var body: some View {
-        Group {
-            if hasUpgradeOptions {
-                productsSection
-                subscribeButton
-                legalFooter
-            } else {
-                currentPlanBadge
-                legalFooter
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let now = timeline.date
+            let remaining = offerWindow.remaining(at: now)
+            let isLifetimeOfferActive = !entitlement.isPro
+                && remaining > 0
+                && storeManager.lifetimeExitOfferProduct != nil
+
+            VStack(spacing: 10) {
+                if hasUpgradeOptions {
+                    productsSection(now: now, remaining: remaining, isLifetimeOfferActive: isLifetimeOfferActive)
+                    subscribeButton(isLifetimeOfferActive: isLifetimeOfferActive)
+                    dynamicPriceDisclosure(isLifetimeOfferActive: isLifetimeOfferActive)
+                    legalFooter
+                } else {
+                    currentPlanBadge
+                    legalFooter
+                }
+            }
+            .onChange(of: isLifetimeOfferActive) { _, isActive in
+                guard !isActive,
+                      selectedProduct?.id == LifetimeProduct.exitOffer.rawValue,
+                      let regular = storeManager.lifetimeProduct
+                else { return }
+                selectedProduct = regular
             }
         }
         .task(id: storeManager.products.map(\.id).joined(separator: "|")) {
             await loadTrialDurations()
+            if selectedProduct == nil {
+                selectedProduct = defaultProduct
+            }
+            syncSelectedTrialDuration()
+        }
+        .onAppear {
+            if selectedProduct == nil {
+                selectedProduct = defaultProduct
+            }
+            syncSelectedTrialDuration()
+        }
+        .onChange(of: selectedProduct?.id) { _, _ in
+            syncSelectedTrialDuration()
         }
     }
 
-    /// Reads each subscription's introductory free-trial period, keeping only the
-    /// products this customer is actually eligible for. `introductoryOffer` is
-    /// present regardless of eligibility, so `isEligibleForIntroOffer` is required
-    /// to avoid promising a trial to someone who already used theirs.
+    private func syncSelectedTrialDuration() {
+        if let id = selectedProduct?.id {
+            selectedTrialDuration = trialDurations[id]
+        } else {
+            selectedTrialDuration = nil
+        }
+    }
+
     private func loadTrialDurations() async {
         var result: [String: String] = [:]
         for product in storeManager.subscriptionProducts {
@@ -71,6 +118,7 @@ struct PaywallAppStoreContent: View {
             }
         }
         trialDurations = result
+        syncSelectedTrialDuration()
     }
 
     private func trialDurationText(_ period: Product.SubscriptionPeriod) -> String? {
@@ -89,73 +137,278 @@ struct PaywallAppStoreContent: View {
         return formatter.string(from: components)
     }
 
+    // MARK: - Palette helpers
+
+    private var primaryText: Color {
+        guard usesPaperStyle else { return colors.textPrimary }
+        return colorScheme == .dark ? .white : Color(red: 42 / 255, green: 38 / 255, blue: 34 / 255)
+    }
+
+    private var secondaryText: Color {
+        guard usesPaperStyle else { return colors.textSecondary }
+        return colorScheme == .dark
+            ? Color(red: 199 / 255, green: 190 / 255, blue: 178 / 255)
+            : Color(red: 107 / 255, green: 98 / 255, blue: 88 / 255)
+    }
+
+    private var cardSurface: Color {
+        guard usesPaperStyle else { return colors.cardBackground }
+        return colorScheme == .dark
+            ? Color(red: 243 / 255, green: 236 / 255, blue: 227 / 255).opacity(0.06)
+            : Color(red: 251 / 255, green: 248 / 255, blue: 241 / 255)
+    }
+
+    private var selectedBorderColor: Color {
+        guard usesPaperStyle else { return colors.accent }
+        return colorScheme == .dark
+            ? Color(red: 243 / 255, green: 236 / 255, blue: 227 / 255)
+            : Color(red: 42 / 255, green: 38 / 255, blue: 34 / 255)
+    }
+
+    private var unselectedBorderColor: Color {
+        guard usesPaperStyle else { return colors.divider }
+        return colorScheme == .dark
+            ? Color(red: 243 / 255, green: 236 / 255, blue: 227 / 255).opacity(0.14)
+            : Color(red: 181 / 255, green: 170 / 255, blue: 156 / 255).opacity(0.55)
+    }
+
+    private var terracotta: Color {
+        Color(red: 217 / 255, green: 98 / 255, blue: 43 / 255)
+    }
+
+    private var terracottaText: Color {
+        colorScheme == .dark
+            ? Color(red: 244 / 255, green: 165 / 255, blue: 125 / 255)
+            : Color(red: 180 / 255, green: 72 / 255, blue: 22 / 255)
+    }
+
     // MARK: - Products
 
-    private var productsSection: some View {
-        VStack(spacing: 0) {
-            let annual = storeManager.annualProduct.flatMap { isUpgrade($0) ? $0 : nil }
-            let monthly = storeManager.monthlyProduct.flatMap { isUpgrade($0) ? $0 : nil }
-            let lifetime = storeManager.lifetimeProduct.flatMap { isUpgrade($0) ? $0 : nil }
+    private func productsSection(now: Date, remaining: TimeInterval, isLifetimeOfferActive: Bool) -> some View {
+        let annual = storeManager.annualProduct.flatMap { isUpgrade($0) ? $0 : nil }
+        let monthly = storeManager.monthlyProduct.flatMap { isUpgrade($0) ? $0 : nil }
+        let lifetime = activeLifetimeProduct(at: now).flatMap { isUpgrade($0) ? $0 : nil }
 
+        return VStack(spacing: 8) {
             if let annual {
-                productRow(
-                    product: annual,
-                    title: "Annual",
-                    subtitle: annualSubtitle(annual: annual),
-                    priceLabel: annual.displayPrice,
-                    periodLabel: "/ year",
-                    badge: annualBadge(annual: annual, monthly: storeManager.monthlyProduct)
-                )
+                annualHeroRow(product: annual)
             }
 
-            if monthly != nil, annual != nil { sectionDivider }
-
-            if let monthly {
-                productRow(
-                    product: monthly,
-                    title: "Monthly",
-                    subtitle: String(localized: "Billed monthly"),
-                    priceLabel: monthly.displayPrice,
-                    periodLabel: "/ month",
-                    badge: nil
-                )
-            }
-
-            if lifetime != nil, annual != nil || monthly != nil { sectionDivider }
-
-            if let lifetime {
-                productRow(
-                    product: lifetime,
-                    title: "Lifetime",
-                    subtitle: String(localized: "One-time purchase, forever yours"),
-                    priceLabel: lifetime.displayPrice,
-                    periodLabel: nil,
-                    badge: nil
-                )
+            if lifetime != nil || monthly != nil {
+                HStack(spacing: 8) {
+                    if let lifetime {
+                        compactLifetimeCard(
+                            product: lifetime,
+                            regular: storeManager.lifetimeProduct,
+                            remaining: remaining,
+                            isOfferActive: isLifetimeOfferActive
+                        )
+                    }
+                    if let monthly {
+                        compactMonthlyCard(product: monthly)
+                    }
+                }
             }
         }
-        .background(PaywallCard(colors: colors))
         .padding(.horizontal, 20)
-        .onAppear {
-            selectedProduct = defaultProduct
-        }
-        .onChange(of: storeManager.products.map(\.id).joined(separator: "|")) { _, _ in
-            if selectedProduct == nil {
-                selectedProduct = defaultProduct
+    }
+
+    private func annualHeroRow(product: Product) -> some View {
+        let isSelected = selectedProduct?.id == product.id
+        let trialText = trialDurations[product.id]
+        let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
+        let badge = annualBadge(annual: product, monthly: storeManager.monthlyProduct)
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedProduct = product
             }
+        } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .stroke(isSelected ? selectedBorderColor : unselectedBorderColor, lineWidth: isSelected ? 6 : 1.5)
+                    .frame(width: 20, height: 20)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("Annual")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(primaryText)
+
+                        Text(badge)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(
+                                usesPaperStyle
+                                    ? (colorScheme == .dark ? Color(red: 28 / 255, green: 28 / 255, blue: 34 / 255) : Color(red: 251 / 255, green: 248 / 255, blue: 241 / 255))
+                                    : Color.white
+                            )
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(selectedBorderColor))
+                    }
+
+                    if let trialText {
+                        Text("\(perMonth)/mo · \(trialText) free trial")
+                            .font(.system(size: 12))
+                            .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                    } else {
+                        Text("\(perMonth)/mo, billed annually")
+                            .font(.system(size: 12))
+                            .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(product.displayPrice)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(primaryText)
+                    Text("/ year")
+                        .font(.system(size: 11))
+                        .foregroundStyle(secondaryText)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? (usesPaperStyle ? cardSurface : colors.accent.opacity(0.08)) : cardSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(isSelected ? selectedBorderColor : unselectedBorderColor, lineWidth: isSelected ? 2 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("paywall_plan_annual")
     }
 
-    private var sectionDivider: some View {
-        Rectangle()
-            .fill(colors.divider)
-            .frame(height: 0.5)
-            .padding(.leading, 56)
+    private func compactLifetimeCard(
+        product: Product,
+        regular: Product?,
+        remaining: TimeInterval,
+        isOfferActive: Bool
+    ) -> some View {
+        let isSelected = selectedProduct?.id == product.id
+        let percent = isOfferActive ? LifetimeOfferWindow.discountPercent(regular: regular, offer: product) : nil
+        let countdown = LifetimeOfferWindow.formattedCountdown(remaining)
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedProduct = product
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("Lifetime")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    if isOfferActive, let regular {
+                        Text(regular.displayPrice)
+                            .font(.system(size: 11, design: .rounded))
+                            .monospacedDigit()
+                            .strikethrough()
+                            .foregroundStyle(secondaryText)
+                    }
+
+                    Text(product.displayPrice)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(primaryText)
+                }
+
+                if isOfferActive {
+                    let offerLine = percent.map { "-\($0)% · \(countdown) left" } ?? "\(countdown) left"
+                    Text(verbatim: offerLine)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(terracottaText)
+                        .lineLimit(1)
+                } else {
+                    Text("One-time purchase")
+                        .font(.system(size: 11))
+                        .foregroundStyle(secondaryText)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        isOfferActive
+                            ? terracotta.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                            : cardSurface
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(
+                        isSelected
+                            ? (isOfferActive ? terracotta : selectedBorderColor)
+                            : (isOfferActive ? terracotta.opacity(0.65) : unselectedBorderColor),
+                        lineWidth: isSelected ? 2 : (isOfferActive ? 1.5 : 1)
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("paywall_plan_lifetime")
     }
 
-    private func annualSubtitle(annual: Product) -> String {
-        let perMonth = (annual.price / 12).formatted(annual.priceFormatStyle)
-        return String(localized: "\(perMonth)/mo, billed annually")
+    private func compactMonthlyCard(product: Product) -> some View {
+        let isSelected = selectedProduct?.id == product.id
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedProduct = product
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("Monthly")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    Text(product.displayPrice)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(primaryText)
+                }
+
+                Text("Billed monthly")
+                    .font(.system(size: 11))
+                    .foregroundStyle(secondaryText)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(cardSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(isSelected ? selectedBorderColor : unselectedBorderColor, lineWidth: isSelected ? 2 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("paywall_plan_monthly")
     }
 
     private func annualBadge(annual: Product, monthly: Product?) -> LocalizedStringKey {
@@ -168,108 +421,22 @@ struct PaywallAppStoreContent: View {
     private func subscribeButtonTitle(for product: Product?) -> String {
         guard let product else { return String(localized: "Continue") }
         if let trial = trialDurations[product.id] {
-            return String(localized: "Free Trial for \(trial)")
+            return String(localized: "Start \(trial) Free Trial")
+        }
+        if LifetimeProduct.allIdentifiers.contains(product.id) {
+            return String(localized: "Unlock Lifetime — \(product.displayPrice)")
         }
         switch product.id {
         case SubscriptionProduct.annual.rawValue:
             return String(localized: "Continue Annual")
-        case LifetimeProduct.lifetime.rawValue:
-            return String(localized: "Unlock Lifetime")
         default:
             return String(localized: "Continue")
         }
     }
 
-    private func productRow(
-        product: Product,
-        title: LocalizedStringKey,
-        subtitle: String,
-        priceLabel: String,
-        periodLabel: LocalizedStringKey?,
-        badge: LocalizedStringKey?
-    ) -> some View {
-        let isSelected = selectedProduct?.id == product.id
-        let trialText = trialDurations[product.id]
-
-        return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                selectedProduct = product
-            }
-        } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .stroke(isSelected ? colors.accent : colors.divider, lineWidth: isSelected ? 6 : 1.5)
-                        .frame(width: 22, height: 22)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(colors.textPrimary)
-
-                        if let badge {
-                            Text(badge)
-                                .font(.system(size: 9, weight: .heavy))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule().fill(
-                                        LinearGradient(
-                                            colors: [Color.orange, Color.yellow],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
-                                )
-                        }
-                    }
-
-                    Text(subtitle)
-                        .font(.system(size: 13))
-                        .foregroundColor(colors.textSecondary)
-
-                    if let trialText {
-                        Text("Includes \(trialText) free trial")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(colors.accent)
-                    }
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(priceLabel)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(colors.textPrimary)
-                    if let periodLabel {
-                        Text(periodLabel)
-                            .font(.system(size: 11))
-                            .foregroundColor(colors.textSecondary)
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
-            .tlingoGlassSurface(
-                cornerRadius: 14,
-                tint: isSelected ? colors.accent.opacity(0.20) : colors.cardBackground.opacity(0.10),
-                interactive: true,
-                fallbackTint: isSelected ? colors.accent.opacity(0.10) : Color.clear,
-                fallbackStroke: isSelected ? colors.accent.opacity(0.28) : Color.clear
-            )
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: - Subscribe button
 
-    private var subscribeButton: some View {
+    private func subscribeButton(isLifetimeOfferActive: Bool) -> some View {
         let hasSelection = selectedProduct != nil
 
         return Button {
@@ -280,47 +447,105 @@ struct PaywallAppStoreContent: View {
                 if storeManager.isPurchasing {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(.white)
+                        .tint(ctaForeground)
                 }
 
                 Text(storeManager.isPurchasing ? String(localized: "Processing") : subscribeButtonTitle(for: selectedProduct))
-                    .font(.system(size: 17, weight: .semibold))
-
-                if !storeManager.isPurchasing {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .bold))
-                }
+                    .font(.system(size: 16, weight: .semibold))
             }
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .foregroundColor(hasSelection ? .white : colors.textSecondary.opacity(0.55))
-            .tlingoGlassSurface(hasSelection ? .prominent : .control, cornerRadius: 15, interactive: hasSelection && !storeManager.isPurchasing)
+            .foregroundStyle(hasSelection ? ctaForeground : secondaryText.opacity(0.6))
+            .background {
+                if usesPaperStyle {
+                    Capsule().fill(hasSelection ? ctaBackground : selectedBorderColor.opacity(0.28))
+                } else {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(hasSelection ? colors.accentFill : colors.divider)
+                }
+            }
         }
         .buttonStyle(.plain)
         .disabled(selectedProduct == nil || storeManager.isPurchasing)
         .padding(.horizontal, 20)
-        .shadow(color: hasSelection ? colors.accent.opacity(0.20) : Color.clear, radius: 14, x: 0, y: 6)
+        .accessibilityIdentifier("paywall_subscribe_button")
+    }
+
+    private var ctaBackground: Color {
+        guard usesPaperStyle else { return colors.accentFill }
+        return colorScheme == .dark
+            ? Color(red: 243 / 255, green: 236 / 255, blue: 227 / 255)
+            : Color(red: 42 / 255, green: 38 / 255, blue: 34 / 255)
+    }
+
+    private var ctaForeground: Color {
+        guard usesPaperStyle else { return .white }
+        return colorScheme == .dark
+            ? Color(red: 28 / 255, green: 28 / 255, blue: 34 / 255)
+            : .white
+    }
+
+    // MARK: - Guideline 3.1.2 Single-Line Dynamic Price Disclosure
+
+    private func dynamicPriceDisclosure(isLifetimeOfferActive: Bool) -> some View {
+        Text(priceDisclosureLine(isLifetimeOfferActive: isLifetimeOfferActive))
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(secondaryText)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+    }
+
+    private func priceDisclosureLine(isLifetimeOfferActive: Bool) -> String {
+        guard let product = selectedProduct else {
+            return String(localized: "Cancel anytime in App Store settings.")
+        }
+        if LifetimeProduct.allIdentifiers.contains(product.id) {
+            if isLifetimeOfferActive,
+               product.id == LifetimeProduct.exitOffer.rawValue,
+               let regular = storeManager.lifetimeProduct
+            {
+                return String(localized: "One-time payment. Price returns to \(regular.displayPrice) when timer ends.")
+            }
+            return String(localized: "One-time payment of \(product.displayPrice). No recurring charges.")
+        }
+        if let trial = trialDurations[product.id] {
+            let period = product.id == SubscriptionProduct.annual.rawValue
+                ? String(localized: "year")
+                : String(localized: "month")
+            return String(localized: "\(trial) free, then \(product.displayPrice)/\(period). Cancel anytime.")
+        }
+        if product.id == SubscriptionProduct.annual.rawValue {
+            return String(localized: "\(product.displayPrice)/year, billed annually. Cancel anytime.")
+        }
+        return String(localized: "\(product.displayPrice)/month, billed monthly. Cancel anytime.")
     }
 
     // MARK: - Current plan badge (Lifetime)
 
     private var currentPlanBadge: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 44))
-                .foregroundColor(.green)
+                .font(.system(size: 40))
+                .foregroundStyle(.green)
 
             Text("You have the best plan")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(primaryText)
 
             Text(entitlement.state.settingsSubtitle)
-                .font(.system(size: 15))
-                .foregroundColor(colors.textSecondary)
+                .font(.system(size: 14))
+                .foregroundStyle(secondaryText)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .background(PaywallCard(colors: colors))
+        .padding(.vertical, 24)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(cardSurface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(unselectedBorderColor, lineWidth: 1)
+                )
+        )
         .padding(.horizontal, 20)
     }
 
@@ -334,45 +559,32 @@ struct PaywallAppStoreContent: View {
     )!
 
     private var legalFooter: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 4) {
-                Text("Already purchased in the App Store?")
-                    .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
                 Button {
                     Task { await storeManager.restorePurchases() }
                 } label: {
                     Text("Restore")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.blue)
-                        .underline()
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(primaryText)
                 }
                 .buttonStyle(.plain)
-            }
 
-            HStack(spacing: 16) {
+                Text(verbatim: "·")
                 Link("Terms of Use", destination: Self.termsOfUseURL)
+                Text(verbatim: "·")
                 Link("Privacy Policy", destination: Self.privacyPolicyURL)
             }
             .font(.system(size: 11))
-            .foregroundColor(colors.textSecondary.opacity(0.6))
+            .foregroundStyle(secondaryText)
 
-            Text(disclosureText)
-                .font(.system(size: 11))
-                .foregroundColor(colors.textSecondary.opacity(0.6))
-                .multilineTextAlignment(.center)
+            if let id = selectedProduct?.id, !LifetimeProduct.allIdentifiers.contains(id) {
+                Text("Subscriptions renew automatically unless canceled at least 24 hours before period end.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(secondaryText.opacity(0.75))
+                    .multilineTextAlignment(.center)
+            }
         }
-        .padding(.horizontal, 28)
-    }
-
-    private var disclosureText: String {
-        if let id = selectedProduct?.id, LifetimeProduct.allIdentifiers.contains(id) {
-            return String(localized: "Lifetime is a one-time purchase. Subscriptions restore from the App Store when available.")
-        }
-        let renewalText = String(localized: "Subscriptions renew automatically.")
-        let cancellationText = String(
-            localized: "Cancel at least 24 hours before the end of the current period to avoid renewal."
-        )
-        return "\(renewalText) \(cancellationText)"
+        .padding(.horizontal, 24)
     }
 }

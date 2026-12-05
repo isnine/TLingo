@@ -1073,7 +1073,7 @@
                 .navigationTitle("Realtime Options")
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(isPresented: $isPaywallPresented) {
-                    PaywallView(context: .featureLocked)
+                    PaywallView(context: .featureLocked(.realtime))
                 }
                 .navigationDestination(for: RealtimeSettingsRoute.self) { route in
                     switch route {

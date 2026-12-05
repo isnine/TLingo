@@ -178,11 +178,7 @@ public actor RecognitionModelStore {
                 return false
             #endif
         case .geminiTranscribeLive:
-            #if os(iOS)
-                return true
-            #else
-                return false
-            #endif
+            return true
         case .coreML, .onnx:
             return false
         }

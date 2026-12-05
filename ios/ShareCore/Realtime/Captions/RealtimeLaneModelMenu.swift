@@ -2,6 +2,7 @@
     import SwiftUI
 
     struct RealtimeLaneModelMenu: View {
+        @Environment(\.realtimePremiumRequired) private var premiumRequired
         @ObservedObject var store: RealtimeSessionStore
         let configuration: RealtimeLaneConfiguration
         let colors: AppColors.Palette
@@ -15,6 +16,7 @@
         @State private var modelDownloadProgress: [String: Double] = [:]
         @State private var modelDownloadError: String?
         @State private var modelDownloadTasks: [String: Task<Void, Never>] = [:]
+        @State private var geminiTranscribeStatus = RealtimeGeminiTranscribeStatus.latest
 
         var body: some View {
             Button {
@@ -85,6 +87,10 @@
                     .padding(.bottom, 4)
                 }
 
+                if offersGeminiTranscribe {
+                    cloudSection
+                }
+
                 modelSection("On This Device", models: usableModels.filter(isModelCached))
                 modelSection("Available to Download", models: usableModels.filter { !isModelCached($0) })
                 modelSection("Unavailable", models: availableModels.filter { !isUsable($0) })
@@ -102,6 +108,46 @@
             .task {
                 await refreshCachedModels()
             }
+            .task {
+                geminiTranscribeStatus = await RealtimeGeminiTranscribeStatus.refresh()
+            }
+        }
+
+        /// The server can switch the model off; a saved selection stays visible so it can be changed.
+        private var offersGeminiTranscribe: Bool {
+            RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) &&
+                (geminiTranscribeStatus?.enabled == true || configuration.recognitionModel == .geminiTranscribeLive)
+        }
+
+        @ViewBuilder
+        private var cloudSection: some View {
+            let model = RecognitionModelDescriptor.geminiTranscribeLive
+            Text("Cloud")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+            RealtimeLaneModelRow(
+                model: model,
+                detail: model.languageSummary,
+                isSelected: model.id == configuration.recognitionModel.id,
+                isUsable: isLanguageSupported(model),
+                colors: colors,
+                action: {
+                    guard StoreManager.shared.isPremium else {
+                        isModelPickerPresented = false
+                        premiumRequired()
+                        return
+                    }
+                    selectModel(model)
+                },
+                status: {
+                    Image(systemName: "crown.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            )
         }
 
         @ViewBuilder
@@ -154,7 +200,7 @@
         }
 
         private func isRuntimeAvailable(_ model: RecognitionModelDescriptor) -> Bool {
-            model.runtime == .mossOffline
+            model.runtime == .mossOffline || model.runtime == .geminiTranscribeLive
                 ? RecognitionModelStore.isRuntimeSupported(model)
                 : RecognitionModelStore.isSelectable(model)
         }

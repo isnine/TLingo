@@ -91,7 +91,7 @@ struct HistoryRecordDetailView: View {
             #endif
         }
         .sheet(isPresented: $showFeaturePaywall) {
-            PaywallView(context: .featureLocked)
+            PaywallView(context: .featureLocked(.history))
         }
         .onChange(of: record.id) {
             refreshedRecord = nil

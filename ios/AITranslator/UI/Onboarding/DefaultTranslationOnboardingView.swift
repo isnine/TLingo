@@ -107,7 +107,7 @@
 
         enum Timing {
             static let pollIntervalSeconds = 1
-            static let skipRevealSecond = 8
+            static let skipRevealSecond = 2
             static let celebrationVisibleMs = 1400
         }
 

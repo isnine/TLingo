@@ -41,6 +41,12 @@
         private var isTranslationDisabled = false
         private var hasSuccessfulTranslation = false
         private var captionClearAnchor: RealtimeCaptionDisplayClearAnchor = .empty
+        private var speechTranscript = RealtimeGeminiLiveTranscript()
+        private var speechSettleTask: Task<Void, Never>?
+
+        private var streamsSpeechTranslation: Bool {
+            configuration.translationProvider.streamsSpeechTranslation
+        }
 
         init(
             configuration: RealtimeLaneConfiguration,
@@ -133,6 +139,22 @@
             syncApplePresentation()
         }
 
+        func receiveSpeechTranslation(_ update: RealtimeSpeechTranslationUpdate) {
+            trackUpdatedAt = now()
+            currentEventOffset = max(snapshot.startedOffset, elapsed())
+            switch update {
+            case let .source(text):
+                let converter = RealtimeGeminiLiveTranscript.sourceScriptConverter(for: sourceLanguage)
+                speechTranscript.appendSource(converter.flatMap { try? $0.convert(text) } ?? text)
+                snapshot.phase = .recognizing
+            case let .translation(text):
+                speechTranscript.appendTranslation(text)
+                snapshot.phase = .translating
+            }
+            scheduleSpeechSettle()
+            syncSpeechTranslationPresentation()
+        }
+
         /// Live recognition latency: how far the captured audio clock is ahead of the newest recognized text.
         private func updateRecognitionLatency(capturedAudioOffset: TimeInterval) {
             guard audioSource != .importedAudio,
@@ -151,7 +173,9 @@
         }
 
         func refreshPresentation() {
-            if !configuration.translationProvider.performsTranslation {
+            if streamsSpeechTranslation {
+                syncSpeechTranslationPresentation()
+            } else if !configuration.translationProvider.performsTranslation {
                 refreshSourceOnlyPresentation()
             } else {
                 syncApplePresentation()
@@ -159,9 +183,13 @@
         }
 
         func clearCaptionDisplay() {
-            let allLines = configuration.translationProvider.performsTranslation
-                ? appleCaptionLines()
-                : sourceOnlyCaptionLines()
+            let allLines = if streamsSpeechTranslation {
+                speechTranslationCaptionLines()
+            } else if configuration.translationProvider.performsTranslation {
+                appleCaptionLines()
+            } else {
+                sourceOnlyCaptionLines()
+            }
             captionClearAnchor = RealtimeCaptionDisplayClearAnchor(lines: allLines)
             snapshot.captionLines = []
             publish()
@@ -174,12 +202,16 @@
             snapshot.latency = nil
             trackUpdatedAt = now()
             cancelTranslationWork()
+            speechSettleTask?.cancel()
+            speechSettleTask = nil
             publish()
         }
 
         func stop() async {
             transcriptAccumulator.commitPartial()
-            if !configuration.translationProvider.performsTranslation {
+            if streamsSpeechTranslation {
+                settleSpeechTranscript()
+            } else if !configuration.translationProvider.performsTranslation {
                 syncIndependentSourceHistory()
                 refreshSourceOnlyPresentation()
             } else {
@@ -454,6 +486,61 @@
                 at: Date(timeIntervalSinceReferenceDate: currentEventOffset - snapshot.startedOffset)
             )
             publish()
+        }
+
+        private func speechTranslationCaptionLines() -> [RealtimeCaptionLine] {
+            let pairs = speechTranscript.pairs
+            return RealtimeCaptionDisplay.resolvedLines(
+                pairs: pairs,
+                translatedSourceSegments: pairs.map(\.original),
+                translatedSource: speechTranscript.committedSource,
+                translatedText: pairs.map(\.translation).joined(separator: "\n"),
+                pendingSource: speechTranscript.pendingSource,
+                pendingTranslation: speechTranscript.pendingTranslation,
+                sourceText: speechTranscript.sourceText,
+                mode: displayMode()
+            )
+        }
+
+        private func syncSpeechTranslationPresentation() {
+            let pairs = speechTranscript.pairs
+            snapshot.sourceText = speechTranscript.sourceText
+            // Captions expect one committed translation per line to match each pair.
+            snapshot.translatedText = pairs.map(\.translation).joined(separator: "\n")
+            snapshot.pendingSourceText = speechTranscript.pendingSource
+            snapshot.pendingTranslatedText = speechTranscript.pendingTranslation
+            snapshot.sentencePairs = pairs
+            snapshot.captionLines = RealtimeCaptionDisplay.displayWindow(
+                RealtimeCaptionDisplay.linesVisibleAfterClear(speechTranslationCaptionLines(), anchor: captionClearAnchor),
+                limit: 160
+            )
+            let eventDate = Date(timeIntervalSinceReferenceDate: currentEventOffset - snapshot.startedOffset)
+            historyBuilder.noteSource(
+                committedCount: pairs.count,
+                hasText: !speechTranscript.pendingSource.isEmpty,
+                at: eventDate
+            )
+            historyBuilder.sync(pairs: pairs, at: eventDate)
+            publish()
+        }
+
+        private func scheduleSpeechSettle() {
+            speechSettleTask?.cancel()
+            speechSettleTask = Task { [weak self] in
+                try? await Task.sleep(for: RealtimeGeminiLiveTranscript.settleDelay)
+                if self?.speechTranscript.pendingTranslationEndsSentence == false {
+                    try? await Task.sleep(for: RealtimeGeminiLiveTranscript.unfinishedSettleDelay)
+                }
+                guard !Task.isCancelled else { return }
+                self?.settleSpeechTranscript()
+            }
+        }
+
+        private func settleSpeechTranscript() {
+            speechSettleTask?.cancel()
+            speechSettleTask = nil
+            speechTranscript.settle()
+            syncSpeechTranslationPresentation()
         }
 
         private func refreshSourceOnlyPresentation() {

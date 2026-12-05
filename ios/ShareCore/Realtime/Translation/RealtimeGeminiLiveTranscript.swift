@@ -5,6 +5,20 @@ import Foundation
 /// pauses, when the translation has caught up, or once the open source grows too long.
 struct RealtimeGeminiLiveTranscript: Equatable {
     static let maximumOpenSourceLength = 300
+    /// Pause after which open source and translation text is paired.
+    static let settleDelay: Duration = .seconds(2)
+    /// Extra wait for a translation that stopped mid-sentence, since its tail can lag the source.
+    static let unfinishedSettleDelay: Duration = .seconds(3)
+
+    /// The input transcript does not follow the chosen Chinese script.
+    static func sourceScriptConverter(for sourceLanguage: SourceLanguageOption) -> ChineseScriptConverter? {
+        guard let source = sourceLanguage.localeLanguage,
+              source.languageCode?.identifier == "zh",
+              let script = source.script?.identifier
+        else { return nil }
+        let opposite = script == "Hans" ? "zh-Hant" : "zh-Hans"
+        return ChineseScriptConverter(source: Locale.Language(identifier: opposite), target: source)
+    }
 
     private(set) var pairs: [SentencePair] = []
     private(set) var openSource = ""

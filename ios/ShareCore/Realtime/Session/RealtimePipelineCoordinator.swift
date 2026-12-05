@@ -19,6 +19,7 @@
         var onFailure: ((UUID?, Error) -> Void)?
         var onMemoryPressureChanged: ((Bool) -> Void)?
         var onLaneTerminated: ((UUID, String) -> Void)?
+        var onRecognitionActivity: ((String) -> Void)?
 
         var configurations: [RealtimeLaneConfiguration] = []
         /// Lanes reserved by an `addLane` that is still loading its recognition model.
@@ -85,7 +86,7 @@
             await stop()
             let uniqueConfigurations = try Self.validated(configurations)
             let hasMOSS = uniqueConfigurations.contains {
-                $0.recognitionModel.runtime == .mossOffline
+                $0.recognitionNodeID == RecognitionModelDescriptor.mossTranscribeDiarize.id
             }
             let sessionID = UUID()
             activeSessionID = sessionID
@@ -107,8 +108,10 @@
             didEncounterCriticalMemoryPressure = false
 
             do {
-                for model in distinctModels(in: uniqueConfigurations) where model.runtime != .mossOffline {
-                    try await startRecognitionNode(model: model, sessionID: sessionID)
+                for configuration in distinctNodeConfigurations(in: uniqueConfigurations)
+                    where configuration.recognitionNodeID != RecognitionModelDescriptor.mossTranscribeDiarize.id
+                {
+                    try await startRecognitionNode(for: configuration, sessionID: sessionID)
                 }
                 if hasMOSS, importedAudioURL == nil {
                     throw RealtimeRecognizerError.unsupportedModel(
@@ -151,31 +154,28 @@
             guard reservedConfigurations.count < Self.maximumLaneCount else {
                 throw RealtimePipelineError.maximumLaneCount
             }
-            guard !reservedConfigurations.contains(where: {
-                $0.recognitionModelID == configuration.recognitionModelID &&
-                    $0.translationProvider == configuration.translationProvider
-            }) else {
+            guard !reservedConfigurations.contains(where: { $0.combinationKey == configuration.combinationKey }) else {
                 throw RealtimePipelineError.duplicateLane
             }
             _ = try Self.validated(reservedConfigurations + [configuration])
 
             var createdRecognitionNode = false
+            let nodeID = configuration.recognitionNodeID
             if isRunning {
-                let model = configuration.recognitionModel
-                if recognitionNodes[model.id] == nil {
+                if recognitionNodes[nodeID] == nil {
                     pendingLaneConfigurations.append(configuration)
                     defer { pendingLaneConfigurations.removeAll { $0.id == configuration.id } }
                     createdRecognitionNode = try await startRecognitionNode(
-                        model: model,
+                        for: configuration,
                         sessionID: activeSessionID
                     )
                 }
             }
 
             let activationOffset = audioFanout.currentAudioOffset
-            let recognitionBaseline = recognitionNodes[configuration.recognitionModel.id]?.currentRecognitionSnapshot
+            let recognitionBaseline = recognitionNodes[nodeID]?.currentRecognitionSnapshot
             if createdRecognitionNode {
-                recognitionNodes[configuration.recognitionModel.id]?.setTimelineBaseOffset(activationOffset)
+                recognitionNodes[nodeID]?.setTimelineBaseOffset(activationOffset)
             }
             configurations.append(configuration)
             installLaneRuntime(
@@ -198,7 +198,7 @@
             removingLaneIDs.insert(id)
             defer { removingLaneIDs.remove(id) }
 
-            await removeSubscriber(id, modelID: configuration.recognitionModel.id)
+            await removeSubscriber(id, modelID: configuration.recognitionNodeID)
             if let runtime = laneRuntimes[id] {
                 await runtime.stop()
                 let track = runtime.trackSnapshot()

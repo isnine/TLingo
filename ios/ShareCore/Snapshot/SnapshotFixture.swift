@@ -128,12 +128,14 @@ public enum SnapshotFixtureData {
     }
 
     public static var inputText: String {
+        if let scene = SnapshotStoreScene.current { return scene.input }
         let locale = SnapshotLocaleCatalog.current()
         return SnapshotLaunchArguments.isExtensionPreview() ? locale.extensionSourceText : locale.sourceText
     }
 
     public static func resultText(for model: ModelConfig, fixture: SnapshotFixture) -> String {
         let locale = SnapshotLocaleCatalog.current()
+        if let scene = SnapshotStoreScene.current, let text = scene.results[model.id] { return text }
         switch fixture {
         case .multiModelTranslation, .macRichConversation:
             return locale.translation(
@@ -212,8 +214,10 @@ public enum SnapshotFixtureData {
         let locale = localeID.map(SnapshotLocaleCatalog.configuration(for:)) ?? SnapshotLocaleCatalog.current()
         var translations = locale.realtimeTranslations
         var sources = SnapshotLocaleCatalog.realtimeSourceTexts
-        if locale.id == "es-ES" || locale.id == "zh-Hans" {
-            switch SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE") {
+        let scene = SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE")
+        let usesSpanishForEnglishStore = locale.id == "en-US" && scene != nil
+        if locale.id == "es-ES" || locale.id == "zh-Hans" || usesSpanishForEnglishStore {
+            switch scene {
             case "video":
                 if SnapshotLaunchArguments.value(after: "-SNAPSHOT_VARIANT") == "video-followup" {
                     sources = [
@@ -268,7 +272,7 @@ public enum SnapshotFixtureData {
         return SnapshotRealtimeBilingualLiveFixture(
             translationProvider: .appleTranslator,
             sourceLanguage: .english,
-            targetLanguage: locale.targetLanguage,
+            targetLanguage: usesSpanishForEnglishStore ? .spanish : locale.targetLanguage,
             captionDisplayMode: .bilingual,
             sentencePairs: [
                 SentencePair(
@@ -307,6 +311,151 @@ public enum SnapshotFixtureData {
             translatedTextOverride: nil
         )
     }
+}
+
+public struct SnapshotStoreScene {
+    public let sourceLanguage: SourceLanguageOption
+    public let targetLanguage: TargetLanguageOption
+    public let input: String
+    public let results: [String: String]
+
+    public static var current: SnapshotStoreScene? {
+        let locale = SnapshotLocaleCatalog.current()
+        let scene = SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE")
+        guard locale.id == "en-US" else {
+            guard let scene, let results = localizedResults[locale.id]?[scene] else { return nil }
+            return SnapshotStoreScene(
+                sourceLanguage: .english,
+                targetLanguage: locale.targetLanguage,
+                input: localizedInputs[scene] ?? "",
+                results: Dictionary(uniqueKeysWithValues: zip(localizedModelOrder, results))
+            )
+        }
+        switch scene {
+        case "compare":
+            return SnapshotStoreScene(
+                sourceLanguage: .spanish,
+                targetLanguage: .english,
+                input: "Los tacos de este sitio están de muerte. Tengo que volver sí o sí.",
+                results: [
+                    ModelConfig.appleTranslateID: "The tacos of this place are to death. I have to return yes or yes.",
+                    "microsoft-translate": "The tacos at this site are deadly. I have to come back yes or yes.",
+                    "gpt-5.4": "The tacos here are to die for. I'm coming back no matter what.",
+                    "DeepSeek-V4-Pro": "This place's tacos are amazing. I have to come back for sure.",
+                    "Kimi-K2.6": "These tacos are killer. I'm definitely coming back.",
+                ]
+            )
+        case "anywhere":
+            return SnapshotStoreScene(
+                sourceLanguage: .spanish,
+                targetLanguage: .english,
+                input: "Nuestro vuelo se ha retrasado, así que movamos la reunión al viernes por la mañana.",
+                results: [
+                    ModelConfig.appleTranslateID: "Our flight has been delayed, so let's move the meeting to Friday morning.",
+                    "microsoft-translate": "Our flight is delayed, so let's move the meeting to Friday morning.",
+                    "gpt-5.4": "Our flight's been delayed, so let's push the meeting to Friday morning.",
+                    "DeepSeek-V4-Pro": "Our flight is delayed. Could we move the meeting to Friday morning?",
+                    "Kimi-K2.6": "Since our flight is delayed, let's move the meeting to Friday morning.",
+                ]
+            )
+        default:
+            return nil
+        }
+    }
+}
+
+private extension SnapshotStoreScene {
+    static let localizedModelOrder = [
+        ModelConfig.appleTranslateID, "microsoft-translate", "gpt-5.4", "DeepSeek-V4-Pro", "Kimi-K2.6",
+    ]
+
+    static let localizedInputs = [
+        "compare": "Break a leg tonight! You've totally got this in the bag.",
+        "anywhere": "Our flight has been delayed, so let's move the meeting to Friday morning.",
+    ]
+
+    static let localizedResults: [String: [String: [String]]] = [
+        "zh-Hans": [
+            "compare": [
+                "今晚断一条腿！你完全把这个放在包里了。",
+                "今晚摔断腿！你已经完全把它装进袋子里了。",
+                "今晚演出顺利！你稳赢，没问题的。",
+                "祝你今晚一切顺利！这事你稳操胜券。",
+                "今晚加油！你肯定没问题。",
+            ],
+            "anywhere": [
+                "我们的航班延误了，所以我们把会议改到周五上午吧。",
+                "我们的航班延误了，所以让我们把会议移到星期五早上。",
+                "航班延误了，会议改到周五上午吧。",
+                "我们的航班延误了，能否把会议改到周五上午？",
+                "由于航班延误，我们把会议挪到周五上午吧。",
+            ],
+        ],
+        "ja": [
+            "compare": [
+                "今夜は足を折って！あなたは完全にこれをバッグに入れました。",
+                "今夜は脚を骨折して！完全に袋の中に入っています。",
+                "今夜はがんばって！絶対うまくいくよ。",
+                "今夜の成功を祈ってる！もう勝ったも同然だよ。",
+                "今夜は頑張って！君なら間違いなく大丈夫。",
+            ],
+            "anywhere": [
+                "フライトが遅れているので、会議を金曜日の朝に移しましょう。",
+                "私たちのフライトは遅れているので、会議を金曜日の朝に移動しましょう。",
+                "フライトが遅れたので、会議は金曜の午前に変更しましょう。",
+                "フライトが遅延しています。会議を金曜日の午前に変更できますか？",
+                "フライトが遅延したため、会議を金曜の朝にずらしましょう。",
+            ],
+        ],
+        "fr-FR": [
+            "compare": [
+                "Casse-toi une jambe ce soir ! Tu as totalement ça dans le sac.",
+                "Brise une jambe ce soir ! Tu l'as complètement dans le sac.",
+                "Merde pour ce soir ! C'est gagné d'avance.",
+                "Bonne chance pour ce soir ! Tu vas assurer.",
+                "Merde pour ce soir ! Tu vas cartonner, c'est sûr.",
+            ],
+            "anywhere": [
+                "Notre vol a été retardé, alors déplaçons la réunion à vendredi matin.",
+                "Notre vol est retardé, alors reportons la réunion à vendredi matin.",
+                "Notre vol a du retard, décalons la réunion à vendredi matin.",
+                "Notre vol est retardé. Pourrions-nous déplacer la réunion à vendredi matin ?",
+                "Comme notre vol est retardé, déplaçons la réunion à vendredi matin.",
+            ],
+        ],
+        "es-ES": [
+            "compare": [
+                "¡Rómpete una pierna esta noche! Totalmente tienes esto en la bolsa.",
+                "¡Rompe una pierna esta noche! Lo tienes totalmente en la bolsa.",
+                "¡Mucha mierda esta noche! Lo tienes ganado.",
+                "¡Mucha suerte esta noche! Lo vas a bordar.",
+                "¡Mucha suerte esta noche! Seguro que te sale genial.",
+            ],
+            "anywhere": [
+                "Nuestro vuelo se ha retrasado, así que movamos la reunión al viernes por la mañana.",
+                "Nuestro vuelo está retrasado, así que cambiemos la reunión al viernes por la mañana.",
+                "Nuestro vuelo se retrasó; pasemos la reunión al viernes por la mañana.",
+                "Nuestro vuelo está retrasado. ¿Podemos mover la reunión al viernes por la mañana?",
+                "Como el vuelo se ha retrasado, movamos la reunión al viernes por la mañana.",
+            ],
+        ],
+        "tr": [
+            "compare": [
+                "Bu gece bir bacağını kır! Bunu tamamen çantaya aldın.",
+                "Bu gece bacak kır! Tamamen çantada var.",
+                "Bu akşam bol şans! Bu iş sende, hiç merak etme.",
+                "Bu akşam başarılar! Bu iş çantada keklik.",
+                "Bu akşam başarılar! Kesinlikle harika olacaksın.",
+            ],
+            "anywhere": [
+                "Uçuşumuz ertelendi, bu yüzden toplantıyı cuma sabahına alalım.",
+                "Uçuşumuz gecikti, bu yüzden toplantıyı cuma sabahına taşıyalım.",
+                "Uçuşumuz rötar yaptı, toplantıyı cuma sabahına alalım.",
+                "Uçuşumuz gecikti. Toplantıyı cuma sabahına alabilir miyiz?",
+                "Uçuşumuz geciktiği için toplantıyı cuma sabahına erteleyelim.",
+            ],
+        ],
+    ]
 }
 
 private extension SnapshotLaunchArguments {

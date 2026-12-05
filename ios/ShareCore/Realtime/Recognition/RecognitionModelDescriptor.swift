@@ -269,7 +269,7 @@ public extension RecognitionModelDescriptor {
         title: "Gemini 3.5 Transcribe Live",
         subtitle: "Cloud streaming speech recognition for 85+ languages.",
         runtime: .geminiTranscribeLive,
-        supportedPlatforms: [.iOS],
+        supportedPlatforms: [.iOS, .macOS],
         supportedLanguageIDs: [],
         sampleRate: 16000,
         sizeDisplayName: "",

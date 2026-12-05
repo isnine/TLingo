@@ -69,11 +69,7 @@ public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifi
         case .appleTranslator, .transcriptionOnly:
             return true
         case .geminiLiveTranslate:
-            #if os(iOS)
-                return true
-            #else
-                return false
-            #endif
+            return true
         }
     }
 

@@ -24,7 +24,7 @@ struct ModelsView: View {
         navigationContainer
             .tint(colors.accent)
             .sheet(isPresented: $showPaywall) {
-                PaywallView(context: .featureLocked)
+                PaywallView(context: .featureLocked(.premiumModels))
             }
     }
 

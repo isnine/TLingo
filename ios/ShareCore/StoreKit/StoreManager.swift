@@ -97,6 +97,7 @@ public final class StoreManager: ObservableObject {
             #endif
             // Auto-enable premium in development builds unless user toggled it off
             isDebugPremiumDisabled = AppPreferences.sharedDefaults.bool(forKey: Self.debugPremiumDisabledKey)
+                || ProcessInfo.processInfo.arguments.contains("-TLingoDebugFreeUser")
             if isDebugPremiumDisabled {
                 isPremium = false
                 logger.debug("DEBUG build – premium disabled via override toggle")

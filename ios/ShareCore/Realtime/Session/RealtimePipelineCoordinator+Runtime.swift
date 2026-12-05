@@ -7,19 +7,40 @@
         /// Returns false when a concurrent call already stored a node for the model; that node is reused.
         @discardableResult
         func startRecognitionNode(
-            model: RecognitionModelDescriptor,
+            for configuration: RealtimeLaneConfiguration,
             sessionID: UUID
         ) async throws -> Bool {
-            let node = RealtimeRecognitionNode(model: model)
+            let nodeID = configuration.recognitionNodeID
+            let model = configuration.recognitionModel
+            let streamsSpeechTranslation = configuration.translationProvider.streamsSpeechTranslation
+            if streamsSpeechTranslation || model.runtime == .geminiTranscribeLive, !StoreManager.shared.isPremium {
+                throw RealtimeGeminiLiveError.premiumRequired
+            }
+            let node = RealtimeRecognitionNode(
+                model: model,
+                speechTranslationTargetLanguageCode: streamsSpeechTranslation ? targetLanguage.rawValue : nil
+            )
             node.onResult = { [weak self] callbackSessionID, result in
                 guard let self else { return }
                 self.callbackDrain.enter()
                 Task { @MainActor in
                     defer { self.callbackDrain.leave() }
                     self.receiveRecognition(
-                        modelID: model.id,
+                        modelID: nodeID,
                         sessionID: callbackSessionID,
                         result: result
+                    )
+                }
+            }
+            node.onSpeechTranslation = { [weak self] callbackSessionID, update in
+                guard let self else { return }
+                self.callbackDrain.enter()
+                Task { @MainActor in
+                    defer { self.callbackDrain.leave() }
+                    self.receiveSpeechTranslation(
+                        nodeID: nodeID,
+                        sessionID: callbackSessionID,
+                        update: update
                     )
                 }
             }
@@ -29,7 +50,7 @@
                 Task { @MainActor in
                     defer { self.callbackDrain.leave() }
                     self.receiveRecognitionFailure(
-                        modelID: model.id,
+                        modelID: nodeID,
                         sessionID: callbackSessionID,
                         error: error
                     )
@@ -49,14 +70,14 @@
                 await node.stop()
                 throw CancellationError()
             }
-            guard recognitionNodes[model.id] == nil else {
+            guard recognitionNodes[nodeID] == nil else {
                 // Not awaited: the caller continues with the stored node and must not suspend here.
                 Task { await node.stop() }
                 return false
             }
-            recognitionNodes[model.id] = node
-            if recognitionSubscribers[model.id] == nil {
-                recognitionSubscribers[model.id] = []
+            recognitionNodes[nodeID] = node
+            if recognitionSubscribers[nodeID] == nil {
+                recognitionSubscribers[nodeID] = []
             }
             return true
         }
@@ -80,12 +101,12 @@
                 self?.publishSnapshots()
             }
             laneRuntimes[configuration.id] = runtime
-            recognitionSubscribers[configuration.recognitionModel.id, default: []].insert(configuration.id)
+            recognitionSubscribers[configuration.recognitionNodeID, default: []].insert(configuration.id)
             realtimePipelineLogger.info(
                 """
                 lane installed id=\(configuration.id.uuidString, privacy: .public) \
-                model=\(configuration.recognitionModel.id, privacy: .public) \
-                references=\(self.recognitionSubscribers[configuration.recognitionModel.id]?.count ?? 0)
+                node=\(configuration.recognitionNodeID, privacy: .public) \
+                references=\(self.recognitionSubscribers[configuration.recognitionNodeID]?.count ?? 0)
                 """
             )
         }
@@ -146,6 +167,7 @@
             result: RealtimeRecognitionResult
         ) {
             guard sessionID == activeSessionID else { return }
+            onRecognitionActivity?(modelID)
             if !isStopping, let audioOffset = result.audioOffset {
                 let lag = max(0, audioFanout.currentAudioOffset - audioOffset)
                 recognitionLagBreachCounts[modelID] = lag > 5
@@ -160,6 +182,17 @@
             }
             for laneID in recognitionSubscribers[modelID] ?? [] {
                 laneRuntimes[laneID]?.receiveRecognition(result)
+            }
+        }
+
+        func receiveSpeechTranslation(
+            nodeID: String,
+            sessionID: UUID,
+            update: RealtimeSpeechTranslationUpdate
+        ) {
+            guard sessionID == activeSessionID else { return }
+            for laneID in recognitionSubscribers[nodeID] ?? [] {
+                laneRuntimes[laneID]?.receiveSpeechTranslation(update)
             }
         }
 
@@ -229,11 +262,11 @@
             return max(0, (pausedAt ?? Date()).timeIntervalSince(startedAt) - pausedDuration)
         }
 
-        func distinctModels(
+        func distinctNodeConfigurations(
             in configurations: [RealtimeLaneConfiguration]
-        ) -> [RecognitionModelDescriptor] {
-            let modelIDs = Self.distinctRecognitionModelIDs(in: configurations)
-            return modelIDs.map { RecognitionModelStore.selectableDescriptor(forModelID: $0) }
+        ) -> [RealtimeLaneConfiguration] {
+            var nodeIDs = Set<String>()
+            return configurations.filter { nodeIDs.insert($0.recognitionNodeID).inserted }
         }
 
         func publishSnapshots() {
@@ -262,6 +295,7 @@
             didEncounterCriticalMemoryPressure = true
             guard let candidate = configurations.reversed().first(where: {
                 $0.id != primaryLaneID && !removingLaneIDs.contains($0.id) &&
+                    !$0.translationProvider.streamsSpeechTranslation &&
                     $0.recognitionModel.runtime.isLocalStreamingRuntime
             }) else {
                 return

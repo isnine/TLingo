@@ -501,6 +501,11 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                                 sidebarRevealButton
                             }
                         }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            LifetimeOfferNavPill {
+                                showFeaturePaywall = true
+                            }
+                        }
                     }
             }
             .onAppear {

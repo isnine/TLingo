@@ -1,13 +1,53 @@
+import AVFoundation
+import Foundation
+
+extension RealtimeSessionStore {
+    /// Quiet time before the countdown, then the countdown before Gemini Transcribe Live pauses to save minutes.
+    static let geminiTranscribeIdleDelay: TimeInterval = 30
+    static let geminiTranscribeAutoPauseCountdown: TimeInterval = 10
+
+    func startGeminiTranscribeIdleWatch() {
+        geminiTranscribeIdleTask?.cancel()
+        noteGeminiTranscribeSpeech()
+        geminiTranscribeIdleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                checkGeminiTranscribeIdle()
+            }
+        }
+    }
+
+    func stopGeminiTranscribeIdleWatch() {
+        geminiTranscribeIdleTask?.cancel()
+        geminiTranscribeIdleTask = nil
+        autoPauseDeadline = nil
+    }
+
+    /// Any new transcript, a pause or a resume restarts the quiet timer.
+    func noteGeminiTranscribeSpeech() {
+        geminiTranscribeLastSpeechAt = Date()
+        if autoPauseDeadline != nil {
+            autoPauseDeadline = nil
+        }
+    }
+
+    private func checkGeminiTranscribeIdle() {
+        guard isRunning, !isPaused, !isStopping else { return }
+        let countdownStart = geminiTranscribeLastSpeechAt.addingTimeInterval(Self.geminiTranscribeIdleDelay)
+        let deadline = countdownStart.addingTimeInterval(Self.geminiTranscribeAutoPauseCountdown)
+        let now = Date()
+        if now >= deadline {
+            logRealtime("gemini transcribe auto-paused after silence")
+            pause()
+        } else if now >= countdownStart, autoPauseDeadline == nil {
+            autoPauseDeadline = deadline
+        }
+    }
+}
+
 #if os(iOS)
-    import AVFoundation
-    import Foundation
-
     extension RealtimeSessionStore {
-        /// Pause after which open source and translation text is paired.
-        static let geminiLiveSettleDelay: Duration = .seconds(2)
-        /// Extra wait for a translation that stopped mid-sentence, since its tail can lag the source.
-        static let geminiLiveUnfinishedSettleDelay: Duration = .seconds(3)
-
         var playsGeminiLiveSpeech: Bool {
             preferences.realtimeTranslationProvider.streamsSpeechTranslation && preferences.realtimeSpeechPlaybackEnabled
         }
@@ -28,49 +68,6 @@
             return translator.sampleRate
         }
 
-        /// Quiet time before the countdown, then the countdown before Gemini Transcribe Live pauses to save minutes.
-        static let geminiTranscribeIdleDelay: TimeInterval = 30
-        static let geminiTranscribeAutoPauseCountdown: TimeInterval = 10
-
-        func startGeminiTranscribeIdleWatch() {
-            geminiTranscribeIdleTask?.cancel()
-            noteGeminiTranscribeSpeech()
-            geminiTranscribeIdleTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    guard let self, !Task.isCancelled else { return }
-                    checkGeminiTranscribeIdle()
-                }
-            }
-        }
-
-        func stopGeminiTranscribeIdleWatch() {
-            geminiTranscribeIdleTask?.cancel()
-            geminiTranscribeIdleTask = nil
-            autoPauseDeadline = nil
-        }
-
-        /// Any new transcript, a pause or a resume restarts the quiet timer.
-        func noteGeminiTranscribeSpeech() {
-            geminiTranscribeLastSpeechAt = Date()
-            if autoPauseDeadline != nil {
-                autoPauseDeadline = nil
-            }
-        }
-
-        private func checkGeminiTranscribeIdle() {
-            guard isRunning, !isPaused, !isStopping else { return }
-            let countdownStart = geminiTranscribeLastSpeechAt.addingTimeInterval(Self.geminiTranscribeIdleDelay)
-            let deadline = countdownStart.addingTimeInterval(Self.geminiTranscribeAutoPauseCountdown)
-            let now = Date()
-            if now >= deadline {
-                logRealtime("gemini transcribe auto-paused after silence")
-                pause()
-            } else if now >= countdownStart, autoPauseDeadline == nil {
-                autoPauseDeadline = deadline
-            }
-        }
-
         func resetGeminiLiveTranscript() {
             geminiLiveSettleTask?.cancel()
             geminiLiveSettleTask = nil
@@ -87,7 +84,8 @@
         func handleGeminiLiveSource(_ text: String) {
             beginCaptionTrace("gls", "text=\(RealtimeLog.text(text))")
             defer { captionUpdateCause = "-" }
-            geminiLiveTranscript.appendSource(sourceScriptConverter.flatMap { try? $0.convert(text) } ?? text)
+            let converter = RealtimeGeminiLiveTranscript.sourceScriptConverter(for: preferences.realtimeSourceLanguage)
+            geminiLiveTranscript.appendSource(converter.flatMap { try? $0.convert(text) } ?? text)
             applyGeminiLiveTranscript()
             scheduleGeminiLiveSettle()
         }
@@ -100,22 +98,12 @@
             scheduleGeminiLiveSettle()
         }
 
-        /// The input transcript does not follow the chosen Chinese script.
-        private var sourceScriptConverter: ChineseScriptConverter? {
-            guard let source = preferences.realtimeSourceLanguage.localeLanguage,
-                  source.languageCode?.identifier == "zh",
-                  let script = source.script?.identifier
-            else { return nil }
-            let opposite = script == "Hans" ? "zh-Hant" : "zh-Hans"
-            return ChineseScriptConverter(source: Locale.Language(identifier: opposite), target: source)
-        }
-
         private func scheduleGeminiLiveSettle() {
             geminiLiveSettleTask?.cancel()
             geminiLiveSettleTask = Task { [weak self] in
-                try? await Task.sleep(for: Self.geminiLiveSettleDelay)
+                try? await Task.sleep(for: RealtimeGeminiLiveTranscript.settleDelay)
                 if self?.geminiLiveTranscript.pendingTranslationEndsSentence == false {
-                    try? await Task.sleep(for: Self.geminiLiveUnfinishedSettleDelay)
+                    try? await Task.sleep(for: RealtimeGeminiLiveTranscript.unfinishedSettleDelay)
                 }
                 guard !Task.isCancelled else { return }
                 self?.settleGeminiLiveTranscript()

@@ -169,7 +169,7 @@ struct ResultContentView: View {
                 sentencePairs: result.sentencePairs,
                 suggestedActions: result.suggestedActions
             )
-            if run.model.isCloudModel, let onInspectRequest {
+            if run.model.isCloudModel, !SnapshotLaunchArguments.isSnapshotMode(), let onInspectRequest {
                 Button("Request Detail", systemImage: "ladybug", action: onInspectRequest)
                     .font(.caption)
                     .accessibilityIdentifier("result_network_debug")

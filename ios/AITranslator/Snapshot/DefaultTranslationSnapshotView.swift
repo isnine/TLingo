@@ -42,7 +42,7 @@
                 }
                 .foregroundStyle(colors.textPrimary)
 
-                Text(snapshotLocale.extensionSourceText)
+                Text(SnapshotFixtureData.inputText)
                     .font(.system(size: 18, weight: .regular))
                     .foregroundStyle(colors.textPrimary)
                     .lineSpacing(5)

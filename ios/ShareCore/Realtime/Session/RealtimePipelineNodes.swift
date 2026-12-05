@@ -180,9 +180,17 @@
         }
     }
 
+    enum RealtimeSpeechTranslationUpdate: Sendable {
+        case source(String)
+        case translation(String)
+    }
+
     final class RealtimeRecognitionNode: NSObject, @unchecked Sendable {
         let model: RecognitionModelDescriptor
+        /// Set when the node translates speech itself instead of recognizing with `model`.
+        let speechTranslationTargetLanguageCode: String?
         var onResult: ((UUID, RealtimeRecognitionResult) -> Void)?
+        var onSpeechTranslation: ((UUID, RealtimeSpeechTranslationUpdate) -> Void)?
         var onFailure: ((UUID, Error) -> Void)?
 
         private let signposter = OSSignposter(
@@ -196,8 +204,9 @@
         private var currentAudioOffset: TimeInterval = 0
         private var latestResult: RealtimeRecognitionResult?
 
-        init(model: RecognitionModelDescriptor) {
+        init(model: RecognitionModelDescriptor, speechTranslationTargetLanguageCode: String? = nil) {
             self.model = model
+            self.speechTranslationTargetLanguageCode = speechTranslationTargetLanguageCode
         }
 
         func start(
@@ -209,6 +218,37 @@
             let state = signposter.beginInterval("Load Recognition Model", id: signpostID)
             defer { signposter.endInterval("Load Recognition Model", state) }
 
+            let recognizer: any RealtimeRecognizer
+            if let speechTranslationTargetLanguageCode {
+                recognizer = RealtimeGeminiLiveTranslator(
+                    targetLanguageCode: speechTranslationTargetLanguageCode,
+                    playsSpeech: false,
+                    delegate: self
+                )
+            } else {
+                recognizer = try makeRecognizer()
+            }
+
+            lock.withLock {
+                self.sessionID = sessionID
+                self.timelineBaseOffset = timelineBaseOffset
+                currentAudioOffset = timelineBaseOffset
+                latestResult = nil
+                self.recognizer = recognizer
+            }
+
+            do {
+                try await recognizer.start(model: model, locale: locale, sessionID: sessionID)
+                realtimePipelineLogger.info("recognition node loaded model=\(self.model.id, privacy: .public)")
+            } catch {
+                lock.withLock {
+                    self.recognizer = nil
+                }
+                throw error
+            }
+        }
+
+        private func makeRecognizer() throws -> any RealtimeRecognizer {
             let recognizer: any RealtimeRecognizer
             switch model.runtime {
             case .appleSpeech:
@@ -237,27 +277,12 @@
                 #else
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 #endif
-            case .coreML, .mossOffline, .onnx, .geminiTranscribeLive:
+            case .geminiTranscribeLive:
+                recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
+            case .coreML, .mossOffline, .onnx:
                 throw RealtimeRecognizerError.unsupportedModel(model.id)
             }
-
-            lock.withLock {
-                self.sessionID = sessionID
-                self.timelineBaseOffset = timelineBaseOffset
-                currentAudioOffset = timelineBaseOffset
-                latestResult = nil
-                self.recognizer = recognizer
-            }
-
-            do {
-                try await recognizer.start(model: model, locale: locale, sessionID: sessionID)
-                realtimePipelineLogger.info("recognition node loaded model=\(self.model.id, privacy: .public)")
-            } catch {
-                lock.withLock {
-                    self.recognizer = nil
-                }
-                throw error
-            }
+            return recognizer
         }
 
         func setTimelineBaseOffset(_ offset: TimeInterval) {
@@ -418,6 +443,56 @@
 
         nonisolated func realtimeLiveSpeechTranscriber(
             _: RealtimeLiveSpeechTranscriber,
+            sessionID: UUID,
+            didFail error: Error
+        ) {
+            onFailure?(sessionID, error)
+        }
+    }
+
+    extension RealtimeRecognitionNode: RealtimeGeminiTranscribeRecognizerDelegate {
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didRecognize result: RealtimeRecognitionResult
+        ) {
+            onResult?(sessionID, resultWithTimelineOffset(result))
+        }
+
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didFail error: Error
+        ) {
+            onFailure?(sessionID, error)
+        }
+    }
+
+    extension RealtimeRecognitionNode: RealtimeGeminiLiveTranslatorDelegate {
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
+            sessionID: UUID,
+            didReceiveSource text: String
+        ) {
+            onSpeechTranslation?(sessionID, .source(text))
+        }
+
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
+            sessionID: UUID,
+            didReceiveTranslation text: String
+        ) {
+            onSpeechTranslation?(sessionID, .translation(text))
+        }
+
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
+            sessionID _: UUID,
+            didReceiveSpeech _: AVAudioPCMBuffer
+        ) {}
+
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
             sessionID: UUID,
             didFail error: Error
         ) {

@@ -69,22 +69,31 @@
             await presentFirstRunPaywallIfNeeded()
         }
 
+        #if DEBUG
+            private static var debugSkipsFirstRun: Bool {
+                let args = ProcessInfo.processInfo.arguments
+                return DebugLaunchTestConfig.isEnabled
+                    || args.contains("-TLingoDebugSkipOnboarding")
+                    || args.contains("-TLingoDebugPaywall")
+                    || args.contains("-TLingoDebugPaywallRealtime")
+            }
+        #endif
+
         @MainActor
         private func presentDefaultTranslationOnboardingIfNeeded() async -> Bool {
             let forceOnboarding = RootTabView.forceOnboarding
             guard !HomeViewModel.isSnapshotMode else { return false }
             #if DEBUG
-                if DebugLaunchTestConfig.isEnabled {
+                if Self.debugSkipsFirstRun {
                     return false
                 }
             #endif
-            guard forceOnboarding || !entitlement.isPro else { return false }
-            guard forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
+            guard forceOnboarding || !entitlement.isPro,
+                  forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
 
             try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return false }
-            guard forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
-            guard !isBlocked() else { return false }
+            guard !Task.isCancelled, forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding,
+                  !isBlocked() else { return false }
 
             showDefaultTranslationOnboarding = true
             return true
@@ -94,21 +103,19 @@
         private func presentFirstRunPaywallIfNeeded() async {
             guard !HomeViewModel.isSnapshotMode else { return }
             #if DEBUG
-                if DebugLaunchTestConfig.isEnabled {
+                if Self.debugSkipsFirstRun {
                     return
                 }
             #endif
-            guard !entitlement.isPro else { return }
-            guard preferences.hasSeenDefaultTranslationOnboarding else { return }
-            guard !preferences.hasSeenIOSPaywallOnboarding else { return }
+            guard !entitlement.isPro, preferences.hasSeenDefaultTranslationOnboarding,
+                  !preferences.hasSeenIOSPaywallOnboarding else { return }
 
             try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return }
-            guard !entitlement.isPro,
+            guard !Task.isCancelled,
+                  !entitlement.isPro,
                   preferences.hasSeenDefaultTranslationOnboarding,
-                  !preferences.hasSeenIOSPaywallOnboarding
-            else { return }
-            guard !isBlocked() else { return }
+                  !preferences.hasSeenIOSPaywallOnboarding,
+                  !isBlocked() else { return }
 
             showFirstRunPaywall = true
         }

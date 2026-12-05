@@ -2,137 +2,204 @@
 //  LifetimeExitOfferView.swift
 //  TLingo
 //
+//  Real 30-minute first-view Lifetime discount window (persisted in Keychain)
+//  and the global top-right navigation bar countdown pill.
+//
 
-#if os(iOS)
-    import Security
-    import ShareCore
-    import StoreKit
-    import SwiftUI
+import Combine
+import Security
+import ShareCore
+import StoreKit
+import SwiftUI
 
-    /// The discounted lifetime offer shown once, ever, when a free user closes the paywall.
-    /// The shown flag lives in the Keychain so reinstalling does not bring the offer back.
-    enum LifetimeExitOffer {
-        static let duration: Duration = .seconds(15 * 60)
+/// Manages the real, one-time 30-minute Lifetime discount window.
+/// The window starts the first time a free user views the paywall and is
+/// persisted in Keychain so closing or reinstalling the app does not reset it.
+@MainActor
+final class LifetimeOfferWindow: ObservableObject {
+    static let shared = LifetimeOfferWindow()
 
-        private static let service = "com.zanderwang.AITranslator.lifetimeExitOffer"
-        private static let account = "shown"
+    static let duration: TimeInterval = 30 * 60
+    static let urgentThreshold: TimeInterval = 5 * 60
 
-        private static var baseQuery: [String: Any] {
-            [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-            ]
-        }
+    private static let service = "com.zanderwang.AITranslator.lifetimeWelcomeOffer"
+    private static let account = "startedAt"
 
-        /// Returns true and records the presentation the first time it is called on this device.
-        static func claimPresentation() -> Bool {
-            var add = baseQuery
-            add[kSecValueData as String] = Data("1".utf8)
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    @Published private(set) var expiresAt: Date?
+
+    private init() {
+        #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-TLingoDebugLifetimeOfferExpired") {
+                expiresAt = Date().addingTimeInterval(-60)
+                return
+            }
+            if args.contains("-TLingoDebugLifetimeOfferActive") {
+                expiresAt = Date().addingTimeInterval(Self.duration - 2)
+                return
+            }
+        #endif
+        if let startedAt = Self.readStoredStartDate() {
+            expiresAt = startedAt.addingTimeInterval(Self.duration)
         }
     }
 
-    struct LifetimeExitOfferPresentation: Identifiable {
-        let id = UUID()
-        let expiresAt: ContinuousClock.Instant
-    }
+    /// Starts the 30-minute window on the first paywall view for a free user.
+    func startIfNeeded(isPremium: Bool, hasOfferProduct: Bool) {
+        guard !isPremium, hasOfferProduct else { return }
 
-    struct LifetimeExitOfferView: View {
-        let colors: AppColorPalette
-        let offer: Product
-        let presentation: LifetimeExitOfferPresentation
-        let onClose: () -> Void
-
-        @ObservedObject private var storeManager = StoreManager.shared
-        @State private var contentHeight: CGFloat = 400
-
-        var body: some View {
-            VStack(spacing: 18) {
-                countdown
-
-                Text("One-Time Offer")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
-
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if let regular = storeManager.lifetimeProduct {
-                        Text(regular.displayPrice)
-                            .font(.system(size: 20, weight: .semibold, design: .rounded))
-                            .strikethrough()
-                            .foregroundColor(colors.textSecondary)
-                    }
-                    Text(offer.displayPrice)
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
-                        .foregroundColor(colors.textPrimary)
+        #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-TLingoDebugLifetimeOfferExpired") {
+                expiresAt = Date().addingTimeInterval(-60)
+                return
+            }
+            if args.contains("-TLingoDebugLifetimeOfferActive") {
+                if expiresAt == nil {
+                    expiresAt = Date().addingTimeInterval(Self.duration - 2)
                 }
-
-                Text("One-time purchase, forever yours")
-                    .font(.system(size: 15))
-                    .foregroundColor(colors.textSecondary)
-
-                VStack(spacing: 4) {
-                    Button {
-                        Task { await storeManager.purchase(offer) }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if storeManager.isPurchasing {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(.white)
-                            }
-                            Text(storeManager.isPurchasing ? String(localized: "Processing") : String(localized: "Unlock Lifetime"))
-                                .font(.system(size: 17, weight: .semibold))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .foregroundColor(.white)
-                        .tlingoGlassSurface(.prominent, cornerRadius: 15, interactive: !storeManager.isPurchasing)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(storeManager.isPurchasing)
-
-                    Button(action: onClose) {
-                        Text("No Thanks")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundColor(colors.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(storeManager.isPurchasing)
-                }
-                .padding(.top, 6)
+                return
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
-            .padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(colors.background.ignoresSafeArea())
-            .presentationDetents([.height(contentHeight)])
-            .interactiveDismissDisabled(storeManager.isPurchasing)
-            .debugPurchaseAlert()
-            .task(id: storeManager.isPurchasing) {
-                guard !storeManager.isPurchasing else { return }
-                try? await Task.sleep(until: presentation.expiresAt, clock: .continuous)
-                guard !Task.isCancelled else { return }
-                onClose()
+        #endif
+
+        if let existing = Self.readStoredStartDate() {
+            let expiry = existing.addingTimeInterval(Self.duration)
+            if expiresAt != expiry {
+                expiresAt = expiry
             }
+            return
         }
 
-        private var countdown: some View {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let remaining = max(.zero, presentation.expiresAt - ContinuousClock.now)
-                Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.orange)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.orange.opacity(0.14)))
+        let now = Date()
+        if Self.writeStartDateIfAbsent(now) {
+            expiresAt = now.addingTimeInterval(Self.duration)
+        } else if let existing = Self.readStoredStartDate() {
+            expiresAt = existing.addingTimeInterval(Self.duration)
+        }
+    }
+
+    func remaining(at now: Date = Date()) -> TimeInterval {
+        guard let expiresAt else { return 0 }
+        return max(0, expiresAt.timeIntervalSince(now))
+    }
+
+    func isActive(at now: Date = Date(), isPremium: Bool) -> Bool {
+        !isPremium && remaining(at: now) > 0
+    }
+
+    static func formattedCountdown(_ remaining: TimeInterval) -> String {
+        let totalSeconds = max(0, Int(remaining.rounded(.down)))
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        return String(format: "%02d:%02d", minutes, seconds)
+    }
+
+    static func discountPercent(regular: Product?, offer: Product?) -> Int? {
+        guard let regular, let offer, regular.price > 0, offer.price < regular.price else {
+            return nil
+        }
+        let saving = 1 - offer.price / regular.price
+        let percent = Int(NSDecimalNumber(decimal: saving * 100).doubleValue.rounded(.down))
+        return percent > 0 ? percent : nil
+    }
+
+    // MARK: - Keychain
+
+    private static var baseQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+
+    private static func readStoredStartDate() -> Date? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let string = String(data: data, encoding: .utf8),
+              let timestamp = TimeInterval(string)
+        else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: timestamp)
+    }
+
+    private static func writeStartDateIfAbsent(_ date: Date) -> Bool {
+        var add = baseQuery
+        add[kSecValueData as String] = Data(String(date.timeIntervalSince1970).utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+}
+
+// MARK: - Global Top-Right Navigation Bar Pill
+
+struct LifetimeOfferNavPill: View {
+    let onTap: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var offerWindow = LifetimeOfferWindow.shared
+    @ObservedObject private var storeManager = StoreManager.shared
+    @ObservedObject private var entitlement = Entitlement.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = offerWindow.remaining(at: context.date)
+            if !entitlement.isPro,
+               remaining > 0,
+               let offer = storeManager.lifetimeExitOfferProduct
+            {
+                let isUrgent = remaining <= LifetimeOfferWindow.urgentThreshold
+                let countdown = LifetimeOfferWindow.formattedCountdown(remaining)
+
+                Button(action: onTap) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(verbatim: countdown)
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .fixedSize()
+                    .foregroundStyle(foregroundColor(isUrgent: isUrgent))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule().fill(backgroundColor(isUrgent: isUrgent))
+                    )
+                    .overlay(
+                        Capsule().stroke(borderColor(isUrgent: isUrgent), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel(String(localized: "Limited-time Lifetime offer, \(countdown) remaining"))
+                .accessibilityIdentifier("global_lifetime_offer_pill")
             }
         }
     }
-#endif
+
+    private func foregroundColor(isUrgent: Bool) -> Color {
+        if isUrgent { return .white }
+        return colorScheme == .dark
+            ? Color(red: 244 / 255, green: 165 / 255, blue: 125 / 255)
+            : Color(red: 180 / 255, green: 72 / 255, blue: 22 / 255)
+    }
+
+    private func backgroundColor(isUrgent: Bool) -> Color {
+        let terracotta = Color(red: 217 / 255, green: 98 / 255, blue: 43 / 255)
+        if isUrgent { return terracotta }
+        return terracotta.opacity(colorScheme == .dark ? 0.18 : 0.12)
+    }
+
+    private func borderColor(isUrgent: Bool) -> Color {
+        if isUrgent { return .clear }
+        let terracotta = Color(red: 217 / 255, green: 98 / 255, blue: 43 / 255)
+        return terracotta.opacity(colorScheme == .dark ? 0.42 : 0.34)
+    }
+}
