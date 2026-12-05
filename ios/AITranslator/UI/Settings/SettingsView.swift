@@ -87,6 +87,7 @@ struct SettingsView: View {
                     developerSection
                 }
                 helpSection
+                otherAppsSection
             }
             #if os(macOS)
                 .formStyle(CardFormStyle(colors: colors))
@@ -312,6 +313,22 @@ struct SettingsView: View {
             #endif
         } header: {
             Text("Help")
+        }
+    }
+
+    private var otherAppsSection: some View {
+        Section {
+            ForEach(OtherAppsCatalog.items(excluding: "6754217103")) { app in
+                Button {
+                    OtherAppStorePresenter.shared.present(app)
+                } label: {
+                    OtherAppRowContent(app: app)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("other-app-\(app.id)")
+            }
+        } header: {
+            Text(OtherAppsCatalog.sectionTitle)
         } footer: {
             versionLabel
         }
