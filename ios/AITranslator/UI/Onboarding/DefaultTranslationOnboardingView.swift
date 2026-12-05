@@ -57,6 +57,8 @@
             static let receiptTitleSpacing: CGFloat = 28
             static let reminderTopSpacing: CGFloat = 22
             static let trialTitleTopSpacing: CGFloat = 24
+            static let trialFeaturesTopSpacing: CGFloat = 16
+            static let trialFeatureSpacing: CGFloat = 12
 
             static let dotSpacing: CGFloat = 8
             static let dotActiveWidth: CGFloat = 20
@@ -133,6 +135,7 @@
 
         @State private var step: Step = .intro
         @State private var showCelebration = false
+        @State private var didUnlockPremiumInFlow = false
         @State private var didTriggerSuccessEffects = false
         @State private var showTrialCelebration = false
         @State private var didCelebrateTrialInvocation = false
@@ -141,6 +144,7 @@
         @State private var hasSelectedPracticeText = false
         @State private var premiumStage: PremiumStage?
         @State private var premiumModels: [ModelConfig] = []
+        @State private var trialFeatures: [OnboardingFeature] = []
         @State private var selectedPremiumIDs: Set<String> = []
         @State private var trialProduct: Product?
         /// Editable text the user can preview through the picked premium model.
@@ -294,6 +298,7 @@
                         step = .success
                         premiumStage = .trialOffer
                         Task { await loadTrialProduct() }
+                        Task { trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? [] }
                     }
                     if let page = UserDefaults.standard.string(forKey: "TLingoOnboardingPage") {
                         applyDebugPage(page)
@@ -365,6 +370,9 @@
                 }
                 if hasFreeTrialOffer == nil {
                     await loadTrialProduct()
+                }
+                if trialFeatures.isEmpty {
+                    trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? []
                 }
             }
             .debugPurchaseAlert(isEnabled: !showSubscriptionPaywall && trialSheetRequest == nil)
@@ -451,7 +459,11 @@
             case .success:
                 switch premiumStage {
                 case .none:
-                    centeredContent(fill: fill) { modelsPage }
+                    if isMember {
+                        centeredContent(fill: fill) { memberPage }
+                    } else {
+                        centeredContent(fill: fill) { modelsPage }
+                    }
                 case .tryPremium:
                     centeredContent(fill: fill) { tryPremiumPage }
                 case .trialOffer:
@@ -476,7 +488,7 @@
         /// Total pages across the whole onboarding, including the premium
         /// sub-flow that follows the success step.
         private var progressTotal: Int {
-            Step.allCases.count + PremiumStage.allCases.count
+            isMember ? Step.allCases.count : Step.allCases.count + PremiumStage.allCases.count
         }
 
         private var progressIndex: Int {
@@ -630,6 +642,52 @@
 
         // MARK: - Premium try branch
 
+        private var isMember: Bool {
+            entitlement.isPro || storeManager.isPremium        }
+
+        private var memberPage: some View {
+            receiptPage("You're a TLingo Pro member") {
+                ReceiptPaper(
+                    width: Constants.Receipt.modelsWidth,
+                    spacing: 6,
+                    insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
+                ) {
+                    ReceiptHeader(number: 4) {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(OnboardingPaperPalette.accent)
+                            .accessibilityLabel(Text("Premium Models"))
+                    }
+                    ReceiptRule()
+                        .padding(.bottom, 4)
+                    ForEach(premiumModels.filter { $0.isPremium && !$0.hidden }, id: \.id) { model in
+                        HStack(spacing: 12) {
+                            Text(verbatim: String(model.displayName.prefix(1)).uppercased())
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: Constants.Premium.monogramSize, height: Constants.Premium.monogramSize)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(OnboardingPaperPalette.ink)
+                                )
+                                .accessibilityHidden(true)
+                            Text(model.displayName)
+                                .font(.system(size: Constants.FontSize.body, weight: .semibold))
+                                .foregroundStyle(OnboardingPaperPalette.ink)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 2)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    ReceiptStamp(title: "UNLOCKED ✓")
+                        .offset(x: 6, y: 12)
+                }
+            }
+        }
+
         private var modelsPage: some View {
             receiptPage("Pick models to try") {
                 ReceiptPaper(
@@ -777,8 +835,48 @@
 
                 pageTitle(trialOfferHeadline)
                     .padding(.top, Constants.Layout.trialTitleTopSpacing)
+
+                trialFeatureList
+                    .padding(.top, Constants.Layout.trialFeaturesTopSpacing)
             }
             .frame(maxWidth: .infinity)
+        }
+
+        private var trialFeatureList: some View {
+            VStack(alignment: .leading, spacing: Constants.Layout.trialFeatureSpacing) {
+                ForEach(trialFeatures) { feature in
+                    if let (title, symbol) = Self.trialFeatureLabel(feature.id) {
+                        HStack(spacing: 12) {
+                            Image(systemName: symbol)
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(OnboardingPaperPalette.accent)
+                                .frame(width: 24)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title)
+                                    .font(.system(size: Constants.FontSize.body, weight: .medium))
+                                    .foregroundStyle(OnboardingPaperPalette.ink)
+                                if !feature.models.isEmpty {
+                                    Text(verbatim: feature.models.joined(separator: " · "))
+                                        .font(.system(size: Constants.FontSize.legalLink))
+                                        .foregroundStyle(paper.title.opacity(0.7))
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .frame(width: Constants.Receipt.reminderWidth, alignment: .leading)
+        }
+
+        private static func trialFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
+            switch id {
+            case "live_speech": ("Live speech translation", "mic")
+            case "unlimited_translations": ("Unlimited translations", "text.alignleft")
+            case "premium_models": ("Premium AI models", "sparkles")
+            default: nil
+            }
         }
 
         private var trialOfferHeadline: LocalizedStringKey {
@@ -1076,6 +1174,7 @@
 
         private func handlePremiumUnlocked() async {
             defaultTranslationOnboardingLogger.info("Premium unlocked during onboarding; finishing onboarding")
+            didUnlockPremiumInFlow = true
             // Persist the picked premium models only once the user actually
             // subscribes — browsing other plans must leave their model list
             // untouched.
@@ -1155,6 +1254,10 @@
         @ViewBuilder
         private var successFooter: some View {
             switch premiumStage {
+            case .none where isMember:
+                primaryButton("Start translating") {
+                    Task { await celebrateThenFinish() }
+                }
             case .none:
                 primaryButton("Try Grammar Check", isDisabled: selectedPremiumIDs.isEmpty) {
                     advanceToTryPremium()
@@ -1342,11 +1445,11 @@
         #endif
 
         private var celebrationTitle: LocalizedStringKey {
-            storeManager.isPremium ? "Thank You for Subscribing!" : "TLingo is ready"
+            didUnlockPremiumInFlow ? "Thank You for Subscribing!" : "TLingo is ready"
         }
 
         private var celebrationSubtitle: LocalizedStringKey {
-            storeManager.isPremium
+            didUnlockPremiumInFlow
                 ? "Premium features are now unlocked."
                 : "Selected text translation is working."
         }
