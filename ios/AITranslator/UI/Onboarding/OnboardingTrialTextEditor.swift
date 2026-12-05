@@ -23,21 +23,30 @@
         @Binding var text: String
         var font: UIFont = .preferredFont(forTextStyle: .body)
         var textColor: UIColor = .label
+        var isEditable = true
+        var textContainerInset = UIEdgeInsets(top: 12, left: 8, bottom: 12, right: 8)
+        var lineFragmentPadding: CGFloat?
         var customActionTitle: String
         var onCustomAction: (String) -> Void
         var onFeedback: () -> Void
+        var onSelect: (() -> Void)?
 
         func makeCoordinator() -> Coordinator {
             Coordinator(self)
         }
 
         func makeUIView(context: Context) -> UITextView {
-            let textView = OnboardingTrialUITextView()
+            let textView = OnboardingTrialUITextView(usingTextLayoutManager: false)
             textView.delegate = context.coordinator
             textView.font = font
             textView.textColor = textColor
             textView.backgroundColor = .clear
-            textView.textContainerInset = UIEdgeInsets(top: 12, left: 8, bottom: 12, right: 8)
+            textView.isEditable = isEditable
+            textView.isSelectable = true
+            textView.textContainerInset = textContainerInset
+            if let lineFragmentPadding {
+                textView.textContainer.lineFragmentPadding = lineFragmentPadding
+            }
             textView.adjustsFontForContentSizeCategory = true
             textView.isScrollEnabled = false
             textView.alwaysBounceVertical = false
@@ -50,13 +59,27 @@
             if uiView.text != text {
                 uiView.text = text
             }
+            uiView.isEditable = isEditable
             context.coordinator.parent = self
         }
 
         func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context _: Context) -> CGSize? {
             guard let width = proposal.width, width > 0 else { return nil }
             let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-            return CGSize(width: width, height: size.height)
+            let inset = uiView.textContainerInset
+            let padding = uiView.textContainer.lineFragmentPadding * 2
+            let textWidth = max(1, width - inset.left - inset.right - padding)
+            let attributed = uiView.attributedText ?? NSAttributedString(
+                string: uiView.text ?? "",
+                attributes: [.font: uiView.font ?? font]
+            )
+            let measured = attributed.boundingRect(
+                with: CGSize(width: textWidth, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                context: nil
+            )
+            let fallbackHeight = ceil(measured.height) + inset.top + inset.bottom
+            return CGSize(width: width, height: max(ceil(size.height), fallbackHeight) + 6)
         }
 
         final class Coordinator: NSObject, UITextViewDelegate, OnboardingTrialMenuConfiguring {
@@ -68,6 +91,11 @@
 
             func textViewDidChange(_ textView: UITextView) {
                 parent.text = textView.text
+            }
+
+            func textViewDidChangeSelection(_ textView: UITextView) {
+                guard textView.selectedRange.length > 0 else { return }
+                parent.onSelect?()
             }
 
             // MARK: - Menu configuration
@@ -123,6 +151,7 @@
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            guard isEditable else { return }
             // Force the text container to wrap at the current frame width.
             // Without this, a paste of one long line stays on one line and the
             // text view tries to grow horizontally.

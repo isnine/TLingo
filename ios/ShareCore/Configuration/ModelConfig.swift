@@ -192,6 +192,17 @@ public struct ModelConfig: Identifiable, Hashable, Codable, Sendable {
         return freeModels.first(where: { !$0.hidden }) ?? freeModels.first
     }
 
+    /// Server-controlled free cloud models for onboarding demos (`isDefault` on `/models`),
+    /// falling back to the first visible free cloud model.
+    public static func onboardingFreeCloudModels(in cloudModels: [ModelConfig]) -> [ModelConfig] {
+        let freeModels = cloudModels.filter { $0.isCloudModel && !$0.isPremium && !$0.hidden }
+        let defaults = freeModels.filter(\.isDefault)
+        if !defaults.isEmpty {
+            return defaults
+        }
+        return firstFreeCloudModel(in: cloudModels).map { [$0] } ?? []
+    }
+
     /// First-run selection: Microsoft Translate plus the first free AI model.
     public static func defaultEnabledModelIDs(cloudModels: [ModelConfig]) -> Set<String> {
         var ids: Set<String> = [microsoftTranslateID]

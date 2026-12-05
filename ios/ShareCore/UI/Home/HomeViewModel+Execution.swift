@@ -473,7 +473,7 @@ extension HomeViewModel {
             images: context.images,
             targetLanguageDescriptor: resolved.targetLanguageDescriptor,
             sourceLanguageDescriptor: resolved.sourceLanguageDescriptor,
-            onboardingTrial: !onboardingTrialModels.isEmpty,
+            onboardingTrial: onboardingTrialModels.contains(where: \.isPremium),
             refreshEntitlement: context.refreshEntitlement,
             cachedIsPremium: context.cachedIsPremium,
             cachedUsageSubject: context.usageSubject,
