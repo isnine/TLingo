@@ -74,6 +74,12 @@ public struct ModelConfig: Identifiable, Hashable, Codable, Sendable {
     /// Well-known identifier for the free GPT-5 Nano model.
     public static let nanoModelID = "gpt-5-nano"
 
+    /// Legacy free cloud model IDs merged into the unified `free-model` catalog entry.
+    public static let retiredFreeCloudModelIDs: Set<String> = [
+        "gpt-5-mini",
+        "gemini-3.8-flash",
+    ]
+
     /// Well-known identifier for the on-device Apple Foundation Model.
     public static let foundationModelID = "apple-foundation-model"
 

@@ -872,6 +872,12 @@ public final class HomeViewModel: ObservableObject {
                     || ModelConfig.isFoundationModelID($0)
             }
             resolved = currentEnabled.intersection(availableIDs).union(builtInIDs)
+            let prunedIDs = currentEnabled.subtracting(availableIDs).subtracting(builtInIDs)
+            if !prunedIDs.isDisjoint(with: ModelConfig.retiredFreeCloudModelIDs),
+               let replacement = ModelConfig.firstFreeCloudModel(in: models)
+            {
+                resolved.insert(replacement.id)
+            }
         }
         if resolved.isEmpty {
             resolved = ModelConfig.defaultEnabledModelIDs(cloudModels: models)
