@@ -389,7 +389,7 @@
                 }
             }
             .onChange(of: storeManager.isPremium) { _, isPremium in
-                guard isPremium else { return }
+                guard isPremium, step == .success, premiumStage == .trialOffer else { return }
                 Task { await handlePremiumUnlocked() }
             }
             .task(id: step == .success && premiumStage == nil) {
@@ -746,7 +746,8 @@
         // MARK: - Premium try branch
 
         private var isMember: Bool {
-            entitlement.isPro || storeManager.isPremium        }
+            entitlement.isPro || storeManager.isPremium
+        }
 
         private var memberPage: some View {
             receiptPage("You're a TLingo Pro member") {
@@ -1437,6 +1438,12 @@
         }
 
         private func advanceFromTryPremium() {
+            if isMember {
+                withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                    premiumStage = nil
+                }
+                return
+            }
             Task {
                 if !hasLoadedTrialEligibility {
                     await loadTrialProducts()

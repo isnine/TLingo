@@ -88,8 +88,7 @@
                     return false
                 }
             #endif
-            guard forceOnboarding || !entitlement.isPro,
-                  forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
+            guard forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
 
             try? await Task.sleep(for: .milliseconds(650))
             guard !Task.isCancelled, forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding,
