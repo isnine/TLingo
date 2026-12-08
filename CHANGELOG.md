@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.13] - 2026-12-08
+
+### Added
+
+- [Both] Send feedback by email with diagnostic logs attached automatically
+- [Both] Rate TLingo on the App Store from Settings
+
+### Improved
+
+- [Both] Move retired free cloud models to the current Free model
+
+### Fixed
+
+- [iOS] Show onboarding for Pro installs
+
 ## [5.7.12] - 2026-12-05
 
 ### Improved

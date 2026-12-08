@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		BA0000000000000000000001 /* TLingoAssetDownloader.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = BA0000000000000000000004 /* TLingoAssetDownloader.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000010000000000000001 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = A10000010000000000000004 /* MLXAudioCore */; };
 		A10000010000000000000002 /* MLXAudioSTT in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = A10000010000000000000005 /* MLXAudioSTT */; };
 		AF1100000000000000000010 /* AITranslator/TextSelection/AccessibilityGrabber.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1100000000000000000020 /* AITranslator/TextSelection/AccessibilityGrabber.swift */; };
@@ -23,6 +22,7 @@
 		AF2200000000000000000001 /* TLingoWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AF2200000000000000000005 /* TLingoWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AF2200000000000000000002 /* AITranslator/Widgets/RealtimeActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2200000000000000000020 /* AITranslator/Widgets/RealtimeActivityAttributes.swift */; };
 		AF2200000000000000000003 /* AITranslator/Widgets/StartRealtimeTranslationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2200000000000000000021 /* AITranslator/Widgets/StartRealtimeTranslationIntent.swift */; };
+		BA0000000000000000000001 /* TLingoAssetDownloader.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = BA0000000000000000000004 /* TLingoAssetDownloader.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BB249D1C81B6D81D3A945314 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB052C0DD54E66D1CAEC997 /* FluidAudio */; };
 		C470DB9E2F37431400517417 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C470DB9D2F37431400517417 /* StoreKit.framework */; };
 		CE2263882EB2509600BB7BEF /* ShareCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE4EB11E2EA4F47400DDDFA5 /* ShareCore.framework */; };
@@ -46,19 +46,19 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		BA0000000000000000000002 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = CE4EB0D52EA33ADD00DDDFA5 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = BA000000000000000000000A;
-			remoteInfo = TLingoAssetDownloader;
-		};
 		AF220000000000000000000D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CE4EB0D52EA33ADD00DDDFA5 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = AF2200000000000000000009;
 			remoteInfo = TLingoWidgets;
+		};
+		BA0000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CE4EB0D52EA33ADD00DDDFA5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BA000000000000000000000A;
+			remoteInfo = TLingoAssetDownloader;
 		};
 		CE22638D2EB250B800BB7BEF /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -150,7 +150,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		BA0000000000000000000004 /* TLingoAssetDownloader.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = TLingoAssetDownloader.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF1100000000000000000020 /* AITranslator/TextSelection/AccessibilityGrabber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITranslator/TextSelection/AccessibilityGrabber.swift; sourceTree = SOURCE_ROOT; };
 		AF1100000000000000000021 /* AITranslator/TextSelection/AppleScriptGrabber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITranslator/TextSelection/AppleScriptGrabber.swift; sourceTree = SOURCE_ROOT; };
 		AF1100000000000000000022 /* AITranslator/TextSelection/ClipboardGrabber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITranslator/TextSelection/ClipboardGrabber.swift; sourceTree = SOURCE_ROOT; };
@@ -165,6 +164,7 @@
 		AF2200000000000000000005 /* TLingoWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TLingoWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF2200000000000000000020 /* AITranslator/Widgets/RealtimeActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITranslator/Widgets/RealtimeActivityAttributes.swift; sourceTree = SOURCE_ROOT; };
 		AF2200000000000000000021 /* AITranslator/Widgets/StartRealtimeTranslationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITranslator/Widgets/StartRealtimeTranslationIntent.swift; sourceTree = SOURCE_ROOT; };
+		BA0000000000000000000004 /* TLingoAssetDownloader.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = TLingoAssetDownloader.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C470DB9D2F37431400517417 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		CE23B5982EAA44B40033543C /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		CE266B512FF4207300B169B9 /* SwiftStreamingMarkdown_SwiftStreamingMarkdown.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SwiftStreamingMarkdown_SwiftStreamingMarkdown.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -180,13 +180,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		BA0000000000000000000005 /* Exceptions for "TLingoAssetDownloader" folder in "TLingoAssetDownloader" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = BA000000000000000000000A /* TLingoAssetDownloader */;
-		};
 		AF1100000000000000000030 /* Exceptions for "TLingoHelper" folder in "TLingoHelper" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -200,6 +193,13 @@
 				Info.plist,
 			);
 			target = AF2200000000000000000009 /* TLingoWidgets */;
+		};
+		BA0000000000000000000005 /* Exceptions for "TLingoAssetDownloader" folder in "TLingoAssetDownloader" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = BA000000000000000000000A /* TLingoAssetDownloader */;
 		};
 		CE4EB1132EA33CAD00DDDFA5 /* Exceptions for "TranslationUI" folder in "TLingoTranslation" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -225,14 +225,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		BA0000000000000000000006 /* TLingoAssetDownloader */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				BA0000000000000000000005 /* Exceptions for "TLingoAssetDownloader" folder in "TLingoAssetDownloader" target */,
-			);
-			path = TLingoAssetDownloader;
-			sourceTree = "<group>";
-		};
 		AF1100000000000000000031 /* TLingoHelper */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -247,6 +239,14 @@
 				AF2200000000000000000006 /* Exceptions for "TLingoWidgets" folder in "TLingoWidgets" target */,
 			);
 			path = TLingoWidgets;
+			sourceTree = "<group>";
+		};
+		BA0000000000000000000006 /* TLingoAssetDownloader */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BA0000000000000000000005 /* Exceptions for "TLingoAssetDownloader" folder in "TLingoAssetDownloader" target */,
+			);
+			path = TLingoAssetDownloader;
 			sourceTree = "<group>";
 		};
 		CE3703402F3E000000000002 /* ShareCoreTests */ = {
@@ -291,13 +291,6 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		BA0000000000000000000008 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		AF1100000000000000000032 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -307,6 +300,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AF2200000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA0000000000000000000008 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -465,28 +465,6 @@
 /* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
-		BA000000000000000000000A /* TLingoAssetDownloader */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = BA000000000000000000000D /* Build configuration list for PBXNativeTarget "TLingoAssetDownloader" */;
-			buildPhases = (
-				BA0000000000000000000007 /* Sources */,
-				BA0000000000000000000008 /* Frameworks */,
-				BA0000000000000000000009 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				BA0000000000000000000006 /* TLingoAssetDownloader */,
-			);
-			name = TLingoAssetDownloader;
-			packageProductDependencies = (
-			);
-			productName = TLingoAssetDownloader;
-			productReference = BA0000000000000000000004 /* TLingoAssetDownloader.appex */;
-			productType = "com.apple.product-type.extensionkit-extension";
-		};
 		AF1100000000000000000040 /* TLingoHelper */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AF1100000000000000000041 /* Build configuration list for PBXNativeTarget "TLingoHelper" */;
@@ -531,6 +509,28 @@
 			productName = TLingoWidgets;
 			productReference = AF2200000000000000000005 /* TLingoWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		BA000000000000000000000A /* TLingoAssetDownloader */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BA000000000000000000000D /* Build configuration list for PBXNativeTarget "TLingoAssetDownloader" */;
+			buildPhases = (
+				BA0000000000000000000007 /* Sources */,
+				BA0000000000000000000008 /* Frameworks */,
+				BA0000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BA0000000000000000000006 /* TLingoAssetDownloader */,
+			);
+			name = TLingoAssetDownloader;
+			packageProductDependencies = (
+			);
+			productName = TLingoAssetDownloader;
+			productReference = BA0000000000000000000004 /* TLingoAssetDownloader.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
 		};
 		CE3703402F3E000000000007 /* ShareCoreTests */ = {
 			isa = PBXNativeTarget;
@@ -696,6 +696,9 @@
 					AF2200000000000000000009 = {
 						CreatedOnToolsVersion = 26.0.1;
 					};
+					BA000000000000000000000A = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					CE3703402F3E000000000007 = {
 						CreatedOnToolsVersion = 26.0.1;
 					};
@@ -714,9 +717,6 @@
 					};
 					CEAB00092FB5000000000001 = {
 						CreatedOnToolsVersion = 26.0.1;
-					};
-					BA000000000000000000000A = {
-						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -756,13 +756,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		BA0000000000000000000009 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		AF1100000000000000000035 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -771,6 +764,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AF220000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA0000000000000000000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -829,13 +829,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		BA0000000000000000000007 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		AF1100000000000000000034 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -858,6 +851,13 @@
 			files = (
 				AF2200000000000000000002 /* AITranslator/Widgets/RealtimeActivityAttributes.swift in Sources */,
 				AF2200000000000000000003 /* AITranslator/Widgets/StartRealtimeTranslationIntent.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA0000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -906,16 +906,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		BA0000000000000000000003 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = BA000000000000000000000A /* TLingoAssetDownloader */;
-			targetProxy = BA0000000000000000000002 /* PBXContainerItemProxy */;
-		};
 		AF220000000000000000000C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			platformFilter = ios;
 			target = AF2200000000000000000009 /* TLingoWidgets */;
 			targetProxy = AF220000000000000000000D /* PBXContainerItemProxy */;
+		};
+		BA0000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BA000000000000000000000A /* TLingoAssetDownloader */;
+			targetProxy = BA0000000000000000000002 /* PBXContainerItemProxy */;
 		};
 		CE22638E2EB250B800BB7BEF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -957,6 +957,89 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		AF1100000000000000000042 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF1100000000000000000029 /* Helper.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+			};
+			name = Debug;
+		};
+		AF1100000000000000000043 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF1100000000000000000029 /* Helper.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		AF2200000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CE3703262F2E39700039FC39 /* Base.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = JW2LR94V6G;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TLingoWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TLingo.dev;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 5.7.13;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AF2200000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CE3703262F2E39700039FC39 /* Base.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = JW2LR94V6G;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TLingoWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TLingo;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 5.7.13;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		BA000000000000000000000B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = CE3703262F2E39700039FC39 /* Base.xcconfig */;
@@ -979,7 +1062,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.AssetDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1017,7 +1100,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.AssetDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1027,89 +1110,6 @@
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		AF1100000000000000000042 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = AF1100000000000000000029 /* Helper.xcconfig */;
-			buildSettings = {
-				CODE_SIGN_IDENTITY = "-";
-			};
-			name = Debug;
-		};
-		AF1100000000000000000043 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = AF1100000000000000000029 /* Helper.xcconfig */;
-			buildSettings = {
-			};
-			name = Release;
-		};
-		AF2200000000000000000010 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = CE3703262F2E39700039FC39 /* Base.xcconfig */;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = JW2LR94V6G;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = TLingoWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TLingo.dev;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 5.7.12;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		AF2200000000000000000011 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = CE3703262F2E39700039FC39 /* Base.xcconfig */;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = JW2LR94V6G;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = TLingoWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TLingo;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 5.7.12;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1400,7 +1400,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1465,7 +1465,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -1506,7 +1506,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.TranslationUI;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1540,7 +1540,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.TranslationUI;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1581,7 +1581,7 @@
 					"@loader_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.ShareCore;
@@ -1629,7 +1629,7 @@
 					"@loader_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.ShareCore;
@@ -1670,7 +1670,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.BroadcastUpload;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1704,7 +1704,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 5.7.12;
+				MARKETING_VERSION = 5.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zanderwang.AITranslator.BroadcastUpload;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1723,15 +1723,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		BA000000000000000000000D /* Build configuration list for PBXNativeTarget "TLingoAssetDownloader" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				BA000000000000000000000B /* Debug */,
-				BA000000000000000000000C /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		AF1100000000000000000041 /* Build configuration list for PBXNativeTarget "TLingoHelper" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1746,6 +1737,15 @@
 			buildConfigurations = (
 				AF2200000000000000000010 /* Debug */,
 				AF2200000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BA000000000000000000000D /* Build configuration list for PBXNativeTarget "TLingoAssetDownloader" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA000000000000000000000B /* Debug */,
+				BA000000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

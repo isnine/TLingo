@@ -45,7 +45,6 @@ struct SettingsView: View {
         @State private var showOnboardingReplay = false
         @State private var pendingOnboardingReplayResult: OnboardingFlowResult = .dismissed
     #endif
-    @State private var showFeedback = false
     @State private var feedbackDraft: FeedbackMailDraft?
 
     @State private var showNetworkDebug = false
@@ -143,11 +142,6 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showPaywall) {
             PaywallView(context: .settingsUpgrade)
-        }
-        .sheet(isPresented: $showFeedback) {
-            FeedbackView()
-                .accessibilityIdentifier("feedback_form")
-                .tint(colors.accent)
         }
         #if os(iOS)
         .sheet(item: $feedbackDraft) { draft in
@@ -281,23 +275,12 @@ struct SettingsView: View {
     private var helpSection: some View {
         Section {
             actionRow {
-                showFeedback = true
-            } label: {
-                settingsLabel(
-                    "Feedback",
-                    systemImage: "bubble.left",
-                    subtitle: Text("Send feedback and optional screenshots directly from the app.")
-                )
-            }
-            .accessibilityIdentifier("settings_feedback_row")
-
-            actionRow {
                 composeFeedbackEmail()
             } label: {
                 settingsLabel(
                     "Email Support",
                     systemImage: "envelope",
-                    subtitle: Text("Every email gets a reply · iamzanderwang@outlook.com")
+                    subtitle: Text("Every email gets a reply · xiaozwan@outlook.com")
                 )
             }
             .accessibilityIdentifier("settings_email_support_row")

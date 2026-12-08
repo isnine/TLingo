@@ -87,18 +87,6 @@ def check_module_boundaries(errors: list[str]) -> None:
         if m and "ShareCore.framework" in m.group(1):
             errors.append(f"{target_name} target must not link ShareCore.framework")
 
-    # Verify AirFeedback remains isolated to ios/AITranslator
-    airfeedback_tokens = ("AirCrashReports", "AirDeviceProof", "AirFeedbackConfiguration")
-    for folder in ("ios/ShareCore", "ios/TLingoHelper", "ios/TLingoWidgets", "ios/TranslationUI", "ios/TLingoBroadcastUpload"):
-        root_dir = ROOT / folder
-        if not root_dir.exists():
-            continue
-        for path in root_dir.rglob("*.swift"):
-            content = path.read_text(encoding="utf-8")
-            for token in airfeedback_tokens:
-                if token in content:
-                    errors.append(f"AirFeedback symbol '{token}' must stay isolated to ios/AITranslator: {path.relative_to(ROOT)}")
-
 
 def check_retired_symbols(errors: list[str]) -> None:
     retired = ("azureGPTRealtimeTranslator", "gpt-realtime-translate", "Azure GPT Realtime")

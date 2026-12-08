@@ -44618,126 +44618,126 @@
         }
       }
     },
-    "Every email gets a reply · iamzanderwang@outlook.com" : {
+    "Every email gets a reply · xiaozwan@outlook.com" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تحصل كل رسالة بريد إلكتروني على رد · iamzanderwang@outlook.com"
+            "value" : "تحصل كل رسالة بريد إلكتروني على رد · xiaozwan@outlook.com"
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vi vil svare på hver af dine e-mails · iamzanderwang@outlook.com"
+            "value" : "Vi vil svare på hver af dine e-mails · xiaozwan@outlook.com"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jede E-Mail erhält eine Antwort · iamzanderwang@outlook.com"
+            "value" : "Jede E-Mail erhält eine Antwort · xiaozwan@outlook.com"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every email gets a reply · iamzanderwang@outlook.com"
+            "value" : "Every email gets a reply · xiaozwan@outlook.com"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada correo electrónico recibe una respuesta · iamzanderwang@outlook.com"
+            "value" : "Cada correo electrónico recibe una respuesta · xiaozwan@outlook.com"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque e-mail reçoit une réponse · iamzanderwang@outlook.com"
+            "value" : "Chaque e-mail reçoit une réponse · xiaozwan@outlook.com"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setiap email mendapatkan balasan · iamzanderwang@outlook.com"
+            "value" : "Setiap email mendapatkan balasan · xiaozwan@outlook.com"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni email riceve una risposta · iamzanderwang@outlook.com"
+            "value" : "Ogni email riceve una risposta · xiaozwan@outlook.com"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのメールに返信があります · iamzanderwang@outlook.com"
+            "value" : "すべてのメールに返信があります · xiaozwan@outlook.com"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 이메일은 답장을 받습니다 · iamzanderwang@outlook.com"
+            "value" : "모든 이메일은 답장을 받습니다 · xiaozwan@outlook.com"
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kami akan membalas setiap e-mel anda · iamzanderwang@outlook.com"
+            "value" : "Kami akan membalas setiap e-mel anda · xiaozwan@outlook.com"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hver e-post får svar · iamzanderwang@outlook.com"
+            "value" : "Hver e-post får svar · xiaozwan@outlook.com"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elke e-mail krijgt een reactie · iamzanderwang@outlook.com"
+            "value" : "Elke e-mail krijgt een reactie · xiaozwan@outlook.com"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odpowiemy na każdy Twój e-mail · iamzanderwang@outlook.com"
+            "value" : "Odpowiemy na każdy Twój e-mail · xiaozwan@outlook.com"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada e-mail recebe uma resposta · iamzanderwang@outlook.com"
+            "value" : "Cada e-mail recebe uma resposta · xiaozwan@outlook.com"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varje e-post får svar · iamzanderwang@outlook.com"
+            "value" : "Varje e-post får svar · xiaozwan@outlook.com"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her e-posta yanıt alır · iamzanderwang@outlook.com"
+            "value" : "Her e-posta yanıt alır · xiaozwan@outlook.com"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每封電郵都會收到回覆 · iamzanderwang@outlook.com"
+            "value" : "每封電郵都會收到回覆 · xiaozwan@outlook.com"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我们会回复你的每一封邮件 · iamzanderwang@outlook.com"
+            "value" : "我们会回复你的每一封邮件 · xiaozwan@outlook.com"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每封郵件都會收到回覆 · iamzanderwang@outlook.com"
+            "value" : "每封郵件都會收到回覆 · xiaozwan@outlook.com"
           }
         }
       }
@@ -158257,127 +158257,127 @@
         }
       }
     },
-    "我们会回复你的每一封邮件 · iamzanderwang@outlook.com" : {
+    "我们会回复你的每一封邮件 · xiaozwan@outlook.com" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تحصل كل رسالة بريد إلكتروني على رد · iamzanderwang@outlook.com"
+            "value" : "تحصل كل رسالة بريد إلكتروني على رد · xiaozwan@outlook.com"
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vi vil svare på hver af dine e-mails · iamzanderwang@outlook.com"
+            "value" : "Vi vil svare på hver af dine e-mails · xiaozwan@outlook.com"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jede E-Mail erhält eine Antwort · iamzanderwang@outlook.com"
+            "value" : "Jede E-Mail erhält eine Antwort · xiaozwan@outlook.com"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every email gets a reply · iamzanderwang@outlook.com"
+            "value" : "Every email gets a reply · xiaozwan@outlook.com"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada correo electrónico recibe una respuesta · iamzanderwang@outlook.com"
+            "value" : "Cada correo electrónico recibe una respuesta · xiaozwan@outlook.com"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque e-mail reçoit une réponse · iamzanderwang@outlook.com"
+            "value" : "Chaque e-mail reçoit une réponse · xiaozwan@outlook.com"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setiap email mendapatkan balasan · iamzanderwang@outlook.com"
+            "value" : "Setiap email mendapatkan balasan · xiaozwan@outlook.com"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni email riceve una risposta · iamzanderwang@outlook.com"
+            "value" : "Ogni email riceve una risposta · xiaozwan@outlook.com"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのメールに返信があります · iamzanderwang@outlook.com"
+            "value" : "すべてのメールに返信があります · xiaozwan@outlook.com"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 이메일은 답장을 받습니다 · iamzanderwang@outlook.com"
+            "value" : "모든 이메일은 답장을 받습니다 · xiaozwan@outlook.com"
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kami akan membalas setiap e-mel anda · iamzanderwang@outlook.com"
+            "value" : "Kami akan membalas setiap e-mel anda · xiaozwan@outlook.com"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hver e-post får svar · iamzanderwang@outlook.com"
+            "value" : "Hver e-post får svar · xiaozwan@outlook.com"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elke e-mail krijgt een reactie · iamzanderwang@outlook.com"
+            "value" : "Elke e-mail krijgt een reactie · xiaozwan@outlook.com"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odpowiemy na każdy Twój e-mail · iamzanderwang@outlook.com"
+            "value" : "Odpowiemy na każdy Twój e-mail · xiaozwan@outlook.com"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada e-mail recebe uma resposta · iamzanderwang@outlook.com"
+            "value" : "Cada e-mail recebe uma resposta · xiaozwan@outlook.com"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varje e-post får svar · iamzanderwang@outlook.com"
+            "value" : "Varje e-post får svar · xiaozwan@outlook.com"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her e-posta yanıt alır · iamzanderwang@outlook.com"
+            "value" : "Her e-posta yanıt alır · xiaozwan@outlook.com"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每封電郵都會收到回覆 · iamzanderwang@outlook.com"
+            "value" : "每封電郵都會收到回覆 · xiaozwan@outlook.com"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我们会回复你的每一封邮件 · iamzanderwang@outlook.com"
+            "value" : "我们会回复你的每一封邮件 · xiaozwan@outlook.com"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每封郵件都會收到回覆 · iamzanderwang@outlook.com"
+            "value" : "每封郵件都會收到回覆 · xiaozwan@outlook.com"
           }
         }
       }

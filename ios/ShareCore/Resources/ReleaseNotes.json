@@ -1,6 +1,30 @@
 {
   "releases": [
     {
+      "version": "5.7.13",
+      "items": [
+        {
+          "kind": "added",
+          "text": "Send feedback by email with diagnostic logs attached automatically"
+        },
+        {
+          "kind": "added",
+          "text": "Rate TLingo on the App Store from Settings"
+        },
+        {
+          "kind": "improved",
+          "text": "Move retired free cloud models to the current Free model"
+        },
+        {
+          "kind": "fixed",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Show onboarding for Pro installs"
+        }
+      ]
+    },
+    {
       "version": "5.7.12",
       "items": [
         {
