@@ -9501,6 +9501,131 @@
         }
       }
     },
+    "Rank multiple translation results automatically and mark the best match with a new Best Result First order" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترتيب نتائج الترجمة المتعددة تلقائيًا وتمييز أفضل تطابق بترتيب «أفضل نتيجة أولاً» الجديد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangér flere oversættelsesresultater automatisk, og markér det bedste match med en ny Bedste resultat først-rækkefølge"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Übersetzungsergebnisse automatisch bewerten und den besten Treffer mit einer neuen Reihenfolge „Bestes Ergebnis zuerst“ markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank multiple translation results automatically and mark the best match with a new Best Result First order"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clasifica automáticamente varios resultados de traducción y marca la mejor coincidencia con un nuevo orden Mejor resultado primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classer automatiquement plusieurs résultats de traduction et marquer la meilleure correspondance avec le nouvel ordre Meilleur résultat en premier"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peringkatkan beberapa hasil terjemahan secara otomatis dan tandai kecocokan terbaik dengan urutan Hasil Terbaik Dahulu yang baru"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifica automaticamente più risultati di traduzione e contrassegna la corrispondenza migliore con il nuovo ordine Risultato migliore per primo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の翻訳結果を自動でランク付けし、新しい「最適結果優先」順で最も適切な訳をマーク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 번역 결과를 자동으로 순위 지정하고 새로운 ‘최적 결과 우선’ 순서로 가장 알맞은 결과를 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Susun kedudukan berbilang hasil terjemahan secara automatik dan tandakan padanan terbaik dengan susunan Hasil Terbaik Dahulu yang baharu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger flere oversettelsesresultater automatisk og merk det beste treffet med en ny Beste resultat først-rekkefølge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangschik meerdere vertaalresultaten automatisch en markeer de beste overeenkomst met de nieuwe volgorde Beste resultaat eerst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie oceniaj wiele wyników tłumaczenia i oznaczaj najlepsze dopasowanie za pomocą nowej kolejności Najlepszy wynik najpierw"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifique vários resultados de tradução automaticamente e marque a melhor correspondência com a nova ordem Melhor resultado primeiro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangordna flera översättningsresultat automatiskt och markera den bästa träffen med den nya ordningen Bästa resultat först"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden fazla çeviri sonucunu otomatik olarak sıralayın ve yeni En İyi Sonuç Önce sırasıyla en iyi eşleşmeyi işaretleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動為多個翻譯結果排名，並以全新的「最佳結果優先」排序標示最合適的配對"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动对多个翻译结果进行排序，并通过全新的“最佳结果优先”顺序标记最佳匹配"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動為多個翻譯結果排名，並以全新的「最佳結果優先」順序標示最佳配對"
+          }
+        }
+      }
+    },
     "Rate TLingo on the App Store from Settings" : {
       "extractionState" : "manual",
       "localizations" : {

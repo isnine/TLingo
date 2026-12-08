@@ -12,6 +12,10 @@
           "text": "Rate TLingo on the App Store from Settings"
         },
         {
+          "kind": "added",
+          "text": "Rank multiple translation results automatically and mark the best match with a new Best Result First order"
+        },
+        {
           "kind": "improved",
           "text": "Move retired free cloud models to the current Free model"
         },

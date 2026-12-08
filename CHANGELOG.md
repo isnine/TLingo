@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [Both] Send feedback by email with diagnostic logs attached automatically
 - [Both] Rate TLingo on the App Store from Settings
+- [Both] Rank multiple translation results automatically and mark the best match with a new Best Result First order
 
 ### Improved
 
