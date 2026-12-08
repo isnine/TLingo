@@ -86,21 +86,13 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
     }
 
     public var primaryLabel: String {
-        switch self {
-        case .appLanguage:
-            return Self.automaticTargetLabel
-        default:
-            return nativeName
-        }
+        self == .appLanguage ? Self.automaticTargetLabel : nativeName
     }
 
     public var secondaryLabel: String {
-        switch self {
-        case .appLanguage:
-            return Self.automaticTargetDescription() ?? String(localized: "Auto-match target language")
-        default:
-            return englishName
-        }
+        self == .appLanguage
+            ? Self.automaticTargetDescription() ?? String(localized: "Auto-match target language")
+            : englishName
     }
 
     public static var appLanguageIdentifier: String {
@@ -159,14 +151,7 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
             guard option != .appLanguage, seen.insert(option).inserted else { return }
             result.append(option)
         }
-        if let appOption = optionForCode(appLanguageIdentifier) {
-            add(appOption)
-        }
-        for identifier in Locale.preferredLanguages {
-            if let option = optionForCode(identifier) {
-                add(option)
-            }
-        }
+        ([appLanguageIdentifier] + Locale.preferredLanguages).compactMap(optionForCode).forEach(add)
         add(.english)
         return result
     }
@@ -180,18 +165,13 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
 
         let components = Locale.Language.Components(identifier: code)
         guard let langCode = components.languageCode else { return nil }
-        var candidate = langCode.identifier
-        if let script = components.script {
-            candidate += "-" + script.identifier
+        let candidate = components.script.map { "\(langCode.identifier)-\($0.identifier)" } ?? langCode.identifier
+        if let region = components.region,
+           let option = TargetLanguageOption(rawValue: "\(langCode.identifier)-\(region.identifier)")
+        {
+            return option
         }
-        if let region = components.region {
-            let regionCandidate = langCode.identifier + "-" + region.identifier
-            if let option = TargetLanguageOption(rawValue: regionCandidate) {
-                return option
-            }
-        }
-        return TargetLanguageOption(rawValue: candidate)
-            ?? TargetLanguageOption(rawValue: langCode.identifier)
+        return TargetLanguageOption(rawValue: candidate) ?? TargetLanguageOption(rawValue: langCode.identifier)
     }
 
     private static func isEnglishLanguageIdentifier(_ identifier: String) -> Bool {
@@ -201,17 +181,11 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
     public var promptDescriptor: String {
         let native = nativeName
         let english = englishName
-        guard native != english else { return native }
-        return "\(native) (\(english))"
+        return native == english ? native : "\(native) (\(english))"
     }
 
     private var baseIdentifier: String {
-        switch self {
-        case .appLanguage:
-            return TargetLanguageOption.appLanguageIdentifier
-        default:
-            return rawValue
-        }
+        self == .appLanguage ? TargetLanguageOption.appLanguageIdentifier : rawValue
     }
 
     private func resolvedIdentifier() -> String {

@@ -142,13 +142,7 @@ extension RealtimeSessionStore {
             sessionID: UUID,
             didReceiveSource text: String
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.enter()
-            Task { @MainActor [weak self] in
-                defer { callbackDrain.leave() }
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                handleGeminiLiveSource(text)
-            }
+            deliverCallback(sessionID: sessionID) { $0.handleGeminiLiveSource(text) }
         }
 
         nonisolated func realtimeGeminiLiveTranslator(
@@ -156,13 +150,7 @@ extension RealtimeSessionStore {
             sessionID: UUID,
             didReceiveTranslation text: String
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.enter()
-            Task { @MainActor [weak self] in
-                defer { callbackDrain.leave() }
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                handleGeminiLiveTranslation(text)
-            }
+            deliverCallback(sessionID: sessionID) { $0.handleGeminiLiveTranslation(text) }
         }
 
         nonisolated func realtimeGeminiLiveTranslator(
@@ -181,11 +169,7 @@ extension RealtimeSessionStore {
             sessionID: UUID,
             didFail error: Error
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.untrackedMainActorTask { [weak self] in
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                await handleRuntimeFailure(error, context: "gemini")
-            }
+            deliverRecognitionFailure(error, sessionID: sessionID, context: "gemini")
         }
     }
 #endif

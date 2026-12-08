@@ -9,8 +9,6 @@
     import AppKit
     import os
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ClipboardGrabber")
-
     enum ClipboardGrabber {
         private static let isGrabbing = OSAllocatedUnfairLock(initialState: false)
 
@@ -24,12 +22,10 @@
         /// Grab selected text by simulating Cmd+C (or pressing the app's Copy menu item) and reading the clipboard.
         /// Saves and restores previous clipboard content unless externally modified.
         @MainActor static func grabViaClipboard(usingMenuCopy: Bool = false) async -> String? {
-            guard isGrabbing.withLock({ val in
-                if val {
-                    return false
-                }
-                val = true
-                return true
+            guard isGrabbing.withLock({ isGrabbing in
+                let wasGrabbing = isGrabbing
+                isGrabbing = true
+                return !wasGrabbing
             }) else { return nil }
             defer { isGrabbing.withLock { $0 = false } }
 
@@ -64,7 +60,7 @@
             if usingMenuCopy {
                 guard pressMenuBarCopy() else { return nil }
             } else {
-                simulateCopy()
+                postCommandKey(0x08) // 'c'
             }
 
             // Wait for clipboard to update (max 300ms)
@@ -96,15 +92,7 @@
             if !externalModification {
                 restorePasteboard(savedItems)
             }
-
-            guard let text, !text.isEmpty else {
-                return nil
-            }
-            return text
-        }
-
-        private static func simulateCopy() {
-            postCommandKey(0x08) // 'c'
+            return text?.isEmpty == false ? text : nil
         }
 
         static func simulatePaste() {
@@ -113,16 +101,12 @@
 
         private static func postCommandKey(_ key: CGKeyCode) {
             let source = CGEventSource(stateID: .combinedSessionState)
-
-            let keyDown = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
-            keyDown?.flags = .maskCommand
-            keyDown?.setIntegerValueField(.eventSourceUserData, value: syntheticEventTag)
-            keyDown?.post(tap: .cgSessionEventTap)
-
-            let keyUp = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-            keyUp?.flags = .maskCommand
-            keyUp?.setIntegerValueField(.eventSourceUserData, value: syntheticEventTag)
-            keyUp?.post(tap: .cgSessionEventTap)
+            for keyDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: keyDown)
+                event?.flags = .maskCommand
+                event?.setIntegerValueField(.eventSourceUserData, value: syntheticEventTag)
+                event?.post(tap: .cgSessionEventTap)
+            }
         }
 
         /// Presses the enabled Copy item (⌘C without extra modifiers) in the frontmost app's menu bar.

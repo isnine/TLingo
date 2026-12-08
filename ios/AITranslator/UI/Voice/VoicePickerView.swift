@@ -226,8 +226,3 @@ struct VoicePickerView: View {
         }
     }
 }
-
-#Preview {
-    VoicePickerView(isPresented: .constant(true))
-        .preferredColorScheme(.dark)
-}

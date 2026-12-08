@@ -58,18 +58,8 @@ public actor RecognitionModelStore {
         .nemotronMultilingual2240,
         .confuciusR2T2,
     ]
-    public static let allModels = knownModels
     public static let localModels: [RecognitionModelDescriptor] = [.appleSpeech]
-    public static let experimentalModels: [RecognitionModelDescriptor] = [
-        .parakeetUnified,
-        .parakeetEOU320,
-        .parakeetEOU1280,
-        .nemotronStreaming560,
-        .nemotronStreaming1120,
-        .nemotronStreaming2240,
-        .nemotronMultilingual2240,
-        .confuciusR2T2,
-    ]
+    public static let experimentalModels = Array(selectableModels.dropFirst())
     public static var availableModels: [RecognitionModelDescriptor] {
         selectableModels.filter(\.isAvailableOnCurrentPlatform)
     }
@@ -326,20 +316,16 @@ public actor RecognitionModelStore {
         try fileManager.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
         let destination = artifactURL(for: model)
 
-        do {
-            if download.url.isFileURL {
-                if fileManager.fileExists(atPath: destination.path) {
-                    try fileManager.removeItem(at: destination)
-                }
-                try fileManager.copyItem(at: download.url, to: destination)
-                setDownloadProgress(1, for: model.id, phase: .installing)
-            } else {
-                try await downloader.download(from: download.url, to: destination) { [weak self] fraction, bytes, total in
-                    Task { await self?.setDownloadProgress(fraction, for: model.id, bytes: bytes, totalBytes: total) }
-                }
+        if download.url.isFileURL {
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.removeItem(at: destination)
             }
-        } catch {
-            throw error
+            try fileManager.copyItem(at: download.url, to: destination)
+            setDownloadProgress(1, for: model.id, phase: .installing)
+        } else {
+            try await downloader.download(from: download.url, to: destination) { [weak self] fraction, bytes, total in
+                Task { await self?.setDownloadProgress(fraction, for: model.id, bytes: bytes, totalBytes: total) }
+            }
         }
 
         setDownloadProgress(1, for: model.id, phase: .installing)
@@ -458,22 +444,9 @@ public actor RecognitionModelStore {
             guard !containsPartialDownload(in: directory) else { return false }
             switch model {
             case .parakeetEOU320, .parakeetEOU1280:
-                let repo: Repo = model == .parakeetEOU320 ? .parakeetEou320 : .parakeetEou1280
-                let modelDirectory = directory
-                    .appendingPathComponent(repo.folderName, isDirectory: true)
-                return ModelNames.ParakeetEOU.requiredModels.allSatisfy { modelName in
-                    fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(modelName))
-                }
+                return streamingArtifactsExist(ModelNames.ParakeetEOU.requiredModels, for: model, in: directory)
             case .nemotronStreaming560, .nemotronStreaming1120, .nemotronStreaming2240:
-                let repo: Repo = switch model {
-                case .nemotronStreaming560: .nemotronStreaming560
-                case .nemotronStreaming1120: .nemotronStreaming1120
-                default: .nemotronStreaming2240
-                }
-                let modelDirectory = directory.appendingPathComponent(repo.folderName, isDirectory: true)
-                return ModelNames.NemotronStreaming.requiredModels.allSatisfy { modelName in
-                    fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(modelName))
-                }
+                return streamingArtifactsExist(ModelNames.NemotronStreaming.requiredModels, for: model, in: directory)
             case .nemotronMultilingual2240:
                 let modelDirectory = directory
                     .appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
@@ -500,6 +473,20 @@ public actor RecognitionModelStore {
             return false
         #endif
     }
+
+    #if arch(arm64) && canImport(FluidAudio)
+        private func streamingArtifactsExist(
+            _ modelNames: some Sequence<String>,
+            for model: RecognitionFluidAudioModel,
+            in directory: URL
+        ) -> Bool {
+            guard let repo = Self.streamingRepo(for: model) else { return false }
+            let modelDirectory = directory.appendingPathComponent(repo.folderName, isDirectory: true)
+            return modelNames.allSatisfy { modelName in
+                fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(modelName))
+            }
+        }
+    #endif
 
     private func fluidAudioArtifactExists(at url: URL) -> Bool {
         // FluidAudio moves each file into place only when complete, so an interrupted download
@@ -546,52 +533,33 @@ public actor RecognitionModelStore {
 
             await selectModelRegistryIfNeeded()
             let config = DownloadConfig(timeout: Self.downloadIdleTimeout)
-            do {
-                if fluidAudioModel == .nemotronMultilingual2240 {
-                    // downloadVariant skips the download whenever metadata.json exists, which
-                    // would leave an interrupted variant incomplete; fetch the subdirectory directly.
-                    let repoDirectory = modelDirectory
-                        .appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
-                    try await ModelHub.download(
-                        .nemotronMultilingual,
-                        subdirectory: "multilingual/2240ms",
-                        to: repoDirectory,
-                        config: config,
-                        progressHandler: { [weak self] progress in
-                            Task {
-                                await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 1)
-                            }
-                        },
-                        shouldSkip: { $0.contains(".mlpackage") }
-                    )
-                    return repoDirectory.appendingPathComponent("multilingual/2240ms", isDirectory: true)
-                }
-
-                let repo: Repo = switch fluidAudioModel {
-                case .parakeetEOU320:
-                    .parakeetEou320
-                case .parakeetEOU1280:
-                    .parakeetEou1280
-                case .nemotronStreaming560:
-                    .nemotronStreaming560
-                case .nemotronStreaming1120:
-                    .nemotronStreaming1120
-                case .nemotronStreaming2240:
-                    .nemotronStreaming2240
-                case .nemotronMultilingual2240, .parakeetUnified1120:
-                    preconditionFailure("Handled above")
-                }
+            if fluidAudioModel == .nemotronMultilingual2240 {
+                // downloadVariant skips the download whenever metadata.json exists, which
+                // would leave an interrupted variant incomplete; fetch the subdirectory directly.
+                let repoDirectory = modelDirectory
+                    .appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
                 try await ModelHub.download(
-                    repo,
-                    to: modelDirectory,
+                    .nemotronMultilingual,
+                    subdirectory: "multilingual/2240ms",
+                    to: repoDirectory,
                     config: config,
                     progressHandler: { [weak self] progress in
-                        Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 0.5) }
-                    }
+                        Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 1) }
+                    },
+                    shouldSkip: { $0.contains(".mlpackage") }
                 )
-            } catch {
-                throw error
+                return repoDirectory.appendingPathComponent("multilingual/2240ms", isDirectory: true)
             }
+
+            guard let repo = Self.streamingRepo(for: fluidAudioModel) else { preconditionFailure("Handled above") }
+            try await ModelHub.download(
+                repo,
+                to: modelDirectory,
+                config: config,
+                progressHandler: { [weak self] progress in
+                    Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 0.5) }
+                }
+            )
 
             return modelDirectory
         #else
@@ -628,6 +596,18 @@ public actor RecognitionModelStore {
                     }
                 )
                 return modelDirectory.appendingPathComponent(Repo.parakeetUnified.folderName, isDirectory: true)
+            }
+        }
+
+        /// The single-repo streaming models; `nil` for models downloaded another way.
+        static func streamingRepo(for model: RecognitionFluidAudioModel) -> Repo? {
+            switch model {
+            case .parakeetEOU320: .parakeetEou320
+            case .parakeetEOU1280: .parakeetEou1280
+            case .nemotronStreaming560: .nemotronStreaming560
+            case .nemotronStreaming1120: .nemotronStreaming1120
+            case .nemotronStreaming2240: .nemotronStreaming2240
+            case .nemotronMultilingual2240, .parakeetUnified1120: nil
             }
         }
 

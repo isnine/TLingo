@@ -151,16 +151,19 @@ extension RealtimeHistoryAudioPostProcessor {
             current.delayedTranscriptSegments.filter { $0.source != .microphone } +
                 processed.delayedTranscriptSegments.filter { $0.source == .microphone }
         )
-        .sorted { lhs, rhs in
-            if lhs.offset == rhs.offset {
-                return lhs.source.rawValue < rhs.source.rawValue
-            }
-            return lhs.offset < rhs.offset
-        }
+        .sorted(by: isOrderedBefore)
         merged.transcriptionModels = current.transcriptionModels.filter { $0.source != .microphone } +
             processed.transcriptionModels.filter { $0.source == .microphone }
         merged.delayedConversationItems = RealtimeHistoryConversationBuilder.build(from: merged)
         return merged
+    }
+
+    /// Transcript order: by offset, then by source so simultaneous segments stay stable.
+    static func isOrderedBefore(
+        _ lhs: RealtimeHistoryTranscriptSegment,
+        _ rhs: RealtimeHistoryTranscriptSegment
+    ) -> Bool {
+        lhs.offset == rhs.offset ? lhs.source.rawValue < rhs.source.rawValue : lhs.offset < rhs.offset
     }
 
     static func translateTranscriptSegments(
@@ -172,28 +175,19 @@ extension RealtimeHistoryAudioPostProcessor {
     ) async throws -> [RealtimeHistoryTranscriptSegment] {
         try Task.checkCancellation()
         guard !segments.isEmpty else { return [] }
-        guard sourceLanguage.rawValue != targetLanguage.rawValue else {
-            var translated: [RealtimeHistoryTranscriptSegment] = []
-            for segment in segments {
-                try Task.checkCancellation()
-                var segment = segment
-                segment.translatedText = segment.text
-                translated.append(segment)
-                try Task.checkCancellation()
-                await onSegmentTranslated(segment)
-            }
-            return translated
-        }
+        let isSameLanguage = sourceLanguage.rawValue == targetLanguage.rawValue
 
         var translated: [RealtimeHistoryTranscriptSegment] = []
         for segment in segments {
             try Task.checkCancellation()
             var segment = segment
             var lastError: Error?
-            for attempt in 1 ... translationAttemptLimit {
+            if isSameLanguage {
+                segment.translatedText = segment.text
+            }
+            for attempt in 1 ... translationAttemptLimit where !isSameLanguage {
                 do {
-                    segment.translatedText = try await translateText(segment.text)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    segment.translatedText = try await translateText(segment.text).whitespaceTrimmed
                     try Task.checkCancellation()
                     lastError = nil
                     break
@@ -237,27 +231,11 @@ private extension RealtimeHistoryAudioPostProcessor {
     ) async throws -> [RealtimeHistoryTranscriptSegment] {
         switch recognitionModel.runtime {
         case .appleSpeech, .geminiTranscribeLive:
-            return try await transcribeWithAppleSpeech(
-                recordings,
-                language: language,
-                onSegmentUpdate: onSegmentUpdate
-            )
+            break
         case .fluidAudio:
-            guard recognitionModel.supports(sourceLanguage: language) else {
-                return try await transcribeWithAppleSpeech(
-                    recordings,
-                    language: language,
-                    onSegmentUpdate: onSegmentUpdate
-                )
-            }
+            guard recognitionModel.supports(sourceLanguage: language) else { break }
             #if arch(arm64) && canImport(FluidAudio)
-                guard await RecognitionModelStore.shared.isModelCached(recognitionModel) else {
-                    return try await transcribeWithAppleSpeech(
-                        recordings,
-                        language: language,
-                        onSegmentUpdate: onSegmentUpdate
-                    )
-                }
+                guard await RecognitionModelStore.shared.isModelCached(recognitionModel) else { break }
                 return try await transcribeWithFluidAudio(
                     recordings,
                     model: recognitionModel,
@@ -270,17 +248,18 @@ private extension RealtimeHistoryAudioPostProcessor {
         case .coreML, .mossOffline, .mlxStreaming, .onnx:
             throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(recognitionModel.title)
         }
-    }
-
-    private static func recognitionModel(for modelID: String) -> RecognitionModelDescriptor {
-        RecognitionModelStore.selectableDescriptor(forModelID: modelID)
+        return try await transcribeWithAppleSpeech(
+            recordings,
+            language: language,
+            onSegmentUpdate: onSegmentUpdate
+        )
     }
 
     private static func resolvedRecognitionModel(
         for modelID: String,
         sourceLanguage: SourceLanguageOption
     ) async -> RecognitionModelDescriptor {
-        let model = recognitionModel(for: modelID)
+        let model = RecognitionModelStore.selectableDescriptor(forModelID: modelID)
         guard model.runtime == .fluidAudio else { return model }
         guard model.supports(sourceLanguage: sourceLanguage) else { return .appleSpeech }
         #if arch(arm64) && canImport(FluidAudio)
@@ -330,12 +309,7 @@ private extension RealtimeHistoryAudioPostProcessor {
         updated.delayedTranscriptSegments = (
             session.delayedTranscriptSegments.filter { $0.source != source } + segments
         )
-        .sorted { lhs, rhs in
-            if lhs.offset == rhs.offset {
-                return lhs.source.rawValue < rhs.source.rawValue
-            }
-            return lhs.offset < rhs.offset
-        }
+        .sorted(by: isOrderedBefore)
         updated.delayedConversationItems = RealtimeHistoryConversationBuilder.build(from: updated)
         return updated
     }
@@ -370,12 +344,7 @@ private extension RealtimeHistoryAudioPostProcessor {
             } else {
                 segments.append(segment)
             }
-            return segments.sorted { lhs, rhs in
-                if lhs.offset == rhs.offset {
-                    return lhs.source.rawValue < rhs.source.rawValue
-                }
-                return lhs.offset < rhs.offset
-            }
+            return segments.sorted(by: RealtimeHistoryAudioPostProcessor.isOrderedBefore)
         }
     }
 
@@ -393,48 +362,44 @@ private extension RealtimeHistoryAudioPostProcessor {
         }
 
         func setContinuation(_ continuation: CheckedContinuation<String, Error>) {
-            lock.lock()
-            if let completion {
-                lock.unlock()
-                continuation.resume(with: completion)
-            } else {
-                self.continuation = continuation
-                lock.unlock()
+            let finished: Result<String, Error>? = lock.withLock {
+                if completion == nil {
+                    self.continuation = continuation
+                }
+                return completion
+            }
+            if let finished {
+                continuation.resume(with: finished)
+            }
+        }
+
+        /// Stores a resource unless the operation already completed; returns whether it was stored.
+        private func storeIfPending(_ store: () -> Void) -> Bool {
+            lock.withLock {
+                guard completion == nil else { return false }
+                store()
+                return true
             }
         }
 
         func setTask(_ task: SFSpeechRecognitionTask) {
-            lock.lock()
-            if completion == nil {
-                self.task = task
-                lock.unlock()
-            } else {
-                lock.unlock()
+            if !storeIfPending({ self.task = task }) {
                 task.cancel()
             }
         }
 
         func setTimeout(_ timeout: DispatchWorkItem) {
-            lock.lock()
-            if completion == nil {
-                self.timeout = timeout
-                lock.unlock()
-            } else {
-                lock.unlock()
+            if !storeIfPending({ self.timeout = timeout }) {
                 timeout.cancel()
             }
         }
 
         func updateLatest(_ text: String) {
-            lock.lock()
-            latest = text
-            lock.unlock()
+            lock.withLock { latest = text }
         }
 
         func currentLatest() -> String {
-            lock.lock()
-            defer { lock.unlock() }
-            return latest
+            lock.withLock { latest }
         }
 
         func complete(_ result: Result<String, Error>) {
@@ -476,7 +441,7 @@ private extension RealtimeHistoryAudioPostProcessor {
                 let text: String
                 do {
                     let rawText = try await transcribe(url) { partialText in
-                        let trimmed = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let trimmed = partialText.whitespaceTrimmed
                         guard !trimmed.isEmpty else { return }
                         await onSegmentUpdate(RealtimeHistoryTranscriptSegment(
                             id: segment.id,
@@ -486,7 +451,7 @@ private extension RealtimeHistoryAudioPostProcessor {
                             text: trimmed
                         ))
                     }
-                    text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    text = rawText.whitespaceTrimmed
                 } catch let error as CancellationError {
                     throw error
                 } catch {
@@ -658,7 +623,7 @@ private extension RealtimeHistoryAudioPostProcessor {
                 operation.setContinuation(continuation)
 
                 let timeout = DispatchWorkItem {
-                    let latest = operation.currentLatest().trimmingCharacters(in: .whitespacesAndNewlines)
+                    let latest = operation.currentLatest().whitespaceTrimmed
                     if latest.isEmpty {
                         operation.complete(.failure(
                             RealtimeHistoryAudioPostProcessorError.speechRecognitionTimedOut
@@ -763,24 +728,21 @@ final class RealtimeHistoryProgressGate: @unchecked Sendable {
     private var latestPublishedSequence = -1
 
     func currentPhase() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return phase
+        lock.withLock { phase }
     }
 
     func nextToken(for phase: Int) -> Token {
-        lock.lock()
-        defer { lock.unlock() }
-        let token = Token(phase: phase, sequence: nextSequence)
-        nextSequence += 1
-        return token
+        lock.withLock {
+            defer { nextSequence += 1 }
+            return Token(phase: phase, sequence: nextSequence)
+        }
     }
 
     func advance() {
-        lock.lock()
-        phase += 1
-        latestPublishedSequence = -1
-        lock.unlock()
+        lock.withLock {
+            phase += 1
+            latestPublishedSequence = -1
+        }
     }
 
     func invalidate() {
@@ -788,11 +750,11 @@ final class RealtimeHistoryProgressGate: @unchecked Sendable {
     }
 
     func shouldPublish(_ token: Token) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard token.phase == phase, token.sequence > latestPublishedSequence else { return false }
-        latestPublishedSequence = token.sequence
-        return true
+        lock.withLock {
+            guard token.phase == phase, token.sequence > latestPublishedSequence else { return false }
+            latestPublishedSequence = token.sequence
+            return true
+        }
     }
 }
 

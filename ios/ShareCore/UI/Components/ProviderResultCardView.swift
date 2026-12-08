@@ -12,8 +12,6 @@ import SwiftUI
 
 /// A reusable card component for displaying provider execution results
 public struct ProviderResultCardView: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let run: HomeViewModel.ModelRunViewState
     let showModelName: Bool
     let viewModel: HomeViewModel
@@ -102,12 +100,10 @@ public struct ProviderResultCardView: View {
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        return shape
             .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
+            .overlay(shape.stroke(colors.divider, lineWidth: 1))
     }
 }
 
@@ -115,7 +111,6 @@ public struct ProviderResultCardView: View {
 
 /// Displays the main content of a provider result based on its status
 struct ResultContentView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var fontLibrary = ResultFontLibrary.shared
     @State private var showingErrorDetails = false
 
@@ -166,14 +161,7 @@ struct ResultContentView: View {
             }
 
         case let .success(result):
-            successContent(
-                text: result.text,
-                copyText: result.copyText,
-                diff: result.diff,
-                supplementalTexts: result.supplementalTexts,
-                sentencePairs: result.sentencePairs,
-                suggestedActions: result.suggestedActions
-            )
+            successContent(result)
             if run.model.isCloudModel, !SnapshotLaunchArguments.isSnapshotMode(), let onInspectRequest {
                 Button("Request Detail", systemImage: "ladybug", action: onInspectRequest)
                     .font(.caption)
@@ -193,9 +181,20 @@ struct ResultContentView: View {
                     .foregroundStyle(isUnsupported ? colors.textSecondary : colors.error)
 
                 if let onInspectRequest {
-                    debugRequestDetailsButton(onInspectRequest: onInspectRequest)
+                    errorIconButton("Request Detail", action: onInspectRequest)
                 } else if let responseBody {
-                    errorDetailsButton(responseBody: responseBody)
+                    errorIconButton("Error Details") {
+                        showingErrorDetails.toggle()
+                    }
+                    #if os(macOS)
+                        .popover(isPresented: $showingErrorDetails) {
+                            ErrorDetailsPopover(responseBody: responseBody)
+                        }
+                    #else
+                        .sheet(isPresented: $showingErrorDetails) {
+                            ErrorDetailsSheet(responseBody: responseBody)
+                        }
+                    #endif
                 }
             }
             Text(message)
@@ -205,70 +204,32 @@ struct ResultContentView: View {
         }
     }
 
-    private func debugRequestDetailsButton(onInspectRequest: @escaping () -> Void) -> some View {
-        Button {
-            onInspectRequest()
-        } label: {
+    private func errorIconButton(_ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Image(systemName: "exclamationmark.circle")
                 .font(.system(size: 12))
                 .foregroundStyle(colors.error)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Request Detail")
+        .accessibilityLabel(label)
     }
 
-    @ViewBuilder
-    private func errorDetailsButton(responseBody: String) -> some View {
-        #if os(macOS)
-            Button {
-                showingErrorDetails.toggle()
-            } label: {
-                Image(systemName: "exclamationmark.circle")
-                    .font(.system(size: 12))
-                    .foregroundStyle(colors.error)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Error Details")
-            .popover(isPresented: $showingErrorDetails) {
-                ErrorDetailsPopover(responseBody: responseBody)
-            }
-        #else
-            Button {
-                showingErrorDetails = true
-            } label: {
-                Image(systemName: "exclamationmark.circle")
-                    .font(.system(size: 12))
-                    .foregroundStyle(colors.error)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Error Details")
-            .sheet(isPresented: $showingErrorDetails) {
-                ErrorDetailsSheet(responseBody: responseBody)
-            }
-        #endif
-    }
-
-    private func successContent(
-        text: String,
-        copyText: String,
-        diff: TextDiffBuilder.Presentation?,
-        supplementalTexts: [String],
-        sentencePairs: [SentencePair],
-        suggestedActions: [String]
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private func successContent(_ result: HomeViewModel.ModelRunViewState.SuccessResult) -> some View {
+        let supplementalTexts = result.supplementalTexts
+        let sentencePairs = result.sentencePairs
+        return VStack(alignment: .leading, spacing: 10) {
             if !sentencePairs.isEmpty {
                 SentencePairsView(pairs: sentencePairs)
-            } else if let diff, isShowingDiff {
+            } else if let diff = result.diff, isShowingDiff {
                 StyledDiffView(diff: diff)
             } else {
-                let mainText = !supplementalTexts.isEmpty ? copyText : text
+                let mainText = !supplementalTexts.isEmpty ? result.copyText : result.text
                 CompactMarkdownContent(text: mainText, timingTrace: run.timingTrace)
             }
 
             // Suggested action chips
-            if !suggestedActions.isEmpty, let onSuggestedAction {
-                SuggestedActionChips(actions: suggestedActions, onTap: onSuggestedAction)
+            if !result.suggestedActions.isEmpty, let onSuggestedAction {
+                SuggestedActionChips(actions: result.suggestedActions, onTap: onSuggestedAction)
             }
 
             // Action buttons above divider (only when supplementalTexts exist)
@@ -276,8 +237,7 @@ struct ResultContentView: View {
                 HStack(spacing: 10) {
                     Spacer()
                     ResultActionButtons(
-                        copyText: copyText,
-                        showDiffToggle: true,
+                        copyText: result.copyText,
                         hasDiff: hasDiff,
                         isShowingDiff: isShowingDiff,
                         onToggleDiff: onToggleDiff,
@@ -307,8 +267,6 @@ struct ResultContentView: View {
 
 /// Displays status information and action buttons at the bottom of a result card
 struct ResultBottomInfoBar: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let run: HomeViewModel.ModelRunViewState
     let showModelName: Bool
     let hasDiff: Bool
@@ -329,139 +287,99 @@ struct ResultBottomInfoBar: View {
     var body: some View {
         switch run.status {
         case .idle, .running:
-            processingBar
+            progressBar(start: nil)
 
-        case let .streaming(_, start):
-            streamingBar(start: start)
-
-        case let .streamingSentencePairs(_, start):
-            streamingBar(start: start)
+        case let .streaming(_, start), let .streamingSentencePairs(_, start):
+            progressBar(start: start)
 
         case let .success(result):
-            successBar(
-                copyText: result.copyText,
-                supplementalTexts: result.supplementalTexts,
-                sentencePairs: result.sentencePairs
-            )
+            statusBar(icon: "checkmark.circle.fill", iconColor: colors.success) {
+                // Action buttons (only for plain text mode without supplementalTexts)
+                if result.sentencePairs.isEmpty && result.supplementalTexts.isEmpty {
+                    ResultActionButtons(
+                        copyText: result.copyText,
+                        hasDiff: hasDiff,
+                        isShowingDiff: isShowingDiff,
+                        onToggleDiff: onToggleDiff,
+                        isSpeaking: isSpeaking,
+                        onSpeak: onSpeak,
+                        onStopSpeaking: onStopSpeaking,
+                        onCopy: onCopy,
+                        onReplace: onReplace,
+                        onChat: onChat
+                    )
+                }
+            }
 
         case .failure:
-            failureBar
-        }
-    }
-
-    private var processingBar: some View {
-        HStack(spacing: 8) {
-            ProgressView()
-                .progressViewStyle(.circular)
-                .controlSize(.small)
-                .tint(colors.accent)
-            if showModelName {
-                Text(run.modelDisplayName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-            AnimatedEllipsis()
-                .font(.system(size: 12))
-                .foregroundStyle(colors.textSecondary)
-            Spacer()
-        }
-    }
-
-    private func streamingBar(start: Date) -> some View {
-        HStack(spacing: 8) {
-            ProgressView()
-                .progressViewStyle(.circular)
-                .controlSize(.small)
-                .tint(colors.accent)
-            if showModelName {
-                Text(run.modelDisplayName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-            AnimatedEllipsis()
-                .font(.system(size: 12))
-                .foregroundStyle(colors.textSecondary)
-            Spacer()
-            LiveTimer(start: start)
-        }
-    }
-
-    private func successBar(copyText: String, supplementalTexts: [String], sentencePairs: [SentencePair]) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(colors.success)
-                .font(.system(size: 13))
-
-            if let duration = run.durationText {
-                Text(duration)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            if showModelName {
-                Text(run.modelDisplayName)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            Spacer()
-
-            // Action buttons (only for plain text mode without supplementalTexts)
-            if sentencePairs.isEmpty && supplementalTexts.isEmpty {
-                ResultActionButtons(
-                    copyText: copyText,
-                    showDiffToggle: true,
-                    hasDiff: hasDiff,
-                    isShowingDiff: isShowingDiff,
-                    onToggleDiff: onToggleDiff,
-                    isSpeaking: isSpeaking,
-                    onSpeak: onSpeak,
-                    onStopSpeaking: onStopSpeaking,
-                    onCopy: onCopy,
-                    onReplace: onReplace,
-                    onChat: onChat
-                )
-            }
-        }
-    }
-
-    private var failureBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
-                .foregroundStyle(run.status.isUnsupported ? colors.textSecondary : colors.error)
-                .font(.system(size: 13))
-
-            if let duration = run.durationText {
-                Text(duration)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            if showModelName {
-                Text(run.modelDisplayName)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            Spacer()
-
-            if !run.status.isUnsupported {
-                Button {
-                    onRetry()
-                } label: {
-                    Group {
-                        if offersLanguageDownload {
-                            Label("Download", systemImage: "arrow.down.circle")
-                        } else {
-                            Label("Retry", systemImage: "arrow.clockwise")
+            let isUnsupported = run.status.isUnsupported
+            statusBar(
+                icon: isUnsupported ? "nosign" : "exclamationmark.triangle.fill",
+                iconColor: isUnsupported ? colors.textSecondary : colors.error
+            ) {
+                if !isUnsupported {
+                    Button(action: onRetry) {
+                        Group {
+                            if offersLanguageDownload {
+                                Label("Download", systemImage: "arrow.down.circle")
+                            } else {
+                                Label("Retry", systemImage: "arrow.clockwise")
+                            }
                         }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(colors.accent)
                     }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(colors.accent)
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func progressBar(start: Date?) -> some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .controlSize(.small)
+                .tint(colors.accent)
+            if showModelName {
+                Text(run.modelDisplayName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(colors.textSecondary)
+            }
+            AnimatedEllipsis()
+                .font(.system(size: 12))
+                .foregroundStyle(colors.textSecondary)
+            Spacer()
+            if let start {
+                LiveTimer(start: start)
+            }
+        }
+    }
+
+    private func statusBar(icon: String, iconColor: Color, @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(iconColor)
+                .font(.system(size: 13))
+
+            if let duration = run.durationText {
+                caption(duration)
+            }
+
+            if showModelName {
+                caption(run.modelDisplayName)
+            }
+
+            Spacer()
+
+            trailing()
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(colors.textSecondary)
     }
 }
 
@@ -469,10 +387,7 @@ struct ResultBottomInfoBar: View {
 
 /// A group of action buttons for result cards (diff toggle, speak, copy, replace)
 struct ResultActionButtons: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let copyText: String
-    let showDiffToggle: Bool
     let hasDiff: Bool
     let isShowingDiff: Bool
     let onToggleDiff: () -> Void
@@ -486,17 +401,43 @@ struct ResultActionButtons: View {
     @ThemeColors private var colors: AppColorPalette
 
     var body: some View {
-        if showDiffToggle {
-            DiffToggleButton(hasDiff: hasDiff, isShowingDiff: isShowingDiff, onToggle: onToggleDiff)
+        if hasDiff {
+            iconButton(isShowingDiff ? "eye.slash" : "eye", action: onToggleDiff)
+                .help(isShowingDiff ? "Hide changes" : "Show changes")
         }
-        SpeakButton(isSpeaking: isSpeaking, onSpeak: onSpeak, onStop: onStopSpeaking)
-        CopyButton(text: copyText, onCopy: onCopy)
+        iconButton(
+            isSpeaking ? "stop.fill" : "speaker.wave.2.fill",
+            color: isSpeaking ? colors.error : colors.accent,
+            action: isSpeaking ? onStopSpeaking : onSpeak
+        )
+        .help(isSpeaking ? "Stop speaking" : "Speak text")
+        iconButton("doc.on.doc") {
+            onCopy(copyText)
+        }
         if let onReplace {
-            ReplaceButton(text: copyText, onReplace: onReplace)
+            Button {
+                PasteboardHelper.copy(copyText)
+                onReplace(copyText)
+            } label: {
+                Label("Replace", systemImage: "arrow.left.arrow.right")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(colors.accent)
         }
         if let onChat {
-            ContinueChatButton(onChat: onChat)
+            iconButton("text.bubble", action: onChat)
+                .help("Continue conversation")
         }
+    }
+
+    private func iconButton(_ systemImage: String, color: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13))
+                .foregroundStyle(color ?? colors.accent)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -504,7 +445,6 @@ struct ResultActionButtons: View {
 
 /// Compact badge highlighting the top-ranked translation result.
 public struct RecommendedResultBadge: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ThemeColors private var colors: AppColorPalette
 
     public init() {}
@@ -525,128 +465,10 @@ public struct RecommendedResultBadge: View {
     }
 }
 
-/// Toggle button for showing/hiding diff view
-struct DiffToggleButton: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let hasDiff: Bool
-    let isShowingDiff: Bool
-    let onToggle: () -> Void
-
-    @ThemeColors private var colors: AppColorPalette
-
-    var body: some View {
-        if hasDiff {
-            Button {
-                onToggle()
-            } label: {
-                Image(systemName: isShowingDiff ? "eye.slash" : "eye")
-                    .font(.system(size: 13))
-                    .foregroundStyle(colors.accent)
-            }
-            .buttonStyle(.plain)
-            .help(isShowingDiff ? "Hide changes" : "Show changes")
-        }
-    }
-}
-
-/// Button for copying text to clipboard
-struct CopyButton: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let text: String
-    let onCopy: (String) -> Void
-
-    @ThemeColors private var colors: AppColorPalette
-
-    var body: some View {
-        Button {
-            onCopy(text)
-        } label: {
-            Image(systemName: "doc.on.doc")
-                .font(.system(size: 13))
-                .foregroundStyle(colors.accent)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// Button for opening continue-conversation chat
-struct ContinueChatButton: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let onChat: () -> Void
-
-    @ThemeColors private var colors: AppColorPalette
-
-    var body: some View {
-        Button {
-            onChat()
-        } label: {
-            Image(systemName: "text.bubble")
-                .font(.system(size: 13))
-                .foregroundStyle(colors.accent)
-        }
-        .buttonStyle(.plain)
-        .help("Continue conversation")
-    }
-}
-
-/// Button for replacing selected text in the host surface.
-struct ReplaceButton: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let text: String
-    let onReplace: (String) -> Void
-
-    @ThemeColors private var colors: AppColorPalette
-
-    var body: some View {
-        Button {
-            PasteboardHelper.copy(text)
-            onReplace(text)
-        } label: {
-            Label("Replace", systemImage: "arrow.left.arrow.right")
-                .font(.system(size: 12, weight: .medium))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(colors.accent)
-    }
-}
-
-/// Button for speaking text aloud via TTS
-struct SpeakButton: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let isSpeaking: Bool
-    let onSpeak: () -> Void
-    let onStop: () -> Void
-
-    @ThemeColors private var colors: AppColorPalette
-
-    var body: some View {
-        Button {
-            if isSpeaking {
-                onStop()
-            } else {
-                onSpeak()
-            }
-        } label: {
-            Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(isSpeaking ? colors.error : colors.accent)
-        }
-        .buttonStyle(.plain)
-        .help(isSpeaking ? "Stop speaking" : "Speak text")
-    }
-}
-
 // MARK: - Shared UI Components
 
 /// Displays a live updating timer
 struct LiveTimer: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let start: Date
 
     @ThemeColors private var colors: AppColorPalette
@@ -663,8 +485,6 @@ struct LiveTimer: View {
 
 /// Skeleton loading placeholder
 struct SkeletonPlaceholder: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     @ThemeColors private var colors: AppColorPalette
 
     var body: some View {
@@ -681,8 +501,6 @@ struct SkeletonPlaceholder: View {
 
 /// Horizontal row of suggested follow-up action chips
 struct SuggestedActionChips: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let actions: [String]
     let onTap: (String) -> Void
 
@@ -720,7 +538,6 @@ struct SuggestedActionChips: View {
 
 /// Displays sentence pairs (original + translation)
 struct SentencePairsView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var fontLibrary = ResultFontLibrary.shared
 
     let pairs: [SentencePair]
@@ -756,7 +573,6 @@ struct SentencePairsView: View {
 
 #if os(macOS)
     struct ErrorDetailsPopover: View {
-        @Environment(\.colorScheme) private var colorScheme
         let responseBody: String
 
         @ThemeColors private var colors: AppColorPalette
@@ -781,7 +597,6 @@ struct SentencePairsView: View {
     }
 #else
     struct ErrorDetailsSheet: View {
-        @Environment(\.colorScheme) private var colorScheme
         @Environment(\.dismiss) private var dismiss
         let responseBody: String
 

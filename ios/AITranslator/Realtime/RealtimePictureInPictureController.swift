@@ -127,7 +127,7 @@
                 startBackgroundKeepAlive()
                 observeKeepAliveInterruptions()
             } else {
-                removeKeepAliveObservers()
+                keepAliveCancellables.removeAll()
                 guard let engine = backgroundKeepAliveEngine else { return }
                 engine.stop()
                 backgroundKeepAliveEngine = nil
@@ -194,10 +194,6 @@
             startBackgroundKeepAlive()
         }
 
-        private func removeKeepAliveObservers() {
-            keepAliveCancellables.removeAll()
-        }
-
         private func renderCurrent(force: Bool) {
             render(lines: store.captionLines, isRunning: store.isRunning, inputSource: store.inputSource, force: force)
         }
@@ -227,18 +223,10 @@
             // PiP sizes its window from the frame's aspect ratio.
             var height = isCompact ? width / 4 : width / 2
             if isCompact, !style.flowsIntoParagraphs, visibleLines.count > 1 {
-                let textHeight = captions.boundingRect(
-                    with: CGSize(
-                        width: max(1, width - 2 * RealtimeCaptionTextView.horizontalPadding),
-                        height: .greatestFiniteMagnitude
-                    ),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading],
-                    context: nil
-                ).height.rounded(.up)
-                height = min(width, max(
-                    height,
-                    textHeight + RealtimeCaptionTextView.topPadding + RealtimeCaptionTextView.bottomPadding
-                ))
+                let textWidth = max(1, width - 2 * RealtimeCaptionTextView.horizontalPadding)
+                let textHeight = Self.textHeight(captions, width: textWidth)
+                    + RealtimeCaptionTextView.topPadding + RealtimeCaptionTextView.bottomPadding
+                height = min(width, max(height, textHeight))
             }
             let frame = Frame(
                 size: CGSize(width: width, height: height.rounded()),
@@ -296,11 +284,9 @@
         /// The PiP window is viewed from another app, so name the audio it is waiting for instead of a generic "Listening".
         private static func emptyPlaceholderText(isRunning: Bool, inputSource: RealtimeAudioInputSource) -> String {
             guard isRunning else { return RealtimeCaptionDisplay.emptyPlaceholderText(isRunning: false) }
-            switch inputSource {
-            case .microphone:
-                return String(localized: "Waiting for someone to speak...")
-            case .iphoneAudio:
-                return String(localized: "Waiting for audio to play...")
+            return switch inputSource {
+            case .microphone: String(localized: "Waiting for someone to speak...")
+            case .iphoneAudio: String(localized: "Waiting for audio to play...")
             }
         }
 
@@ -312,6 +298,16 @@
                 .foregroundColor: style.sourceColor,
                 .paragraphStyle: paragraph,
             ])
+        }
+
+        private static let drawOptions: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+
+        private static func textHeight(_ text: NSAttributedString, width: CGFloat) -> CGFloat {
+            text.boundingRect(
+                with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                options: drawOptions,
+                context: nil
+            ).height.rounded(.up)
         }
 
         private static func makeSampleBuffer(frame: Frame, pool: CVPixelBufferPool) -> CMSampleBuffer? {
@@ -346,14 +342,9 @@
             frame.background.setFill()
             context.fill(bounds)
 
-            let drawOptions: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
             if let placeholder = frame.placeholder {
                 let textBounds = bounds.insetBy(dx: RealtimeCaptionTextView.horizontalPadding, dy: 0)
-                let height = placeholder.boundingRect(
-                    with: CGSize(width: textBounds.width, height: .greatestFiniteMagnitude),
-                    options: drawOptions,
-                    context: nil
-                ).height.rounded(.up)
+                let height = Self.textHeight(placeholder, width: textBounds.width)
                 placeholder.draw(
                     with: CGRect(x: textBounds.minX, y: textBounds.midY - height / 2, width: textBounds.width, height: height),
                     options: drawOptions,
@@ -367,11 +358,7 @@
                     bottom: RealtimeCaptionTextView.bottomPadding,
                     right: RealtimeCaptionTextView.horizontalPadding
                 ))
-                let textHeight = frame.captions.boundingRect(
-                    with: CGSize(width: textRect.width, height: .greatestFiniteMagnitude),
-                    options: drawOptions,
-                    context: nil
-                ).height.rounded(.up)
+                let textHeight = Self.textHeight(frame.captions, width: textRect.width)
                 context.clip(to: textRect)
                 frame.captions.draw(
                     with: CGRect(x: textRect.minX, y: textRect.maxY - textHeight, width: textRect.width, height: textHeight),

@@ -20,15 +20,7 @@ public struct ConfigurationValidator: Sendable {
 
     /// Validate an AppConfiguration and return all issues found
     public func validate(_ config: AppConfiguration) -> ConfigurationValidationResult {
-        var issues: [ConfigurationValidationIssue] = []
-
-        // 1. Version validation
-        issues.append(contentsOf: validateVersion(config.version))
-
-        // 2. Action validation
-        issues.append(contentsOf: validateActions(config.actions))
-
-        return ConfigurationValidationResult(issues: issues)
+        ConfigurationValidationResult(issues: validateVersion(config.version) + validateActions(config.actions))
     }
 
     /// Validate in-memory configuration (actions only)
@@ -37,56 +29,34 @@ public struct ConfigurationValidator: Sendable {
         actions: [ActionConfig]
     ) -> ConfigurationValidationResult {
         var issues: [ConfigurationValidationIssue] = []
-
-        // Validate each action
         for action in actions {
-            // Validate action has a name
-            if action.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if action.name.whitespaceTrimmed.isEmpty {
                 issues.append(.emptyActionName)
             }
-
-            // Validate action has a prompt
-            if action.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if action.prompt.whitespaceTrimmed.isEmpty {
                 issues.append(.emptyActionPrompt(actionName: action.name))
             }
         }
-
-        // Check for duplicate action names
-        var seenNames: Set<String> = []
-        for action in actions {
-            if seenNames.contains(action.name) {
-                issues.append(.duplicateActionName(actionName: action.name))
-            }
-            seenNames.insert(action.name)
-        }
-
-        return ConfigurationValidationResult(issues: issues)
+        return ConfigurationValidationResult(issues: issues + duplicateNameIssues(actions.map(\.name)))
     }
 
     // MARK: - Version Validation
 
     private func validateVersion(_ version: String) -> [ConfigurationValidationIssue] {
-        var issues: [ConfigurationValidationIssue] = []
-
         let components = version.split(separator: ".").compactMap { Int($0) }
-
         guard components.count >= 2 else {
-            issues.append(.invalidVersionFormat(version: version))
-            return issues
+            return [.invalidVersionFormat(version: version)]
         }
-
-        let major = components[0]
-
-        if !Self.supportedVersionRange.contains(major) {
-            issues.append(
+        let range = Self.supportedVersionRange
+        guard range.contains(components[0]) else {
+            return [
                 .unsupportedVersion(
                     version: version,
-                    supportedRange: "\(Self.supportedVersionRange.lowerBound).x.x - \(Self.supportedVersionRange.upperBound).x.x"
-                )
-            )
+                    supportedRange: "\(range.lowerBound).x.x - \(range.upperBound).x.x"
+                ),
+            ]
         }
-
-        return issues
+        return []
     }
 
     // MARK: - Action Validation
@@ -95,36 +65,26 @@ public struct ConfigurationValidator: Sendable {
         _ actions: [AppConfiguration.ActionEntry]
     ) -> [ConfigurationValidationIssue] {
         var issues: [ConfigurationValidationIssue] = []
-
         for action in actions {
-            // Validate action has a name
             if action.name.isEmpty {
                 issues.append(.emptyActionName)
             }
-
-            // Validate action has a prompt
             if action.prompt.isEmpty {
                 issues.append(.emptyActionPrompt(actionName: action.name))
             }
-
-            // Validate output type
             if let outputType = action.outputType,
                OutputType(rawValue: outputType) == nil
             {
                 issues.append(.invalidOutputType(actionName: action.name, outputType: outputType))
             }
         }
+        return issues + duplicateNameIssues(actions.map(\.name))
+    }
 
-        // Check for duplicate action names
+    /// One issue for every action whose name already appeared earlier in the list.
+    private func duplicateNameIssues(_ names: [String]) -> [ConfigurationValidationIssue] {
         var seenNames: Set<String> = []
-        for action in actions {
-            if seenNames.contains(action.name) {
-                issues.append(.duplicateActionName(actionName: action.name))
-            }
-            seenNames.insert(action.name)
-        }
-
-        return issues
+        return names.compactMap { seenNames.insert($0).inserted ? nil : .duplicateActionName(actionName: $0) }
     }
 }
 

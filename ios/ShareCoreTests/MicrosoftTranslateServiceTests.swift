@@ -42,16 +42,20 @@ struct MicrosoftTranslateServiceTests {
 
     @Test("Normalizes Chinese locale variants to Microsoft translator codes")
     func normalizesChineseLocaleVariants() {
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh") == "zh-Hans")
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh-CN") == "zh-Hans")
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh-SG") == "zh-Hans")
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh-TW") == "zh-Hant")
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh-HK") == "zh-Hant")
-        #expect(MicrosoftTranslateService.translatorCode(for: "zh-MO") == "zh-Hant")
+        for (code, expected) in [
+            ("zh", "zh-Hans"),
+            ("zh-CN", "zh-Hans"),
+            ("zh-SG", "zh-Hans"),
+            ("zh-TW", "zh-Hant"),
+            ("zh-HK", "zh-Hant"),
+            ("zh-MO", "zh-Hant"),
+        ] {
+            #expect(MicrosoftTranslateService.translatorCode(for: code) == expected, "\(code)")
+        }
     }
 }
 
-private final class MicrosoftTranslateURLProtocol: URLProtocol {
+private final class MicrosoftTranslateURLProtocol: StubURLProtocol {
     private struct State: @unchecked Sendable {
         var request: URLRequest?
         var requestBody: Data?
@@ -67,22 +71,8 @@ private final class MicrosoftTranslateURLProtocol: URLProtocol {
         state.withLock(\.requestBody)
     }
 
-    static var configuration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [MicrosoftTranslateURLProtocol.self]
-        return configuration
-    }
-
     static func reset() {
         state.withLock { $0 = State() }
-    }
-
-    override static func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
     }
 
     override func startLoading() {
@@ -93,48 +83,6 @@ private final class MicrosoftTranslateURLProtocol: URLProtocol {
             $0.requestBody = capturedBody
         }
 
-        let response = HTTPURLResponse(
-            url: request.url!,
-            statusCode: 200,
-            httpVersion: nil,
-            headerFields: ["Content-Type": "application/json"]
-        )!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(
-            self,
-            didLoad: Data(#"{"text":"Hola"}"#.utf8)
-        )
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
-
-    private func requestBodyData() -> Data? {
-        if let body = request.httpBody {
-            return body
-        }
-
-        guard let stream = request.httpBodyStream else {
-            return nil
-        }
-
-        stream.open()
-        defer { stream.close() }
-
-        var data = Data()
-        let bufferSize = 4096
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
-        defer { buffer.deallocate() }
-
-        while stream.hasBytesAvailable {
-            let bytesRead = stream.read(buffer, maxLength: bufferSize)
-            if bytesRead > 0 {
-                data.append(buffer, count: bytesRead)
-            } else {
-                break
-            }
-        }
-
-        return data.isEmpty ? nil : data
+        respond(body: Data(#"{"text":"Hola"}"#.utf8))
     }
 }

@@ -46,7 +46,7 @@
         }
 
         var body: some View {
-            popoverGlassContainer {
+            GlassEffectContainer(spacing: 12) {
                 popoverLayout
                     .frame(width: preferences.menuBarPopoverWidth, height: preferences.menuBarPopoverHeight)
                     // An opaque grey ground keeps the white composer and result card distinct whatever is behind the popover.
@@ -82,13 +82,6 @@
             }
         }
 
-        @ViewBuilder
-        private func popoverGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-            GlassEffectContainer(spacing: 12) {
-                content()
-            }
-        }
-
         private var popoverLayout: some View {
             VStack(spacing: 0) {
                 ZStack {
@@ -109,15 +102,6 @@
             .overlay(alignment: .trailing) {
                 MenuBarPopoverWidthResizeGrabber()
             }
-        }
-
-        private var configurationLoadingOverlay: some View {
-            LoadingOverlay(
-                backgroundColor: colors.background.opacity(0.95),
-                messageFont: .system(size: 13),
-                textColor: colors.textSecondary,
-                accentColor: colors.accent
-            )
         }
 
         // MARK: - Translate Content
@@ -143,7 +127,12 @@
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if viewModel.isLoadingConfiguration {
-                    configurationLoadingOverlay
+                    LoadingOverlay(
+                        backgroundColor: colors.background.opacity(0.95),
+                        messageFont: .system(size: 13),
+                        textColor: colors.textSecondary,
+                        accentColor: colors.accent
+                    )
                 }
             }
         }
@@ -165,12 +154,9 @@
         }
 
         private func loadClipboardAndExecute() {
-            let pb = NSPasteboard.general
-            let clipboardContent = pb.string(forType: .string)?
+            let clipboardContent = NSPasteboard.general.string(forType: .string)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let hasRecentClipboard = ClipboardMonitor.shared.hasRecentContent(within: 5)
-
-            guard hasRecentClipboard, !clipboardContent.isEmpty else {
+            guard ClipboardMonitor.shared.hasRecentContent(within: 5), !clipboardContent.isEmpty else {
                 // Fallback: only fill empty input with whatever's on the clipboard.
                 if viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     viewModel.inputText = clipboardContent
@@ -182,14 +168,11 @@
             // Protect the user's in-progress text from accidental overwrite:
             // if the input is non-empty AND the user typed within the last 3 minutes,
             // keep their text and skip both the overwrite and the auto-translation.
-            let currentTrimmed = viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let userEditWindow: TimeInterval = 3 * 60
-            let isProtected: Bool = {
-                guard !currentTrimmed.isEmpty else { return false }
-                guard let lastEdit = viewModel.lastUserEditAt else { return false }
-                return Date().timeIntervalSince(lastEdit) < userEditWindow
-            }()
-            if isProtected { return }
+            if !viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let lastEdit = viewModel.lastUserEditAt, Date().timeIntervalSince(lastEdit) < 3 * 60
+            {
+                return
+            }
 
             viewModel.inputText = clipboardContent
             viewModel.clearUserEditMark()
@@ -238,9 +221,7 @@
 
                     Spacer()
 
-                    Button {
-                        openInMainApp()
-                    } label: {
+                    Button(action: openInMainApp) {
                         Image(systemName: "macwindow.on.rectangle")
                             .font(.system(size: 14))
                             .foregroundStyle(colors.textSecondary)
@@ -349,9 +330,7 @@
                         .font(.system(size: 12))
                         .foregroundStyle(colors.textSecondary)
 
-                    Button {
-                        executeTranslation()
-                    } label: {
+                    Button(action: executeTranslation) {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(canTranslate ? .white : colors.textSecondary)
@@ -367,7 +346,14 @@
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(inputSectionBackground)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.78 : 1))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(colors.divider, lineWidth: 1)
+                    )
+            )
         }
 
         @ViewBuilder
@@ -400,7 +386,7 @@
                 spacing: 8,
                 font: .system(size: 13, weight: .medium),
                 textColor: { isSelected in
-                    chipTextColor(isSelected: isSelected)
+                    isSelected ? .white : colors.chipSecondaryText
                 },
                 background: { isSelected in
                     chipBackground(isSelected: isSelected)
@@ -427,23 +413,6 @@
         }
 
         // MARK: - Liquid Glass Backgrounds
-
-        private func chipTextColor(isSelected: Bool) -> Color {
-            isSelected ? .white : colors.chipSecondaryText
-        }
-
-        private var inputSectionBackground: some View {
-            surfaceBackground(cornerRadius: 18)
-        }
-
-        private func surfaceBackground(cornerRadius: CGFloat) -> some View {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.78 : 1))
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .stroke(colors.divider, lineWidth: 1)
-                )
-        }
 
         /// Solid fills: neighbouring glass capsules inside the popover's glass container merge and blur their labels.
         private func chipBackground(isSelected: Bool) -> some View {
@@ -504,7 +473,6 @@
             }
 
             context.coordinator.textView = textView
-
             return scrollView
         }
 

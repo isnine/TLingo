@@ -51,29 +51,9 @@ import Testing
         @MainActor
         @Test("New structured lane ignores recognition before activation")
         func newStructuredLaneIgnoresEarlierRecognition() {
-            let runtime = RealtimeLaneRuntime(
-                configuration: RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .transcriptionOnly
-                ),
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 10,
-                displayMode: { .sourceOnly },
-                elapsed: { 15 }
-            )
-            let earlier = RealtimeRecognitionSegment(
-                text: "Earlier.",
-                startOffset: 0,
-                endOffset: 5,
-                boundaryReason: .modelEOU
-            )
-            let active = RealtimeRecognitionSegment(
-                text: "Active.",
-                startOffset: 10,
-                endOffset: 15,
-                boundaryReason: .modelEOU
-            )
+            let runtime = makeRuntime(.parakeetEOU320)
+            let earlier = segment("Earlier.", 0, 5)
+            let active = segment("Active.", 10, 15)
 
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableSegments: [earlier, active],
@@ -87,19 +67,7 @@ import Testing
         @MainActor
         @Test("New Apple Speech lane removes its subscription baseline")
         func newAppleSpeechLaneRemovesBaseline() {
-            let baseline = RealtimeRecognitionSnapshot(stableText: "Earlier.")
-            let runtime = RealtimeLaneRuntime(
-                configuration: RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: .transcriptionOnly
-                ),
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 10,
-                recognitionBaseline: baseline,
-                displayMode: { .sourceOnly },
-                elapsed: { 15 }
-            )
+            let runtime = makeRuntime(.appleSpeech, baseline: RealtimeRecognitionSnapshot(stableText: "Earlier."))
 
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableText: "Earlier. Active.",
@@ -113,45 +81,27 @@ import Testing
         @MainActor
         @Test("Matches translated History metadata by source text")
         func matchesTranslatedHistoryMetadataBySourceText() async {
-            let runtime = RealtimeLaneRuntime(
-                configuration: RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
+            let runtime = makeRuntime(
+                .parakeetEOU320,
+                .appleTranslator,
                 startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 10 },
-                translationExecutor: { request in
-                    if request.translationText == "First." {
-                        throw NSError(domain: "Translation", code: 1)
-                    }
-                    return ModelExecutionResult(
-                        modelID: request.provider.modelID,
-                        duration: 0,
-                        response: .success("第二句。"),
-                        sentencePairs: [
-                            SentencePair(original: request.translationText, translation: "第二句。"),
-                        ]
-                    )
+                displayMode: .bilingual,
+                elapsed: 10
+            ) { request in
+                if request.translationText == "First." {
+                    throw NSError(domain: "Translation", code: 1)
                 }
-            )
-            let first = RealtimeRecognitionSegment(
-                text: "First.",
-                startOffset: 0,
-                endOffset: 4,
-                boundaryReason: .modelEOU
-            )
-            let second = RealtimeRecognitionSegment(
-                text: "Second.",
-                startOffset: 5,
-                endOffset: 10,
-                boundaryReason: .modelEOU
-            )
+                return ModelExecutionResult(
+                    modelID: request.provider.modelID,
+                    duration: 0,
+                    response: .success("第二句。"),
+                    sentencePairs: [SentencePair(original: request.translationText, translation: "第二句。")]
+                )
+            }
+            let second = segment("Second.", 5, 10)
 
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
-                stableSegments: [first, second],
+                stableSegments: [segment("First.", 0, 4), second],
                 audioOffset: 10
             )))
             for _ in 0 ..< 50 {
@@ -159,10 +109,36 @@ import Testing
                 await Task.yield()
             }
 
-            let segment = runtime.trackSnapshot().segments.first
-            #expect(segment?.sourceText == "Second.")
-            #expect(segment?.id == second.id)
-            #expect(segment?.offset == 5)
+            let trackSegment = runtime.trackSnapshot().segments.first
+            #expect(trackSegment?.sourceText == "Second.")
+            #expect(trackSegment?.id == second.id)
+            #expect(trackSegment?.offset == 5)
+        }
+
+        private func segment(_ text: String, _ start: TimeInterval, _ end: TimeInterval) -> RealtimeRecognitionSegment {
+            RealtimeRecognitionSegment(text: text, startOffset: start, endOffset: end, boundaryReason: .modelEOU)
+        }
+
+        @MainActor
+        private func makeRuntime(
+            _ model: RecognitionModelDescriptor,
+            _ provider: RealtimeTranslationProvider = .transcriptionOnly,
+            startedOffset: TimeInterval = 10,
+            baseline: RealtimeRecognitionSnapshot? = nil,
+            displayMode: RealtimeCaptionDisplayMode = .sourceOnly,
+            elapsed: TimeInterval = 15,
+            translationExecutor: ((RealtimeTextTranslationRequest) async throws -> ModelExecutionResult)? = nil
+        ) -> RealtimeLaneRuntime {
+            RealtimeLaneRuntime(
+                configuration: RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: provider),
+                sourceLanguage: .english,
+                targetLanguage: .simplifiedChinese,
+                startedOffset: startedOffset,
+                recognitionBaseline: baseline,
+                displayMode: { displayMode },
+                elapsed: { elapsed },
+                translationExecutor: translationExecutor
+            )
         }
     }
 #endif

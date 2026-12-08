@@ -21,10 +21,7 @@ struct RealtimeLiveActivity: Widget {
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.attributes.languagePair)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    secondaryLine(context.attributes.languagePair)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     CaptionText(state: context.state, translationLineLimit: 3)
@@ -55,10 +52,7 @@ private struct RealtimeLockScreenView: View {
                 Text("Realtime Translation")
                     .font(.footnote.weight(.semibold))
                 Spacer(minLength: 8)
-                Text(attributes.languagePair)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                secondaryLine(attributes.languagePair)
             }
             CaptionText(state: state, translationLineLimit: 2)
         }
@@ -84,10 +78,7 @@ private struct CaptionText: View {
                         .truncationMode(.head)
                 }
                 if !state.source.isEmpty {
-                    Text(state.source)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    secondaryLine(state.source)
                         .truncationMode(.head)
                 }
             }
@@ -103,4 +94,12 @@ private struct StatusIcon: View {
             .foregroundStyle(isPaused ? Color.secondary : Color.accentColor)
             .symbolEffect(.variableColor.iterative, isActive: !isPaused)
     }
+}
+
+/// One caption-sized secondary line, as used for the language pair and the source text.
+private func secondaryLine(_ text: String) -> some View {
+    Text(text)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
 }

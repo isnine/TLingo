@@ -5,6 +5,10 @@
 
     @testable import ShareCore
 
+    private func words(_ range: ClosedRange<Int>) -> [String] {
+        range.map { "word\($0)" }
+    }
+
     @Suite("Realtime pipeline performance")
     struct RealtimePipelinePerformanceTests {
         @Test("Replaces streaming partial text without appending")
@@ -49,10 +53,11 @@
         @Test("Uses a likely sentence start after twenty words")
         func commitsAtLikelySentenceStart() {
             var state = RealtimeStreamingTranscriptState()
-            let firstSentence = (1 ... 22).map { "word\($0)" }
-            let words = firstSentence + ["We", "started", "another", "thought"]
-
-            let update = state.updatePartial(words.joined(separator: " "), audioOffset: 3)
+            let firstSentence = words(1 ... 22)
+            let update = state.updatePartial(
+                (firstSentence + ["We", "started", "another", "thought"]).joined(separator: " "),
+                audioOffset: 3
+            )
 
             #expect(update)
             #expect(state.stableSegments.first?.text == firstSentence.joined(separator: " "))
@@ -63,45 +68,36 @@
         @Test("Does not treat a mid-sentence I as a sentence start")
         func doesNotSplitBeforeMidSentenceI() {
             var state = RealtimeStreamingTranscriptState()
-            let words = (1 ... 22).map { "word\($0)" } + ["but", "I", "honestly", "might", "just"]
-
-            state.updatePartial(words.joined(separator: " "), audioOffset: 3)
-
+            let text = (words(1 ... 22) + ["but", "I", "honestly", "might", "just"]).joined(separator: " ")
+            state.updatePartial(text, audioOffset: 3)
             #expect(state.stableSegments.isEmpty)
-        }
-
-        @Test("Prefers a clause mark over a guessed sentence start")
-        func commitsAtClauseMark() {
-            var state = RealtimeStreamingTranscriptState()
-            let clause = (1 ... 21).map { "word\($0)" } + ["word22,"]
-            let words = clause + ["word23", "we", "continued"]
-
-            state.updatePartial(words.joined(separator: " "), audioOffset: 3)
-
-            #expect(state.stableSegments.first?.text == clause.joined(separator: " "))
-            #expect(state.pendingText == "word23 we continued")
         }
 
         @Test("Does not split a pronoun after a connector")
         func doesNotSplitConnectedPronoun() {
             var state = RealtimeStreamingTranscriptState()
-            let words = (1 ... 20).map { "word\($0)" } + ["and", "I", "continued"]
-
-            state.updatePartial(words.joined(separator: " "), audioOffset: 3)
-
+            let text = (words(1 ... 20) + ["and", "I", "continued"]).joined(separator: " ")
+            state.updatePartial(text, audioOffset: 3)
             #expect(state.stableSegments.isEmpty)
-            #expect(state.pendingText == words.joined(separator: " "))
+            #expect(state.pendingText == text)
+        }
+
+        @Test("Prefers a clause mark over a guessed sentence start")
+        func commitsAtClauseMark() {
+            var state = RealtimeStreamingTranscriptState()
+            let clause = words(1 ... 21) + ["word22,"]
+            state.updatePartial((clause + ["word23", "we", "continued"]).joined(separator: " "), audioOffset: 3)
+            #expect(state.stableSegments.first?.text == clause.joined(separator: " "))
+            #expect(state.pendingText == "word23 we continued")
         }
 
         @Test("Uses a fifty-six word hard fallback")
         func commitsAtHardWordLimit() {
             var state = RealtimeStreamingTranscriptState()
-            let words = (1 ... 60).map { "word\($0)" }
-
-            state.updatePartial(words.joined(separator: " "), audioOffset: 4)
-
-            #expect(state.stableSegments.first?.text == words.prefix(56).joined(separator: " "))
-            #expect(state.pendingText == words.suffix(4).joined(separator: " "))
+            let allWords = words(1 ... 60)
+            state.updatePartial(allWords.joined(separator: " "), audioOffset: 4)
+            #expect(state.stableSegments.first?.text == allWords.prefix(56).joined(separator: " "))
+            #expect(state.pendingText == allWords.suffix(4).joined(separator: " "))
         }
 
         @Test("Reports a pause once after silence outlasts decode latency")
@@ -122,9 +118,9 @@
 
         @Test("Maps TLingo Chinese locale identifiers to Nemotron prompts")
         func mapsNemotronLanguageCodes() {
-            #expect(RealtimeFluidAudioLanguageMapper.nemotronLanguageCode("zh-Hans") == "zh-CN")
-            #expect(RealtimeFluidAudioLanguageMapper.nemotronLanguageCode("zh-Hant") == "zh-TW")
-            #expect(RealtimeFluidAudioLanguageMapper.nemotronLanguageCode("ja") == "ja")
+            for (code, expected) in [("zh-Hans", "zh-CN"), ("zh-Hant", "zh-TW"), ("ja", "ja")] {
+                #expect(RealtimeFluidAudioLanguageMapper.nemotronLanguageCode(code) == expected, "\(code)")
+            }
         }
 
         @Test("EOU commit cannot be submitted twice")
@@ -181,10 +177,11 @@
                 .nemotronStreaming2240,
                 .nemotronMultilingual2240,
             ]
-            try FileManager.default.createDirectory(
-                at: Self.benchmarkOutputDirectory,
-                withIntermediateDirectories: true
+            let outputDirectory = Self.buildDirectory.appendingPathComponent(
+                "realtime-benchmarks/20260710-2234",
+                isDirectory: true
             )
+            try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
             for model in models {
                 if !(await RecognitionModelStore.shared.isModelCached(model)) {
@@ -197,13 +194,14 @@
                     locale: Locale(identifier: "en-US"),
                     sessionID: UUID()
                 )
-                try await Self.forEachAudioBuffer(at: fixtureURL) { buffer in
-                    recognizer.append(buffer)
+                let audioFile = try AVAudioFile(forReading: fixtureURL)
+                while audioFile.framePosition < audioFile.length {
+                    try recognizer.append(Self.readChunk(from: audioFile))
                 }
                 await recognizer.stop()
                 let text = try #require(collector.terminalText, "\(model.title) did not publish terminal text.")
                 try text.write(
-                    to: Self.benchmarkOutputDirectory.appendingPathComponent("\(model.id)-tlingo.txt"),
+                    to: outputDirectory.appendingPathComponent("\(model.id)-tlingo.txt"),
                     atomically: true,
                     encoding: .utf8
                 )
@@ -218,28 +216,17 @@
             .enabled(if: ProcessInfo.processInfo.environment["RUN_REALTIME_10_MIN_BENCHMARK"] == "1")
         )
         func runsThreeLanesForTenMinutes() async throws {
-            let models = [
-                RecognitionModelDescriptor.parakeetEOU320,
-                RecognitionModelDescriptor.nemotronStreaming1120,
-            ]
-            for model in models {
+            for model: RecognitionModelDescriptor in [.parakeetEOU320, .nemotronStreaming1120] {
                 try #require(await RecognitionModelStore.shared.isModelCached(model), "\(model.title) is not cached.")
             }
-
-            let configurations = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslationRealtime
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    translationProvider: .appleTranslator
-                ),
+            let lanes: [(RecognitionModelDescriptor, RealtimeTranslationProvider)] = [
+                (.parakeetEOU320, .appleTranslator),
+                (.parakeetEOU320, .appleTranslationRealtime),
+                (.nemotronStreaming1120, .appleTranslator),
             ]
+            let configurations = lanes.map { model, provider in
+                RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: provider)
+            }
             let coordinator = RealtimePipelineCoordinator()
             try await coordinator.start(
                 configurations: configurations,
@@ -249,11 +236,8 @@
                 captionDisplayMode: .bilingual
             )
 
-            let fixtureURL = URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent("build/realtime-fixtures/english_realtime_sample_3min_16k.wav")
+            let fixtureURL = Self.buildDirectory
+                .appendingPathComponent("realtime-fixtures/english_realtime_sample_3min_16k.wav")
             let benchmarkSeconds = Int(
                 ProcessInfo.processInfo.environment["REALTIME_BENCHMARK_SECONDS"] ?? ""
             ) ?? 600
@@ -276,7 +260,6 @@
                 .map(\.bytes)
                 .max() ?? peakBytes
             let allowedGrowthBytes: UInt64 = 1500 * 1_048_576
-            let physicalMemory = ProcessInfo.processInfo.physicalMemory
             let latestTrackOffset = coordinator.tracks
                 .flatMap(\.segments)
                 .map(\.offset)
@@ -295,14 +278,12 @@
                 """
             )
 
-            let encounteredCriticalMemoryPressure = coordinator.didEncounterCriticalMemoryPressure
-            let encounteredSustainedRecognitionLag = coordinator.didEncounterSustainedRecognitionLag
-            #expect(!encounteredCriticalMemoryPressure)
-            #expect(peakBytes < physicalMemory * 8 / 10)
+            #expect(!coordinator.didEncounterCriticalMemoryPressure)
+            #expect(peakBytes < ProcessInfo.processInfo.physicalMemory * 8 / 10)
             #expect(tailMaxBytes <= warmupMaxBytes + allowedGrowthBytes)
             #expect(completedTracks.count == configurations.count)
             #expect(completedTracks.allSatisfy { !$0.segments.isEmpty })
-            #expect(!encounteredSustainedRecognitionLag)
+            #expect(!coordinator.didEncounterSustainedRecognitionLag)
         }
 
         private static func feedFixture(
@@ -312,24 +293,13 @@
         ) async throws -> [(audioSecond: Int, bytes: UInt64)] {
             try await Task.detached(priority: .userInitiated) {
                 let audioFile = try AVAudioFile(forReading: fixtureURL)
-                let chunkFrameCount: AVAudioFrameCount = 1600
-                let totalChunkCount = duration * 10
                 var samples: [(audioSecond: Int, bytes: UInt64)] = []
 
-                for chunkIndex in 0 ..< totalChunkCount {
+                for chunkIndex in 0 ..< duration * 10 {
                     if audioFile.framePosition >= audioFile.length {
                         audioFile.framePosition = 0
                     }
-                    let remainingFrames = AVAudioFrameCount(audioFile.length - audioFile.framePosition)
-                    let framesToRead = min(chunkFrameCount, remainingFrames)
-                    guard let buffer = AVAudioPCMBuffer(
-                        pcmFormat: audioFile.processingFormat,
-                        frameCapacity: framesToRead
-                    ) else {
-                        throw RealtimePipelinePerformanceError.audioBufferAllocationFailed
-                    }
-                    try audioFile.read(into: buffer, frameCount: framesToRead)
-                    coordinator.append(buffer)
+                    try coordinator.append(Self.readChunk(from: audioFile))
 
                     if chunkIndex % 100 == 0,
                        let residentBytes = SystemInfo.currentResidentMemoryBytes()
@@ -346,64 +316,47 @@
             }.value
         }
 
-        private static func forEachAudioBuffer(
-            at url: URL,
-            _ body: (AVAudioPCMBuffer) async throws -> Void
-        ) async throws {
-            let audioFile = try AVAudioFile(forReading: url)
-            while audioFile.framePosition < audioFile.length {
-                let remainingFrames = AVAudioFrameCount(audioFile.length - audioFile.framePosition)
-                let frameCount = min(AVAudioFrameCount(1600), remainingFrames)
-                let buffer = try #require(AVAudioPCMBuffer(
-                    pcmFormat: audioFile.processingFormat,
-                    frameCapacity: frameCount
-                ))
-                try audioFile.read(into: buffer, frameCount: frameCount)
-                try await body(buffer)
+        /// Reads up to 1600 frames from the current file position.
+        private static func readChunk(from audioFile: AVAudioFile) throws -> AVAudioPCMBuffer {
+            let remainingFrames = AVAudioFrameCount(audioFile.length - audioFile.framePosition)
+            let frameCount = min(AVAudioFrameCount(1600), remainingFrames)
+            guard let buffer = AVAudioPCMBuffer(
+                pcmFormat: audioFile.processingFormat,
+                frameCapacity: frameCount
+            ) else {
+                throw RealtimePipelinePerformanceError.audioBufferAllocationFailed
             }
+            try audioFile.read(into: buffer, frameCount: frameCount)
+            return buffer
         }
 
         private static func normalized(_ text: String) -> String {
             text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
 
-        private static var benchmarkOutputDirectory: URL {
+        /// The repository's `build/` directory.
+        private static var buildDirectory: URL {
             URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
-                .appendingPathComponent("build/realtime-benchmarks/20260710-2234", isDirectory: true)
+                .appendingPathComponent("build", isDirectory: true)
         }
 
         private static func containsRepeatedPrefix(_ text: String) -> Bool {
             let words = normalized(text).split(separator: " ")
             guard words.count >= 40 else { return false }
             let prefix = Array(words.prefix(20))
-            for start in 20 ... words.count - prefix.count
-                where Array(words[start ..< start + prefix.count]) == prefix
-            {
-                return true
-            }
-            return false
+            return (20 ... words.count - prefix.count).contains { Array(words[$0 ..< $0 + prefix.count]) == prefix }
         }
     }
 
     private final class RealtimeFluidAudioBenchmarkCollector: RealtimeFluidAudioRecognizerDelegate, @unchecked Sendable {
         private let lock = NSLock()
         private var storedTerminalText: String?
-        private var storedTerminalAudioOffset: TimeInterval?
-        private var storedFirstPreviewAudioOffset: TimeInterval?
 
         var terminalText: String? {
             lock.withLock { storedTerminalText }
-        }
-
-        var terminalAudioOffset: TimeInterval? {
-            lock.withLock { storedTerminalAudioOffset }
-        }
-
-        var firstPreviewAudioOffset: TimeInterval? {
-            lock.withLock { storedFirstPreviewAudioOffset }
         }
 
         func realtimeFluidAudioRecognizer(
@@ -411,16 +364,8 @@
             sessionID _: UUID,
             didRecognize result: RealtimeRecognitionResult
         ) {
-            lock.withLock {
-                if result.snapshot?.isTerminal == true {
-                    storedTerminalText = result.snapshot?.stableText
-                    storedTerminalAudioOffset = result.snapshot?.audioOffset
-                } else if storedFirstPreviewAudioOffset == nil,
-                          result.snapshot?.pendingSegment?.text.isEmpty == false
-                {
-                    storedFirstPreviewAudioOffset = result.snapshot?.pendingSegment?.endOffset
-                }
-            }
+            guard result.snapshot?.isTerminal == true else { return }
+            lock.withLock { storedTerminalText = result.snapshot?.stableText }
         }
 
         func realtimeFluidAudioRecognizer(

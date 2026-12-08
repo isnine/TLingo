@@ -10,8 +10,6 @@ public struct MetadataChipView: View {
     public let icon: String
     public let isPrimary: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
-
     @ThemeColors private var colors: AppColorPalette
 
     public init(_ text: String, icon: String, isPrimary: Bool = false) {

@@ -6,7 +6,6 @@
 import SwiftUI
 
 public struct ModelSelectionSheet: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     private enum Source {

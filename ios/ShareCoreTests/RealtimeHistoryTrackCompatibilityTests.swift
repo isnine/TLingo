@@ -52,96 +52,49 @@ struct RealtimeHistoryTrackCompatibilityTests {
         #expect(decoded.audioSource == .importedAudio)
     }
 
-    @Test("Uses conversation layout when two speakers cover more than half")
+    @Test("Uses conversation layout only when two speakers cover more than half")
     func dominantConversationSpeakers() {
-        let track = RealtimeHistoryTrack(
-            recognitionModelID: "moss",
-            recognitionModelDisplayName: "MOSS",
-            translationProviderID: "apple",
-            translationProviderDisplayName: "Apple",
-            segments: [
-                segment(speaker: "S01", duration: 5),
-                segment(speaker: "S02", duration: 3),
-                segment(speaker: "S03", duration: 2),
-            ]
-        )
+        let conversation = track(speakers: [("S01", 5), ("S02", 3), ("S03", 2)])
+        #expect(conversation.dominantConversationSpeakerIDs == ["S01", "S02"])
 
-        #expect(track.dominantConversationSpeakerIDs == ["S01", "S02"])
+        // Two speakers covering half or less keep the leading layout.
+        let leading = track(speakers: [("S01", 3), ("S02", 3), ("S03", 3), ("S04", 3)])
+        #expect(leading.dominantConversationSpeakerIDs == nil)
     }
 
     @Test("Merges chunk-scoped MOSS speaker IDs for conversation layout")
     func groupsChunkScopedMOSSConversationSpeakers() {
-        let track = RealtimeHistoryTrack(
-            recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-            recognitionModelDisplayName: "MOSS",
-            translationProviderID: "apple",
-            translationProviderDisplayName: "Apple",
-            segments: [
-                segment(speaker: "P1-S01", duration: 3),
-                segment(speaker: "P2-S01", duration: 2),
-                segment(speaker: "P1-S02", duration: 2),
-                segment(speaker: "P2-S02", duration: 2),
-                segment(speaker: "P1-S03", duration: 3),
-            ]
+        let moss = track(
+            modelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
+            speakers: [("P1-S01", 3), ("P2-S01", 2), ("P1-S02", 2), ("P2-S02", 2), ("P1-S03", 3)]
         )
 
-        #expect(track.dominantConversationSpeakerIDs == ["S01", "S02"])
-        #expect(track.conversationSpeakerID(for: "P2-S01") == "S01")
-    }
-
-    @Test("Keeps leading layout when two speakers cover half or less")
-    func noDominantConversationSpeakers() {
-        let track = RealtimeHistoryTrack(
-            recognitionModelID: "moss",
-            recognitionModelDisplayName: "MOSS",
-            translationProviderID: "apple",
-            translationProviderDisplayName: "Apple",
-            segments: [
-                segment(speaker: "S01", duration: 3),
-                segment(speaker: "S02", duration: 3),
-                segment(speaker: "S03", duration: 3),
-                segment(speaker: "S04", duration: 3),
-            ]
-        )
-
-        #expect(track.dominantConversationSpeakerIDs == nil)
+        #expect(moss.dominantConversationSpeakerIDs == ["S01", "S02"])
+        #expect(moss.conversationSpeakerID(for: "P2-S01") == "S01")
     }
 
     @Test("Finds the closest subtitle segment for fuzzy seeking")
     func closestSegmentForFuzzySeeking() throws {
-        let firstID = UUID()
-        let secondID = UUID()
-        let track = RealtimeHistoryTrack(
-            recognitionModelID: "moss",
+        let segments = [10.0, 20.0].map { RealtimeHistoryTrackSegment(offset: $0, duration: 5, relation: .sourceOnly) }
+        let seekable = track(segments: segments)
+
+        #expect(seekable.closestSegmentID(to: 12) == segments[0].id)
+        #expect(seekable.closestSegmentID(to: 18) == segments[1].id)
+    }
+
+    private func track(
+        modelID: String = "moss",
+        speakers: [(String, TimeInterval)] = [],
+        segments: [RealtimeHistoryTrackSegment] = []
+    ) -> RealtimeHistoryTrack {
+        RealtimeHistoryTrack(
+            recognitionModelID: modelID,
             recognitionModelDisplayName: "MOSS",
             translationProviderID: "apple",
             translationProviderDisplayName: "Apple",
-            segments: [
-                RealtimeHistoryTrackSegment(
-                    id: firstID,
-                    offset: 10,
-                    duration: 5,
-                    relation: .sourceOnly
-                ),
-                RealtimeHistoryTrackSegment(
-                    id: secondID,
-                    offset: 20,
-                    duration: 5,
-                    relation: .sourceOnly
-                ),
-            ]
-        )
-
-        #expect(track.closestSegmentID(to: 12) == firstID)
-        #expect(track.closestSegmentID(to: 18) == secondID)
-    }
-
-    private func segment(speaker: String, duration: TimeInterval) -> RealtimeHistoryTrackSegment {
-        RealtimeHistoryTrackSegment(
-            offset: 0,
-            duration: duration,
-            speakerID: speaker,
-            relation: .sourceOnly
+            segments: segments + speakers.map { speaker, duration in
+                RealtimeHistoryTrackSegment(offset: 0, duration: duration, speakerID: speaker, relation: .sourceOnly)
+            }
         )
     }
 }

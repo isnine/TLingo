@@ -33,7 +33,8 @@
         var body: some View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    regularInputMenu
+                    inputMenu
+                        .labelStyle(.titleAndIcon)
                     languageControls
                     Spacer(minLength: 12)
                     primaryActions
@@ -42,7 +43,8 @@
                 }
 
                 HStack(spacing: 8) {
-                    compactInputMenu
+                    inputMenu
+                        .labelStyle(.iconOnly)
                     languageControls
                     Spacer(minLength: 8)
                     primaryActions
@@ -52,16 +54,6 @@
             .padding(8)
             .frame(maxWidth: .infinity)
             .tlingoGlassSurface(.panel, cornerRadius: TLingoRadius.extraLarge)
-        }
-
-        private var regularInputMenu: some View {
-            inputMenu
-                .labelStyle(.titleAndIcon)
-        }
-
-        private var compactInputMenu: some View {
-            inputMenu
-                .labelStyle(.iconOnly)
         }
 
         private var inputMenu: some View {

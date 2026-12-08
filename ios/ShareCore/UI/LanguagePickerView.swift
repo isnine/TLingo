@@ -81,7 +81,6 @@ public enum LanguagePickerSearch {
 
 /// A language picker view presented as a sheet. Accepts generic LanguageRow data.
 public struct LanguagePickerView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedCode: String
     @Binding var isPresented: Bool
     @State private var searchText = ""

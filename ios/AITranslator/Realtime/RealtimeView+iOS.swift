@@ -77,10 +77,6 @@
 
         @ThemeColors private var colors: AppColorPalette
 
-        private var captionLines: [RealtimeCaptionLine] {
-            store.captionLines
-        }
-
         var body: some View {
             captionPane
                 .background {
@@ -139,9 +135,7 @@
                 .onChange(of: controlModel.opensRecognitionModels, initial: true) { _, opens in
                     guard opens else { return }
                     controlModel.opensRecognitionModels = false
-                    settingsPath = [.recognitionModels]
-                    settingsDetent = .large
-                    isSettingsPresented = true
+                    presentSettings(.recognitionModels)
                 }
                 .onAppear(perform: repairSameLanguageDirection)
                 .task(id: parakeetUnifiedTipKey) {
@@ -221,19 +215,22 @@
                     .accessibilityIdentifier("realtime_microphone_mode_button")
                 }
                 RealtimeCaptionModeMenu(store: store) {
-                    settingsPath = [.captionAppearance]
-                    settingsDetent = .large
-                    isSettingsPresented = true
+                    presentSettings(.captionAppearance)
                 }
                 .tint(.primary)
                 Button("Realtime Options", systemImage: "slider.horizontal.3") {
-                    settingsPath = []
-                    settingsDetent = .medium
-                    isSettingsPresented = true
+                    presentSettings(nil)
                 }
                 .tint(.primary)
                 .accessibilityIdentifier("realtime_options_button")
             }
+        }
+
+        /// Opens the options sheet, pushed to `route` at full height, or at its root at medium height.
+        private func presentSettings(_ route: RealtimeSettingsRoute?) {
+            settingsPath = route.map { [$0] } ?? []
+            settingsDetent = route == nil ? .medium : .large
+            isSettingsPresented = true
         }
 
         // MARK: - Control Dock
@@ -254,21 +251,13 @@
         private var controlDock: some View {
             VStack(spacing: 0) {
                 if shouldShowSetupHint, !isSessionActive {
-                    Label(languageSelectionStatusText, systemImage: "exclamationmark.circle.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.orange)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 10)
-                        .transition(.opacity)
+                    dockHint(languageSelectionStatusText, systemImage: "exclamationmark.circle.fill", color: .orange)
                 } else if let hint = translationPackHint, !isSessionActive {
-                    Label(hint, systemImage: translationPackHintSystemImage)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(translationPack == .unsupported ? .orange : colors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 10)
-                        .transition(.opacity)
+                    dockHint(
+                        hint,
+                        systemImage: translationPackHintSystemImage,
+                        color: translationPack == .unsupported ? .orange : colors.textSecondary
+                    )
                 }
 
                 if store.isRunning, store.inputSource == .microphone {
@@ -292,23 +281,30 @@
             }
         }
 
-        @ViewBuilder
+        private func dockHint(_ text: String, systemImage: String, color: Color) -> some View {
+            Label(text, systemImage: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 10)
+                .transition(.opacity)
+        }
+
         private var dockRow: some View {
-            let content = HStack(spacing: 10) {
-                Group {
-                    if isSessionActive {
-                        liveStatusCapsule
-                    } else {
-                        languageCapsule
-                    }
-                }
-                .transition(.blurReplace)
-
-                sessionControlButton
-            }
-
             GlassEffectContainer(spacing: 10) {
-                content
+                HStack(spacing: 10) {
+                    Group {
+                        if isSessionActive {
+                            liveStatusCapsule
+                        } else {
+                            languageCapsule
+                        }
+                    }
+                    .transition(.blurReplace)
+
+                    sessionControlButton
+                }
             }
         }
 
@@ -743,9 +739,7 @@
         }
 
         private var swapLanguagesButton: some View {
-            Button {
-                swapLanguages()
-            } label: {
+            Button(action: swapLanguages) {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(canSwapLanguages ? colors.textPrimary : colors.textSecondary)
@@ -869,7 +863,7 @@
         }
 
         private var captionPane: some View {
-            let lines = captionLines
+            let lines = store.captionLines
 
             // Extends under the navigation bar and control dock; their heights become content insets
             // so captions scroll beneath both while the latest line stays above the dock.
@@ -959,9 +953,7 @@
 
                 // Model choice needs download and language checks, so it opens the model list.
                 Button {
-                    settingsPath = [.recognitionModels]
-                    settingsDetent = .large
-                    isSettingsPresented = true
+                    presentSettings(.recognitionModels)
                 } label: {
                     emptyStateOptionRow("Speech Recognition", value: recognitionModelTitle)
                 }
@@ -1326,10 +1318,6 @@
             store.isRunning && !store.isStopping && store.inputSource != .iphoneAudio
         }
 
-        func canClearTranscript(for store: RealtimeSessionStore) -> Bool {
-            !store.sourceText.isEmpty || !store.translatedText.isEmpty
-        }
-
         func languageSelectionStatusText(preferences: AppPreferences) -> String {
             if preferences.realtimeTranslationProvider == .transcriptionOnly {
                 return String(localized: "Select a source language before starting realtime translation.")
@@ -1377,14 +1365,6 @@
             await toggleRealtimeSession(store: store)
         }
 
-        private func canStartRealtimeSession(store: RealtimeSessionStore, preferences: AppPreferences) -> Bool {
-            guard store.hasRequiredLanguageSelection else { return false }
-            guard store.inputSource != .iphoneAudio else { return true }
-            return RecognitionModelStore.isSelectable(
-                RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
-            )
-        }
-
         private func startBlockedAlertForCurrentState(
             store: RealtimeSessionStore,
             preferences: AppPreferences
@@ -1400,12 +1380,7 @@
             if !store.hasRequiredLanguageSelection {
                 return missingLanguageSelectionAlert(preferences: preferences)
             }
-
-            if let alert = deniedPermissionAlert(store: store, preferences: preferences) {
-                return alert
-            }
-
-            return nil
+            return deniedPermissionAlert(store: store, preferences: preferences)
         }
 
         private func deniedPermissionAlert(
@@ -1413,24 +1388,9 @@
             preferences: AppPreferences
         ) -> StartBlockedAlert? {
             if store.inputSource == .iphoneAudio {
-                switch SFSpeechRecognizer.authorizationStatus() {
-                case .denied, .restricted:
-                    return StartBlockedAlert(
-                        title: String(localized: "Speech Recognition Permission Required"),
-                        message: String(localized: "Enable Speech Recognition access in Settings before starting iPhone Audio."),
-                        opensAppSettings: true
-                    )
-                case .authorized, .notDetermined:
-                    return nil
-                @unknown default:
-                    return StartBlockedAlert(
-                        title: String(localized: "Speech Recognition Permission Required"),
-                        message: String(
-                            localized: "TLingo could not confirm Speech Recognition access. Check Settings before starting."
-                        ),
-                        opensAppSettings: true
-                    )
-                }
+                return speechPermissionAlert(
+                    deniedMessage: String(localized: "Enable Speech Recognition access in Settings before starting iPhone Audio.")
+                )
             }
 
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -1458,26 +1418,28 @@
                 return nil
             }
 
-            switch SFSpeechRecognizer.authorizationStatus() {
-            case .denied, .restricted:
-                return StartBlockedAlert(
-                    title: String(localized: "Speech Recognition Permission Required"),
-                    message: String(
-                        localized: "Enable Speech Recognition access in Settings before starting Apple Speech realtime captions."
-                    ),
-                    opensAppSettings: true
+            return speechPermissionAlert(
+                deniedMessage: String(
+                    localized: "Enable Speech Recognition access in Settings before starting Apple Speech realtime captions."
                 )
+            )
+        }
+
+        private func speechPermissionAlert(deniedMessage: String) -> StartBlockedAlert? {
+            let message: String
+            switch SFSpeechRecognizer.authorizationStatus() {
             case .authorized, .notDetermined:
                 return nil
+            case .denied, .restricted:
+                message = deniedMessage
             @unknown default:
-                return StartBlockedAlert(
-                    title: String(localized: "Speech Recognition Permission Required"),
-                    message: String(
-                        localized: "TLingo could not confirm Speech Recognition access. Check Settings before starting."
-                    ),
-                    opensAppSettings: true
-                )
+                message = String(localized: "TLingo could not confirm Speech Recognition access. Check Settings before starting.")
             }
+            return StartBlockedAlert(
+                title: String(localized: "Speech Recognition Permission Required"),
+                message: message,
+                opensAppSettings: true
+            )
         }
 
         private func missingLanguageSelectionAlert(preferences: AppPreferences) -> StartBlockedAlert {

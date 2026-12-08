@@ -153,18 +153,13 @@ public final class StoreManager: ObservableObject {
                 )
 
             // Sort: monthly first, then annual, then lifetime
-            products = storeProducts.sorted { lhs, rhs in
-                let order: (Product) -> Int = { p in
-                    switch p.id {
-                    case SubscriptionProduct.monthly.rawValue: return 0
-                    case SubscriptionProduct.annual.rawValue: return 1
-                    case LifetimeProduct.lifetime.rawValue: return 2
-                    default: return 3
-                    }
-                }
-                return order(lhs) < order(rhs)
-            }
-
+            let order = [
+                SubscriptionProduct.monthly.rawValue,
+                SubscriptionProduct.annual.rawValue,
+                LifetimeProduct.lifetime.rawValue,
+            ]
+            let rank = { (product: Product) in order.firstIndex(of: product.id) ?? order.count }
+            products = storeProducts.sorted { rank($0) < rank($1) }
         } catch {
             logger.error("Failed to load products: \(error, privacy: .public)")
         }
@@ -402,9 +397,7 @@ public final class StoreManager: ObservableObject {
     }
 
     private static func appAccountToken() -> UUID {
-        if let raw = AppPreferences.sharedDefaults.string(forKey: appAccountTokenKey),
-           let existing = UUID(uuidString: raw)
-        {
+        if let existing = AppPreferences.sharedDefaults.string(forKey: appAccountTokenKey).flatMap(UUID.init(uuidString:)) {
             return existing
         }
 
@@ -414,13 +407,8 @@ public final class StoreManager: ObservableObject {
     }
 
     private func updateUsageSubject(from transaction: Transaction) {
-        let subjectID: String
-        if let appAccountToken = transaction.appAccountToken {
-            subjectID = "appstore:\(appAccountToken.uuidString.lowercased())"
-        } else {
-            subjectID = "appstore-original:\(transaction.originalID)"
-        }
-
+        let subjectID = transaction.appAccountToken.map { "appstore:\($0.uuidString.lowercased())" }
+            ?? "appstore-original:\(transaction.originalID)"
         guard usageAppStoreSubjectID != subjectID else { return }
         usageAppStoreSubjectID = subjectID
         AppPreferences.sharedDefaults.set(subjectID, forKey: Self.usageAppStoreSubjectIDKey)
@@ -430,22 +418,26 @@ public final class StoreManager: ObservableObject {
 
     /// Monthly product, if available.
     public var monthlyProduct: Product? {
-        products.first { $0.id == SubscriptionProduct.monthly.rawValue }
+        product(SubscriptionProduct.monthly.rawValue)
     }
 
     /// Annual product, if available.
     public var annualProduct: Product? {
-        products.first { $0.id == SubscriptionProduct.annual.rawValue }
+        product(SubscriptionProduct.annual.rawValue)
     }
 
     /// Lifetime product, if available.
     public var lifetimeProduct: Product? {
-        products.first { $0.id == LifetimeProduct.lifetime.rawValue }
+        product(LifetimeProduct.lifetime.rawValue)
     }
 
     /// Discounted lifetime product for the paywall exit offer, if available.
     public var lifetimeExitOfferProduct: Product? {
-        products.first { $0.id == LifetimeProduct.exitOffer.rawValue }
+        product(LifetimeProduct.exitOffer.rawValue)
+    }
+
+    private func product(_ id: String) -> Product? {
+        products.first { $0.id == id }
     }
 
     /// Subscription-only products (excludes lifetime).

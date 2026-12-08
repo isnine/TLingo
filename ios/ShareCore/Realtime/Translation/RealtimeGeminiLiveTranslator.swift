@@ -40,65 +40,48 @@ enum RealtimeGeminiLiveError: LocalizedError {
     }
 }
 
-/// Streams microphone audio to Gemini Live over a single-use token minted by the Worker; the
-/// server returns the source transcript, its translation and, optionally played, translated speech.
-final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendable {
-    private struct Credential: Decodable {
-        let token: String
-        let websocketURL: URL
+struct RealtimeGeminiTranscription: Decodable {
+    let text: String?
+}
+
+/// Socket limits shared by the Gemini Live clients.
+private enum RealtimeGeminiSocketLimits {
+    /// 100 ms of 16 kHz Int16 mono, the chunk size Gemini recommends.
+    static let chunkByteCount = 3200
+    /// Caps audio held while reconnecting.
+    static let maximumBufferedByteCount = 32000 * 10
+    /// Audio quieter than this for `silenceHoldFrameCount` frames is not sent, since Gemini bills streamed seconds.
+    static let silenceLevel: Float = -60
+    /// Gemini only flushes a translation's tail while audio keeps arriving.
+    static let silenceHoldFrameCount = 16000 * 5
+    static let maximumReconnectAttempts = 3
+}
+
+/// Streams 16 kHz microphone audio to a Gemini Live socket opened with a single-use token minted by
+/// the Worker, and reconnects with a fresh token when the server ends the connection.
+class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
+    struct Connection {
+        let url: URL
         let model: String
+        let setup: [String: Any]
     }
 
     private struct ServerMessage: Decodable {
         struct Empty: Decodable {}
-        struct Transcription: Decodable {
-            let text: String?
-        }
-
-        struct Part: Decodable {
-            struct InlineData: Decodable {
-                let data: String
-            }
-
-            let inlineData: InlineData?
-        }
-
-        struct ModelTurn: Decodable {
-            let parts: [Part]?
-        }
-
-        struct Content: Decodable {
-            let inputTranscription: Transcription?
-            let outputTranscription: Transcription?
-            let modelTurn: ModelTurn?
-        }
 
         let setupComplete: Empty?
         let serverContent: Content?
         let goAway: Empty?
     }
 
-    private static let tokenPath = "/realtime/gemini-live/token"
-    /// 100 ms of 16 kHz Int16 mono, the chunk size Gemini recommends.
-    private static let chunkByteCount = 3200
-    /// Caps audio held while reconnecting.
-    private static let maximumBufferedByteCount = 32000 * 10
-    /// Audio quieter than this for `silenceHoldFrameCount` frames is not sent, since Gemini bills streamed seconds.
-    private static let silenceLevel: Float = -60
-    /// Gemini only flushes a translation's tail while audio keeps arriving.
-    private static let silenceHoldFrameCount = 16000 * 5
-    private static let maximumReconnectAttempts = 3
-    private static let speechFormat = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1)
+    static var audioStreamEndMessage: String { #"{"realtimeInput":{"audioStreamEnd":true}}"# }
 
     let sampleRate = 16000
-
-    private weak var delegate: RealtimeGeminiLiveTranslatorDelegate?
-    private let targetLanguageCode: String
-    private let playsSpeech: Bool
+    let lock = NSLock()
+    private let logTag: String
+    private let logsGoAway: Bool
     private let converter = RealtimePCMBufferConverter()
-    private let lock = NSLock()
     private var socket: URLSessionWebSocketTask?
-    private var model = ""
     private var sessionID = UUID()
     private var bufferedAudio = Data()
     private var silentFrameCount = 0
@@ -108,21 +91,31 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
     private var isReconnecting = false
     private var reconnectAttempts = 0
 
-    init(targetLanguageCode: String, playsSpeech: Bool, delegate: RealtimeGeminiLiveTranslatorDelegate) {
-        self.targetLanguageCode = targetLanguageCode
-        self.playsSpeech = playsSpeech
-        self.delegate = delegate
+    init(logTag: String, logsGoAway: Bool = false) {
+        self.logTag = logTag
+        self.logsGoAway = logsGoAway
     }
 
-    func start(model _: RecognitionModelDescriptor, locale _: Locale, sessionID: UUID) async throws {
-        try await start(sessionID: sessionID)
+    /// Fetches a fresh single-use connection; subclasses override.
+    func fetchConnection() async throws -> Connection {
+        throw RealtimeGeminiLiveError.setupFailed
     }
 
-    func start(sessionID: UUID) async throws {
+    /// Appended to the `connected` log line.
+    var connectionLogDetail: String { "" }
+
+    /// Called off the main actor for each server content message.
+    func handle(_: Content, sessionID _: UUID) {}
+
+    func reportFailure(_: Error, sessionID _: UUID) {}
+
+    /// Starts a session; `reset` runs under `lock` with the session state.
+    func startStreaming(sessionID: UUID, reset: () -> Void = {}) async throws {
         lock.withLock {
             self.sessionID = sessionID
             isStopped = false
             bufferedAudio.removeAll()
+            reset()
         }
         try await connect(sessionID: sessionID)
     }
@@ -133,6 +126,7 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
     }
 
     func append(_ pcmBuffer: AVAudioPCMBuffer) {
+        typealias Limits = RealtimeGeminiSocketLimits
         guard let buffer = converter?.pcmBuffer(from: pcmBuffer),
               let samples = buffer.int16ChannelData?[0]
         else { return }
@@ -144,22 +138,22 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
         lock.withLock {
             guard !isStopped, !isPaused else { return }
             bufferedAudio.append(data)
-            if bufferedAudio.count > Self.maximumBufferedByteCount {
-                bufferedAudio.removeFirst(bufferedAudio.count - Self.maximumBufferedByteCount)
+            if bufferedAudio.count > Limits.maximumBufferedByteCount {
+                bufferedAudio.removeFirst(bufferedAudio.count - Limits.maximumBufferedByteCount)
             }
             guard let current = self.socket, !isReconnecting else { return }
             socket = current
-            while bufferedAudio.count >= Self.chunkByteCount {
-                chunks.append(bufferedAudio.prefix(Self.chunkByteCount))
-                bufferedAudio.removeFirst(Self.chunkByteCount)
+            while bufferedAudio.count >= Limits.chunkByteCount {
+                chunks.append(bufferedAudio.prefix(Limits.chunkByteCount))
+                bufferedAudio.removeFirst(Limits.chunkByteCount)
             }
-            if (level ?? -160) < Self.silenceLevel {
+            if (level ?? -160) < Limits.silenceLevel {
                 silentFrameCount += Int(buffer.frameLength)
             } else {
                 silentFrameCount = 0
                 isStreamPaused = false
             }
-            if silentFrameCount >= Self.silenceHoldFrameCount {
+            if silentFrameCount >= Limits.silenceHoldFrameCount {
                 chunks.removeAll()
                 endsStream = !isStreamPaused
                 isStreamPaused = true
@@ -170,7 +164,7 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
             send(Self.audioMessage(chunk), on: socket)
         }
         if endsStream {
-            send(#"{"realtimeInput":{"audioStreamEnd":true}}"#, on: socket)
+            send(Self.audioStreamEndMessage, on: socket)
         }
     }
 
@@ -181,33 +175,35 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
             return isPaused ? self.socket : nil
         }
         if let socket {
-            send(#"{"realtimeInput":{"audioStreamEnd":true}}"#, on: socket)
+            send(Self.audioStreamEndMessage, on: socket)
         }
     }
 
-    func stop() async {
-        let socket = lock.withLock { () -> URLSessionWebSocketTask? in
+    /// Marks the session stopped and hands back the socket for the subclass to close.
+    func stopStreaming() -> URLSessionWebSocketTask? {
+        lock.withLock { () -> URLSessionWebSocketTask? in
             isStopped = true
             bufferedAudio.removeAll()
             defer { self.socket = nil }
             return self.socket
         }
-        socket?.cancel(with: .normalClosure, reason: nil)
+    }
+
+    func send(_ text: String, on socket: URLSessionWebSocketTask) {
+        let logTag = logTag
+        socket.send(.string(text)) { error in
+            if let error {
+                RealtimeLog.warn(logTag, "send failed error=\(error.localizedDescription)")
+            }
+        }
     }
 
     private func connect(sessionID: UUID) async throws {
-        let credential = try await Self.fetchCredential(targetLanguageCode: targetLanguageCode)
-        guard var components = URLComponents(url: credential.websocketURL, resolvingAgainstBaseURL: false) else {
-            throw RealtimeGeminiLiveError.setupFailed
-        }
-        components.queryItems = [URLQueryItem(name: "access_token", value: credential.token)]
-        guard let url = components.url else { throw RealtimeGeminiLiveError.setupFailed }
-
-        let task = URLSession.shared.webSocketTask(with: url)
+        let connection = try await fetchConnection()
+        let task = URLSession.shared.webSocketTask(with: connection.url)
         task.resume()
         do {
-            // The token locks the full setup; the server ignores anything else sent here.
-            let setup = try JSONSerialization.data(withJSONObject: ["setup": ["model": credential.model]])
+            let setup = try JSONSerialization.data(withJSONObject: ["setup": connection.setup])
             try await task.send(.string(String(decoding: setup, as: UTF8.self)))
             guard try Self.decode(await task.receive())?.setupComplete != nil else {
                 throw RealtimeGeminiLiveError.setupFailed
@@ -220,7 +216,6 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
         let isCurrent = lock.withLock { () -> Bool in
             guard !isStopped, self.sessionID == sessionID else { return false }
             socket = task
-            model = credential.model
             isReconnecting = false
             return true
         }
@@ -228,7 +223,7 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
             task.cancel(with: .normalClosure, reason: nil)
             return
         }
-        RealtimeLog.log("gemini", "connected model=\(credential.model) target=\(targetLanguageCode)")
+        RealtimeLog.log(logTag, "connected model=\(connection.model)\(connectionLogDetail)")
         Task { [weak self] in
             await self?.receive(on: task, sessionID: sessionID)
         }
@@ -245,28 +240,16 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
             }
             guard let decoded = Self.decode(message) else { continue }
             if decoded.goAway != nil {
-                RealtimeLog.log("gemini", "goAway received; reconnecting")
+                if logsGoAway {
+                    RealtimeLog.log(logTag, "goAway received; reconnecting")
+                }
                 task.cancel(with: .normalClosure, reason: nil)
                 await handleDisconnect(of: task, sessionID: sessionID, error: nil)
                 return
             }
             guard let content = decoded.serverContent else { continue }
             lock.withLock { reconnectAttempts = 0 }
-            if let text = content.inputTranscription?.text, !text.isEmpty {
-                delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSource: text)
-            }
-            if let text = content.outputTranscription?.text, !text.isEmpty {
-                delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveTranslation: text)
-            }
-            if playsSpeech {
-                for part in content.modelTurn?.parts ?? [] {
-                    if let data = part.inlineData.flatMap({ Data(base64Encoded: $0.data) }),
-                       let buffer = Self.speechBuffer(from: data)
-                    {
-                        delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSpeech: buffer)
-                    }
-                }
-            }
+            handle(content, sessionID: sessionID)
         }
     }
 
@@ -277,31 +260,19 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
             socket = nil
             isReconnecting = true
             reconnectAttempts += 1
-            return reconnectAttempts <= Self.maximumReconnectAttempts
+            return reconnectAttempts <= RealtimeGeminiSocketLimits.maximumReconnectAttempts
         }
         guard let shouldReconnect else { return }
         guard shouldReconnect else {
-            delegate?.realtimeGeminiLiveTranslator(
-                self,
-                sessionID: sessionID,
-                didFail: error ?? RealtimeGeminiLiveError.connectionClosed(nil)
-            )
+            reportFailure(error ?? RealtimeGeminiLiveError.connectionClosed(nil), sessionID: sessionID)
             return
         }
-        RealtimeLog.warn("gemini", "disconnected error=\(error.map { String(describing: $0) } ?? "-"); reconnecting")
+        RealtimeLog.warn(logTag, "disconnected error=\(error.map { String(describing: $0) } ?? "-"); reconnecting")
         do {
             try await connect(sessionID: sessionID)
         } catch {
             guard lock.withLock({ !isStopped && self.sessionID == sessionID }) else { return }
-            delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didFail: error)
-        }
-    }
-
-    private func send(_ text: String, on socket: URLSessionWebSocketTask) {
-        socket.send(.string(text)) { error in
-            if let error {
-                RealtimeLog.warn("gemini", "send failed error=\(error.localizedDescription)")
-            }
+            reportFailure(error, sessionID: sessionID)
         }
     }
 
@@ -327,10 +298,139 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
         return RealtimeGeminiLiveError.connectionClosed(task.closeReason.map { String(decoding: $0, as: UTF8.self) })
     }
 
+    /// POSTs `body` to the Worker's token endpoint at `path` and returns the 200 response body.
+    static func requestToken(path: String, body: Data) async throws -> Data {
+        var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent(String(path.dropFirst())))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        CloudAuthHelper.applyAuth(to: &request, path: path)
+        CloudAuthHelper.applyPremiumProof(to: &request)
+        #if DEBUG
+            // Local StoreKit transactions are not App Store signed; the Worker accepts development builds instead.
+            if let token = try? await DCDevice.current.generateToken() {
+                request.setValue(token.base64EncodedString(), forHTTPHeaderField: "X-TLingo-Development-Device")
+            }
+        #endif
+        request.httpBody = body
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let http = try response.asHTTP(or: URLError(.badServerResponse))
+        switch http.statusCode {
+        case 200:
+            return data
+        case 403:
+            throw RealtimeGeminiLiveError.premiumRequired
+        default:
+            throw RealtimeGeminiLiveError.unavailable
+        }
+    }
+
+    /// The token's socket URL with the token as its `access_token` query.
+    static func socketURL(_ websocketURL: URL, token: String) throws -> URL {
+        guard var components = URLComponents(url: websocketURL, resolvingAgainstBaseURL: false) else {
+            throw RealtimeGeminiLiveError.setupFailed
+        }
+        components.queryItems = [URLQueryItem(name: "access_token", value: token)]
+        guard let url = components.url else { throw RealtimeGeminiLiveError.setupFailed }
+        return url
+    }
+}
+
+/// Server content of a Gemini Live Translate session.
+struct RealtimeGeminiLiveContent: Decodable {
+    struct Part: Decodable {
+        struct InlineData: Decodable {
+            let data: String
+        }
+
+        let inlineData: InlineData?
+    }
+
+    struct ModelTurn: Decodable {
+        let parts: [Part]?
+    }
+
+    let inputTranscription: RealtimeGeminiTranscription?
+    let outputTranscription: RealtimeGeminiTranscription?
+    let modelTurn: ModelTurn?
+}
+
+private let realtimeGeminiLiveSpeechFormat = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1)
+
+/// Streams microphone audio to Gemini Live; the server returns the source transcript, its
+/// translation and, optionally played, translated speech.
+final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGeminiLiveContent>,
+    RealtimeRecognizer, @unchecked Sendable
+{
+    private struct Credential: Decodable {
+        let token: String
+        let websocketURL: URL
+        let model: String
+    }
+
+    private weak var delegate: RealtimeGeminiLiveTranslatorDelegate?
+    private let targetLanguageCode: String
+    private let playsSpeech: Bool
+
+    init(targetLanguageCode: String, playsSpeech: Bool, delegate: RealtimeGeminiLiveTranslatorDelegate) {
+        self.targetLanguageCode = targetLanguageCode
+        self.playsSpeech = playsSpeech
+        self.delegate = delegate
+        super.init(logTag: "gemini", logsGoAway: true)
+    }
+
+    func start(model _: RecognitionModelDescriptor, locale _: Locale, sessionID: UUID) async throws {
+        try await start(sessionID: sessionID)
+    }
+
+    func start(sessionID: UUID) async throws {
+        try await startStreaming(sessionID: sessionID)
+    }
+
+    func stop() async {
+        stopStreaming()?.cancel(with: .normalClosure, reason: nil)
+    }
+
+    override var connectionLogDetail: String { " target=\(targetLanguageCode)" }
+
+    override func fetchConnection() async throws -> Connection {
+        let body = try JSONEncoder().encode(["targetLanguageCode": targetLanguageCode])
+        let data = try await Self.requestToken(path: "/realtime/gemini-live/token", body: body)
+        let credential = try JSONDecoder().decode(Credential.self, from: data)
+        // The token locks the full setup; the server ignores anything else sent here.
+        return Connection(
+            url: try Self.socketURL(credential.websocketURL, token: credential.token),
+            model: credential.model,
+            setup: ["model": credential.model]
+        )
+    }
+
+    override func handle(_ content: RealtimeGeminiLiveContent, sessionID: UUID) {
+        if let text = content.inputTranscription?.text, !text.isEmpty {
+            delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSource: text)
+        }
+        if let text = content.outputTranscription?.text, !text.isEmpty {
+            delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveTranslation: text)
+        }
+        guard playsSpeech else { return }
+        for part in content.modelTurn?.parts ?? [] {
+            if let data = part.inlineData.flatMap({ Data(base64Encoded: $0.data) }),
+               let buffer = Self.speechBuffer(from: data)
+            {
+                delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSpeech: buffer)
+            }
+        }
+    }
+
+    override func reportFailure(_ error: Error, sessionID: UUID) {
+        delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didFail: error)
+    }
+
     private static func speechBuffer(from data: Data) -> AVAudioPCMBuffer? {
         let frameCount = data.count / MemoryLayout<Int16>.size
         guard frameCount > 0,
-              let speechFormat,
+              let speechFormat = realtimeGeminiLiveSpeechFormat,
               let buffer = AVAudioPCMBuffer(pcmFormat: speechFormat, frameCapacity: AVAudioFrameCount(frameCount)),
               let channel = buffer.floatChannelData?[0]
         else { return nil }
@@ -342,32 +442,5 @@ final class RealtimeGeminiLiveTranslator: RealtimeRecognizer, @unchecked Sendabl
         }
         buffer.frameLength = AVAudioFrameCount(frameCount)
         return buffer
-    }
-
-    private static func fetchCredential(targetLanguageCode: String) async throws -> Credential {
-        var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent("realtime/gemini-live/token"))
-        request.httpMethod = "POST"
-        request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        CloudAuthHelper.applyAuth(to: &request, path: tokenPath)
-        CloudAuthHelper.applyPremiumProof(to: &request)
-        #if DEBUG
-            // Local StoreKit transactions are not App Store signed; the Worker accepts development builds instead.
-            if let token = try? await DCDevice.current.generateToken() {
-                request.setValue(token.base64EncodedString(), forHTTPHeaderField: "X-TLingo-Development-Device")
-            }
-        #endif
-        request.httpBody = try JSONEncoder().encode(["targetLanguageCode": targetLanguageCode])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let http = try response.asHTTP(or: URLError(.badServerResponse))
-        switch http.statusCode {
-        case 200:
-            return try JSONDecoder().decode(Credential.self, from: data)
-        case 403:
-            throw RealtimeGeminiLiveError.premiumRequired
-        default:
-            throw RealtimeGeminiLiveError.unavailable
-        }
     }
 }

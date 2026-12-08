@@ -18,19 +18,8 @@
             preferences.realtimeCaptionAppearance
         }
 
-        private var resolvedCaptionLines: [RealtimeCaptionLine] {
-            store.captionLines
-        }
-
         private var captionLines: [RealtimeCaptionLine] {
-            RealtimeCaptionDisplay.linesVisibleAfterClear(
-                resolvedCaptionLines,
-                anchor: captionClearAnchor
-            )
-        }
-
-        private var shouldShowCaptionPlaceholder: Bool {
-            captionLines.isEmpty && captionClearAnchor.isEmpty
+            RealtimeCaptionDisplay.linesVisibleAfterClear(store.captionLines, anchor: captionClearAnchor)
         }
 
         private var captionWindowMode: RealtimeCaptionWindowMode {
@@ -58,8 +47,8 @@
                     targetScreenHasBuiltInNotch: $targetScreenHasBuiltInNotch
                 )
             )
-            .onChange(of: resolvedCaptionLines) {
-                if resolvedCaptionLines.isEmpty {
+            .onChange(of: store.captionLines) {
+                if store.captionLines.isEmpty {
                     captionClearAnchor = .empty
                 }
             }
@@ -114,7 +103,7 @@
                 captionLines: captionLines,
                 targetScreenHasBuiltInNotch: targetScreenHasBuiltInNotch,
                 onToggleRecognition: toggleRecognition,
-                onEndRecognition: endRecognition,
+                onEndRecognition: { await store.endSession() },
                 onClearCaptions: clearVisibleCaptions,
                 onClose: closeFloatingCaptions
             )
@@ -141,7 +130,7 @@
                     RealtimeCaptionScrollView(lines: captionLines, style: captionStyle)
                 }
 
-                if shouldShowCaptionPlaceholder {
+                if captionLines.isEmpty, captionClearAnchor.isEmpty {
                     Text(RealtimeCaptionDisplay.emptyPlaceholderText(isRunning: store.isRunning))
                         .font(Font(captionStyle.sourceFont))
                         .foregroundStyle(appearance.sourceTextColor(fallback: .white))
@@ -186,114 +175,40 @@
 
         private var captionControls: some View {
             HStack(spacing: 8) {
-                captionDisplayModeMenu
-                recognitionControlButton
+                RealtimeFloatingCaptionModeButton(
+                    store: store,
+                    preferences: preferences,
+                    isCaptionAppearancePresented: $isCaptionAppearancePresented
+                )
+                RealtimeCaptionWindowControls.recognitionButton(store: store, help: recognitionControlHelp) {
+                    Task {
+                        await toggleRecognition()
+                    }
+                }
                 if store.isPaused {
-                    endRecognitionButton
+                    RealtimeCaptionWindowControls.button("stop.fill", help: "End realtime translation") {
+                        Task {
+                            await store.endSession()
+                        }
+                    }
+                    .disabled(store.isStopping)
                 }
-                clearCaptionButton
+                RealtimeCaptionWindowControls.button("trash", help: "Clear captions on screen", action: clearVisibleCaptions)
+                    .disabled(captionLines.isEmpty)
             }
-        }
-
-        private var captionDisplayModeMenu: some View {
-            RealtimeFloatingCaptionModeButton(
-                store: store,
-                preferences: preferences,
-                isCaptionAppearancePresented: $isCaptionAppearancePresented
-            )
-        }
-
-        private var closeCaptionButton: some View {
-            Button {
-                closeFloatingCaptions()
-            } label: {
-                captionControlIcon(systemName: "xmark")
-            }
-            .buttonStyle(.plain)
-            .help("Close captions")
-            .accessibilityLabel(Text("Close captions"))
-        }
-
-        private var recognitionControlButton: some View {
-            Button {
-                Task {
-                    await toggleRecognition()
-                }
-            } label: {
-                captionControlIcon(systemName: recognitionControlSystemImage)
-            }
-            .buttonStyle(.plain)
-            .disabled(store.isStarting || store.isStopping || (!store.isRunning && !store.hasRequiredLanguageSelection))
-            .help(recognitionControlHelp)
-            .accessibilityLabel(Text(recognitionControlAccessibilityLabel))
-        }
-
-        private var endRecognitionButton: some View {
-            Button {
-                Task {
-                    await endRecognition()
-                }
-            } label: {
-                captionControlIcon(systemName: "stop.fill")
-            }
-            .buttonStyle(.plain)
-            .disabled(store.isStopping)
-            .help("End realtime translation")
-            .accessibilityLabel(Text("End realtime translation"))
-        }
-
-        private var clearCaptionButton: some View {
-            Button {
-                clearVisibleCaptions()
-            } label: {
-                captionControlIcon(systemName: "trash")
-            }
-            .buttonStyle(.plain)
-            .disabled(captionLines.isEmpty)
-            .help("Clear captions on screen")
-            .accessibilityLabel(Text("Clear captions on screen"))
-        }
-
-        private func captionControlIcon(systemName: String) -> some View {
-            Image(systemName: systemName)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(Color.black.opacity(0.42))
-                )
-                .overlay(
-                    Circle()
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 2)
-        }
-
-        private var recognitionControlSystemImage: String {
-            if store.isStarting || store.isStopping {
-                return "hourglass"
-            }
-            return store.isRunning && !store.isPaused ? "pause.fill" : "play.fill"
-        }
-
-        private var recognitionControlAccessibilityLabel: String {
-            if store.isStopping {
-                return String(localized: "Stopping recognition")
-            }
-            if store.isRunning {
-                return store.isPaused ? String(localized: "Resume recognition") : String(localized: "Pause recognition")
-            }
-            return String(localized: "Start recognition")
         }
 
         private var recognitionControlHelp: String {
             if store.hasRequiredLanguageSelection {
-                return recognitionControlAccessibilityLabel
+                return RealtimeCaptionWindowControls.recognitionLabel(store)
             }
             return preferences.realtimeTranslationProvider.performsTranslation
                 ? "Choose source and target languages to start"
                 : "Choose source language to start"
+        }
+
+        private var closeCaptionButton: some View {
+            RealtimeCaptionWindowControls.button("xmark", help: "Close captions", action: closeFloatingCaptions)
         }
 
         private func toggleRecognition() async {
@@ -305,17 +220,13 @@
             }
         }
 
-        private func endRecognition() async {
-            await store.endSession()
-        }
-
         private func closeFloatingCaptions() {
             store.showCaptions = RealtimeCaptionVisibility.closedValue(isVisible: store.showCaptions)
             RealtimeFloatingCaptionWindowController.close()
         }
 
         private func clearVisibleCaptions() {
-            let lines = resolvedCaptionLines
+            let lines = store.captionLines
             guard !lines.isEmpty else { return }
             captionClearAnchor = RealtimeCaptionDisplayClearAnchor(lines: lines)
         }
@@ -443,6 +354,71 @@
                 )
                 .frame(width: 380, height: 560)
             }
+        }
+    }
+
+    /// Round hover controls shared by the floating and notch caption windows.
+    @MainActor
+    enum RealtimeCaptionWindowControls {
+        static func icon(_ systemName: String) -> some View {
+            Image(systemName: systemName)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(Color.black.opacity(0.42))
+                )
+                .overlay(
+                    Circle()
+                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 2)
+        }
+
+        static func button(
+            _ systemName: String,
+            help: LocalizedStringKey,
+            action: @escaping () -> Void
+        ) -> some View {
+            Button(action: action) {
+                icon(systemName)
+            }
+            .buttonStyle(.plain)
+            .help(help)
+            .accessibilityLabel(Text(help))
+        }
+
+        /// Start, pause or resume; `help` is shown verbatim.
+        static func recognitionButton(
+            store: RealtimeSessionStore,
+            help: String,
+            action: @escaping () -> Void
+        ) -> some View {
+            Button(action: action) {
+                icon(recognitionSymbol(store))
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isStarting || store.isStopping || (!store.isRunning && !store.hasRequiredLanguageSelection))
+            .help(help)
+            .accessibilityLabel(Text(recognitionLabel(store)))
+        }
+
+        private static func recognitionSymbol(_ store: RealtimeSessionStore) -> String {
+            if store.isStarting || store.isStopping {
+                return "hourglass"
+            }
+            return store.isRunning && !store.isPaused ? "pause.fill" : "play.fill"
+        }
+
+        static func recognitionLabel(_ store: RealtimeSessionStore) -> String {
+            if store.isStopping {
+                return String(localized: "Stopping recognition")
+            }
+            if store.isRunning {
+                return store.isPaused ? String(localized: "Resume recognition") : String(localized: "Pause recognition")
+            }
+            return String(localized: "Start recognition")
         }
     }
 #endif

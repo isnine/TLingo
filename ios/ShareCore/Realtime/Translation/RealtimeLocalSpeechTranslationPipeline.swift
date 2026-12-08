@@ -232,7 +232,13 @@
         }
 
         private func handleRecognized(_ result: RealtimeRecognitionResult) {
-            let scheduled = stateLock.withLock {
+            typealias Scheduled = (
+                finalRequests: [RealtimeTextTranslationRequest],
+                partialRequest: RealtimeTextTranslationRequest?,
+                hasPendingSource: Bool,
+                continuity: String?
+            )
+            let scheduled = stateLock.withLock { () -> Scheduled in
                 let previousStableLength = translationState.translationSourceText.count
                 let previousDisplayedTranslationLength =
                     translationState.translatedText.count + translationState.pendingTranslatedText.count
@@ -243,60 +249,39 @@
                 applyTranslationStatePresentation(into: &state)
                 state.phase = .recognizing
                 state.lastUpdatedAt = Date()
-                guard let sourceLanguage, let targetLanguage else {
-                    return (
-                        finalRequests: [] as [RealtimeTextTranslationRequest],
-                        partialRequest: nil as RealtimeTextTranslationRequest?,
-                        hasPendingSource: false,
-                        continuity: Self.continuitySummary(
-                            previousStableLength: previousStableLength,
-                            previousDisplayedTranslationLength: previousDisplayedTranslationLength,
-                            previousPairCount: previousPairCount,
-                            state: state
+                var finalRequests: [RealtimeTextTranslationRequest] = []
+                var partialRequest: RealtimeTextTranslationRequest?
+                var hasPendingSource = false
+                if let sourceLanguage, let targetLanguage {
+                    if let source = sourceLanguage.localeLanguage,
+                       RealtimeLanguageMatcher.matches(source, targetLanguage.localeLanguage)
+                    {
+                        translationState.applySameLanguageTranslation()
+                        applyTranslationStatePresentation(into: &state)
+                    } else {
+                        finalRequests = translationState.makeFinalTranslationRequests(
+                            provider: .appleTranslator,
+                            sourceLanguage: sourceLanguage,
+                            source: sourceLanguage.localeLanguage,
+                            targetLanguage: targetLanguage
                         )
-                    )
-                }
-                if let source = sourceLanguage.localeLanguage,
-                   RealtimeLanguageMatcher.matches(source, targetLanguage.localeLanguage)
-                {
-                    translationState.applySameLanguageTranslation()
-                    applyTranslationStatePresentation(into: &state)
-                    return (
-                        finalRequests: [] as [RealtimeTextTranslationRequest],
-                        partialRequest: nil as RealtimeTextTranslationRequest?,
-                        hasPendingSource: false,
-                        continuity: Self.continuitySummary(
-                            previousStableLength: previousStableLength,
-                            previousDisplayedTranslationLength: previousDisplayedTranslationLength,
-                            previousPairCount: previousPairCount,
-                            state: state
+                        partialRequest = translationState.makePartialTranslationRequest(
+                            provider: .appleTranslator,
+                            sourceLanguage: sourceLanguage,
+                            source: sourceLanguage.localeLanguage,
+                            targetLanguage: targetLanguage
                         )
-                    )
+                        applyTranslationStatePresentation(into: &state)
+                        hasPendingSource = !translationState.pendingSourceText.isEmpty
+                    }
                 }
-                let finalRequests = translationState.makeFinalTranslationRequests(
-                    provider: .appleTranslator,
-                    sourceLanguage: sourceLanguage,
-                    source: sourceLanguage.localeLanguage,
-                    targetLanguage: targetLanguage
+                let continuity = Self.continuitySummary(
+                    previousStableLength: previousStableLength,
+                    previousDisplayedTranslationLength: previousDisplayedTranslationLength,
+                    previousPairCount: previousPairCount,
+                    state: state
                 )
-                let partialRequest = translationState.makePartialTranslationRequest(
-                    provider: .appleTranslator,
-                    sourceLanguage: sourceLanguage,
-                    source: sourceLanguage.localeLanguage,
-                    targetLanguage: targetLanguage
-                )
-                applyTranslationStatePresentation(into: &state)
-                return (
-                    finalRequests: finalRequests,
-                    partialRequest: partialRequest,
-                    hasPendingSource: !translationState.pendingSourceText.isEmpty,
-                    continuity: Self.continuitySummary(
-                        previousStableLength: previousStableLength,
-                        previousDisplayedTranslationLength: previousDisplayedTranslationLength,
-                        previousPairCount: previousPairCount,
-                        state: state
-                    )
-                )
+                return (finalRequests, partialRequest, hasPendingSource, continuity)
             }
             saveCurrentState()
             if let continuity = scheduled.continuity {

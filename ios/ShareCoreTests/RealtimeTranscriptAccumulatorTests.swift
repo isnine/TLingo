@@ -8,6 +8,22 @@ import Testing
 
 @testable import ShareCore
 
+private extension RealtimeTranscriptAccumulator {
+    /// Appends a recognizer result with the given state.
+    @discardableResult
+    mutating func recognize(
+        _ text: String,
+        _ state: RealtimeRecognitionState,
+        confidence: Double = 0.5,
+        afterLongSilence: Bool = false
+    ) -> String {
+        append(
+            RealtimeRecognitionResult(text: text, confidence: confidence, state: state),
+            afterLongSilence: afterLongSilence
+        )
+    }
+}
+
 @Suite("RealtimeTranscriptAccumulator")
 struct RealtimeTranscriptAccumulatorTests {
     @Test("Canonical snapshots replace the full transcript without replay")
@@ -15,7 +31,7 @@ struct RealtimeTranscriptAccumulatorTests {
         var accumulator = RealtimeTranscriptAccumulator()
         let earlier = "Graduation ceremony. Well I remember this. That was five years ago."
 
-        _ = accumulator.append(
+        accumulator.append(
             RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableText: earlier,
                 volatileText: "I graduated from my high school"
@@ -47,138 +63,66 @@ struct RealtimeTranscriptAccumulatorTests {
         #expect(accumulator.visibleText == "hello world")
     }
 
-    @Test("Splits cumulative partial recognition after long silence")
-    func splitsCumulativePartialRecognitionAfterLongSilence() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "hello", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.5, state: .partial),
-            afterLongSilence: true
-        )
-
-        #expect(result == "hello\n\nworld")
-        #expect(accumulator.committedText == "hello")
-        #expect(accumulator.partialText == "world")
-    }
-
-    @Test("Does not duplicate repeated partial recognition after long silence")
-    func doesNotDuplicateRepeatedPartialRecognitionAfterLongSilence() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "hello", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "hello", confidence: 0.5, state: .partial),
-            afterLongSilence: true
-        )
-
-        #expect(result == "hello")
-        #expect(accumulator.committedText == "hello")
-        #expect(accumulator.partialText.isEmpty)
+    @Test("Long silence splits cumulative partials without duplicating repeats")
+    func longSilenceSplitsCumulativePartials() {
+        let cases: [(first: String, second: String, result: String, committed: String, partial: String)] = [
+            ("hello", "hello world", "hello\n\nworld", "hello", "world"),
+            ("hello", "hello", "hello", "hello", ""),
+            ("绿色地冰先生", "绿色地冰先生也许我的一", "绿色地冰先生\n\n也许我的一", "绿色地冰先生", "也许我的一"),
+        ]
+        for item in cases {
+            var accumulator = RealtimeTranscriptAccumulator()
+            accumulator.recognize(item.first, .partial)
+            let result = accumulator.recognize(item.second, .partial, afterLongSilence: true)
+            #expect(result == item.result, "\(item.second)")
+            #expect(accumulator.committedText == item.committed, "\(item.second)")
+            #expect(accumulator.partialText == item.partial, "\(item.second)")
+        }
     }
 
     @Test("Drops committed tail overlap after long silence")
     func dropsCommittedTailOverlapAfterLongSilence() {
-        var accumulator = RealtimeTranscriptAccumulator(
-            committedText: """
-            Uploaded.
+        let committed = """
+        Uploaded.
 
-            I decided to leave my software engineering job at Google.
+        I decided to leave my software engineering job at Google.
 
-            I wanted to talk about that today.
-            """,
-            partialText: ""
-        )
-
+        I wanted to talk about that today.
+        """
+        var accumulator = RealtimeTranscriptAccumulator(committedText: committed, partialText: "")
         let result = accumulator.append(
             """
             I decided to leave my software engineering job at Google. I wanted to talk about that today. So the first reason
             """,
             afterLongSilence: true
         )
-
-        #expect(result == """
-        Uploaded.
-
-        I decided to leave my software engineering job at Google.
-
-        I wanted to talk about that today.
-
-        So the first reason
-        """)
-        #expect(accumulator.committedText == """
-        Uploaded.
-
-        I decided to leave my software engineering job at Google.
-
-        I wanted to talk about that today.
-        """)
+        #expect(result == "\(committed)\n\nSo the first reason")
+        #expect(accumulator.committedText == committed)
         #expect(accumulator.partialText == "So the first reason")
     }
 
     @Test("Replaces revised cumulative partial after long silence")
     func replacesRevisedCumulativePartialAfterLongSilence() {
+        let committed = "And that's really kind of\n\nwhat it came down to."
+        let revised = "Uh, I didn't really feel a lot of passion for the things that I was doing, and that is true at Google."
         var accumulator = RealtimeTranscriptAccumulator(
-            committedText: "And that's really kind of\n\nwhat it came down to.",
+            committedText: committed,
             partialText: "Uh I didn't really feel a lot of passion for the things that I was doing and that is true"
         )
 
-        let result = accumulator.append(
-            """
-            Uh, I didn't really feel a lot of passion for the things that I was doing, and that is true at Google.
-            """,
-            afterLongSilence: true
-        )
+        let result = accumulator.append(revised, afterLongSilence: true)
 
-        #expect(result == """
-        And that's really kind of
-
-        what it came down to.
-
-        Uh, I didn't really feel a lot of passion for the things that I was doing, and that is true at Google.
-        """)
-        #expect(accumulator.committedText == "And that's really kind of\n\nwhat it came down to.")
-        #expect(accumulator.partialText == """
-        Uh, I didn't really feel a lot of passion for the things that I was doing, and that is true at Google.
-        """)
-    }
-
-    @Test("Splits Chinese cumulative partial recognition after long silence")
-    func splitsChineseCumulativePartialRecognitionAfterLongSilence() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "绿色地冰先生", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "绿色地冰先生也许我的一", confidence: 0.5, state: .partial),
-            afterLongSilence: true
-        )
-
-        #expect(result == "绿色地冰先生\n\n也许我的一")
-        #expect(accumulator.committedText == "绿色地冰先生")
-        #expect(accumulator.partialText == "也许我的一")
+        #expect(result == "\(committed)\n\n\(revised)")
+        #expect(accumulator.committedText == committed)
+        #expect(accumulator.partialText == revised)
     }
 
     @Test("Final recognition after long silence does not duplicate the partial")
     func finalRecognitionAfterLongSilenceDoesNotDuplicatePartial() {
         var accumulator = RealtimeTranscriptAccumulator()
 
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "hello", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.9, state: .final),
-            afterLongSilence: true
-        )
+        accumulator.recognize("hello", .partial)
+        let result = accumulator.recognize("hello world", .final, confidence: 0.9, afterLongSilence: true)
 
         #expect(result == "hello world")
         #expect(accumulator.committedText == "hello world")
@@ -189,18 +133,9 @@ struct RealtimeTranscriptAccumulatorTests {
     func finalCumulativeSnapshotsReplacePreviousCommittedSegment() {
         var accumulator = RealtimeTranscriptAccumulator()
 
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "who", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        let second = accumulator.append(
-            RealtimeRecognitionResult(text: "who was", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        let third = accumulator.append(
-            RealtimeRecognitionResult(text: "who was walking", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("who", .final)
+        let second = accumulator.recognize("who was", .final)
+        let third = accumulator.recognize("who was walking", .final)
 
         #expect(second == "who was")
         #expect(third == "who was walking")
@@ -211,19 +146,9 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Final cumulative snapshot replaces committed segment after matching partial")
     func finalCumulativeSnapshotReplacesCommittedSegmentAfterMatchingPartial() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may Twitter", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may Twitter", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("I I may", .final)
+        accumulator.recognize("I I may Twitter", .partial)
+        let result = accumulator.recognize("I I may Twitter", .final)
 
         #expect(result == "I I may Twitter")
         #expect(accumulator.committedText == "I I may Twitter")
@@ -234,18 +159,9 @@ struct RealtimeTranscriptAccumulatorTests {
     func partialCumulativeSnapshotReplacesPreviousCommittedSegment() {
         var accumulator = RealtimeTranscriptAccumulator()
 
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "巴西", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        let partial = accumulator.append(
-            RealtimeRecognitionResult(text: "巴西原", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let final = accumulator.append(
-            RealtimeRecognitionResult(text: "巴西原", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("巴西", .final)
+        let partial = accumulator.recognize("巴西原", .partial)
+        let final = accumulator.recognize("巴西原", .final)
 
         #expect(partial == "巴西原")
         #expect(final == "巴西原")
@@ -256,19 +172,9 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Final cumulative snapshot keeps unfinished partial suffix")
     func finalCumulativeSnapshotKeepsUnfinishedPartialSuffix() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may Twitter Where", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may Twitter Where here technical", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "I I may Twitter Where here", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("I I may Twitter Where", .final)
+        accumulator.recognize("I I may Twitter Where here technical", .partial)
+        let result = accumulator.recognize("I I may Twitter Where here", .final)
 
         #expect(result == "I I may Twitter Where here\n\ntechnical")
         #expect(accumulator.committedText == "I I may Twitter Where here")
@@ -278,83 +184,46 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Azure cumulative snapshots keep committed prefix and pending suffix")
     func azureCumulativeSnapshotsKeepCommittedPrefixAndPendingSuffix() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "已经 everyone", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "已经", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        let partial = accumulator.append(
-            RealtimeRecognitionResult(text: "已经 everyone is", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "已经 everyone", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        let final = accumulator.append(
-            RealtimeRecognitionResult(text: "已经 everyone is by", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-
+        accumulator.recognize("已经 everyone", .partial)
+        accumulator.recognize("已经", .final)
+        let partial = accumulator.recognize("已经 everyone is", .partial)
+        accumulator.recognize("已经 everyone", .final)
+        let final = accumulator.recognize("已经 everyone is by", .final)
         #expect(partial == "已经\n\neveryone is")
         #expect(final == "已经 everyone is by")
         #expect(accumulator.committedText == "已经 everyone is by")
         #expect(accumulator.partialText.isEmpty)
     }
 
-    @Test("Commits previous partial after long silence")
-    func commitsAfterLongSilence() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("hello world", afterLongSilence: false)
-        let result = accumulator.append("good morning", afterLongSilence: true)
-
-        #expect(result == "hello world\n\ngood morning")
-        #expect(accumulator.visibleText == "hello world\n\ngood morning")
+    @Test("Commits previous partial after long silence or when recognition starts a new phrase")
+    func commitsPreviousPartialOnNewPhrase() {
+        for afterLongSilence in [true, false] {
+            var accumulator = RealtimeTranscriptAccumulator()
+            accumulator.append("hello world", afterLongSilence: false)
+            let result = accumulator.append("good morning", afterLongSilence: afterLongSilence)
+            #expect(result == "hello world\n\ngood morning", "afterLongSilence: \(afterLongSilence)")
+            #expect(accumulator.visibleText == "hello world\n\ngood morning", "afterLongSilence: \(afterLongSilence)")
+        }
     }
 
-    @Test("Commits previous partial when recognition starts a new phrase")
-    func commitsWhenRecognitionStartsNewPhrase() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("hello world", afterLongSilence: false)
-        let result = accumulator.append("good morning", afterLongSilence: false)
-
-        #expect(result == "hello world\n\ngood morning")
-        #expect(accumulator.visibleText == "hello world\n\ngood morning")
-    }
-
-    @Test("Replaces case-only recognition revisions without duplicating the sentence")
-    func replacesCaseOnlyRecognitionRevisions() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("where is it?", afterLongSilence: false)
-        let result = accumulator.append("Where is it?", afterLongSilence: false)
-
-        #expect(result == "Where is it?")
-        #expect(accumulator.visibleText == "Where is it?")
-    }
-
-    @Test("Replaces same-sentence recognition corrections without duplicating the sentence")
+    @Test("Replaces case-only and same-sentence recognition corrections without duplicating the sentence")
     func replacesSameSentenceRecognitionCorrections() {
-        var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("This is the Sec sauce.", afterLongSilence: false)
-        let result = accumulator.append("This is the secret sauce.", afterLongSilence: false)
-
-        #expect(result == "This is the secret sauce.")
-        #expect(accumulator.visibleText == "This is the secret sauce.")
+        for (first, revised) in [
+            ("where is it?", "Where is it?"),
+            ("This is the Sec sauce.", "This is the secret sauce."),
+        ] {
+            var accumulator = RealtimeTranscriptAccumulator()
+            accumulator.append(first, afterLongSilence: false)
+            let result = accumulator.append(revised, afterLongSilence: false)
+            #expect(result == revised)
+            #expect(accumulator.visibleText == revised)
+        }
     }
 
     @Test("Keeps short Chinese recognition revisions in the same partial sentence")
     func keepsShortChineseRecognitionRevisionsInSamePartialSentence() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("绿色地冰线", afterLongSilence: false)
+        accumulator.append("绿色地冰线", afterLongSilence: false)
         let result = accumulator.append("绿色地冰先生", afterLongSilence: false)
 
         #expect(result == "绿色地冰先生")
@@ -365,25 +234,18 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Keeps Chinese realtime revisions in one sentence until final recognition")
     func keepsChineseRealtimeRevisionsInOneSentenceUntilFinalRecognition() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        func appendPartial(_ text: String) {
-            _ = accumulator.append(
-                RealtimeRecognitionResult(text: text, confidence: 0.5, state: .partial),
-                afterLongSilence: false
-            )
+        for partial in [
+            "绿色地冰线",
+            "绿色地冰先生",
+            "绿色地平先生我",
+            "绿色地平先生我专",
+            "绿色地平先生我穿着",
+            "绿色地平先生我穿着这次",
+            "绿色地平先生我穿着这次堕落",
+        ] {
+            accumulator.recognize(partial, .partial)
         }
-
-        appendPartial("绿色地冰线")
-        appendPartial("绿色地冰先生")
-        appendPartial("绿色地平先生我")
-        appendPartial("绿色地平先生我专")
-        appendPartial("绿色地平先生我穿着")
-        appendPartial("绿色地平先生我穿着这次")
-        appendPartial("绿色地平先生我穿着这次堕落")
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "绿色地冰先生我穿着这次堕落", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
+        let result = accumulator.recognize("绿色地冰先生我穿着这次堕落", .final, confidence: 0.9)
 
         #expect(result == "绿色地冰先生我穿着这次堕落")
         #expect(accumulator.committedText == "绿色地冰先生我穿着这次堕落")
@@ -393,15 +255,8 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Final Chinese cumulative snapshots replace the previous committed segment")
     func finalChineseCumulativeSnapshotsReplacePreviousCommittedSegment() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "绿色地平先生我穿着这次堕落", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
-        let result = accumulator.append(
-            RealtimeRecognitionResult(text: "绿色地冰先生我穿着这次堕落", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("绿色地平先生我穿着这次堕落", .final, confidence: 0.9)
+        let result = accumulator.recognize("绿色地冰先生我穿着这次堕落", .final, confidence: 0.9)
 
         #expect(result == "绿色地冰先生我穿着这次堕落")
         #expect(accumulator.committedText == "绿色地冰先生我穿着这次堕落")
@@ -411,8 +266,7 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Commits unrelated Chinese partial recognition as a new phrase")
     func commitsUnrelatedChinesePartialRecognitionAsNewPhrase() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("绿色地冰先生", afterLongSilence: false)
+        accumulator.append("绿色地冰先生", afterLongSilence: false)
         let result = accumulator.append("也许我的一", afterLongSilence: false)
 
         #expect(result == "绿色地冰先生\n\n也许我的一")
@@ -423,9 +277,7 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Keeps partial recognition out of translation source")
     func keepsPartialRecognitionOutOfTranslationSource() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("I think this works. However I am not done", afterLongSilence: false)
-
+        accumulator.append("I think this works. However I am not done", afterLongSilence: false)
         #expect(accumulator.translationSourceText.isEmpty)
         #expect(accumulator.pendingSentenceText == "I think this works. However I am not done")
     }
@@ -433,10 +285,8 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Treats committed text as translation source after silence")
     func treatsCommittedTextAsTranslationSourceAfterSilence() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("hello world", afterLongSilence: false)
-        _ = accumulator.append("good morning", afterLongSilence: true)
-
+        accumulator.append("hello world", afterLongSilence: false)
+        accumulator.append("good morning", afterLongSilence: true)
         #expect(accumulator.translationSourceText == "hello world")
         #expect(accumulator.pendingSentenceText == "good morning")
     }
@@ -444,8 +294,7 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Commits current partial when silence closes sentence")
     func commitsCurrentPartialWhenSilenceClosesSentence() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append("hello world", afterLongSilence: false)
+        accumulator.append("hello world", afterLongSilence: false)
         let result = accumulator.commitPartial()
 
         #expect(result == "hello world")
@@ -456,19 +305,11 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Final recognition commits text while partial recognition remains pending")
     func finalRecognitionCommitsTextWhilePartialRecognitionRemainsPending() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "hello wor", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
+        accumulator.recognize("hello wor", .partial)
         #expect(accumulator.visibleText == "hello wor")
         #expect(accumulator.committedText.isEmpty)
         #expect(accumulator.partialText == "hello wor")
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
+        accumulator.recognize("hello world", .final, confidence: 0.9)
         #expect(accumulator.visibleText == "hello world")
         #expect(accumulator.committedText == "hello world")
         #expect(accumulator.partialText.isEmpty)
@@ -477,20 +318,9 @@ struct RealtimeTranscriptAccumulatorTests {
     @Test("Final that adds fillers around the volatile words replaces them")
     func finalWithFillerReplacesVolatileWords() {
         var accumulator = RealtimeTranscriptAccumulator()
-
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "Earlier sentence.", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "specifically", confidence: 0.5, state: .partial),
-            afterLongSilence: false
-        )
-        _ = accumulator.append(
-            RealtimeRecognitionResult(text: "Uh, specifically.", confidence: 0.5, state: .final),
-            afterLongSilence: false
-        )
-
+        accumulator.recognize("Earlier sentence.", .final)
+        accumulator.recognize("specifically", .partial)
+        accumulator.recognize("Uh, specifically.", .final)
         #expect(accumulator.committedText == "Earlier sentence.\n\nUh, specifically.")
         #expect(accumulator.partialText.isEmpty)
     }

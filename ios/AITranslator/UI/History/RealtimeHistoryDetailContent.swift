@@ -587,13 +587,7 @@ struct RealtimeHistoryDetailContent: View {
                displayTracks.count > 1
             {
                 compareTracks
-            } else if selectedTrack?.segments.isEmpty != false {
-                #if os(macOS) && arch(arm64)
-                    if reconstructionProgress == nil {
-                        emptyCaptionPrompt
-                    }
-                #endif
-            } else {
+            } else if selectedTrack?.segments.isEmpty == false {
                 transcriptList
             }
         #endif
@@ -713,7 +707,7 @@ struct RealtimeHistoryDetailContent: View {
     }
 
     private func trackHeader(_ track: RealtimeHistoryTrack) -> some View {
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(versionTitle(for: track))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(colors.textPrimary)
@@ -981,25 +975,21 @@ struct RealtimeHistoryDetailContent: View {
         for track: RealtimeHistoryTrack,
         dominant: [String]?
     ) -> [String: String] {
-        if let dominantSpeakers = dominant {
-            var names: [String: String] = [:]
-            for (index, speakerID) in dominantSpeakers.enumerated() {
-                names[speakerID] = defaultSpeakerName(for: index)
+        let orderedSpeakerIDs: [String]
+        if let dominant {
+            orderedSpeakerIDs = dominant
+        } else {
+            guard track.recognitionModelID == mossRealtimeHistoryModelID else { return [:] }
+            var durationBySpeaker: [String: TimeInterval] = [:]
+            for segment in track.segments {
+                guard let speakerID = segment.speakerID else { continue }
+                let groupedSpeakerID = track.conversationSpeakerID(for: speakerID)
+                durationBySpeaker[groupedSpeakerID, default: 0] += max(segment.duration, 0)
             }
-            return names
+            orderedSpeakerIDs = durationBySpeaker.sorted {
+                $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
+            }.map(\.key)
         }
-        guard track.recognitionModelID == mossRealtimeHistoryModelID else {
-            return [:]
-        }
-        var durationBySpeaker: [String: TimeInterval] = [:]
-        for segment in track.segments {
-            guard let speakerID = segment.speakerID else { continue }
-            let groupedSpeakerID = track.conversationSpeakerID(for: speakerID)
-            durationBySpeaker[groupedSpeakerID, default: 0] += max(segment.duration, 0)
-        }
-        let orderedSpeakerIDs = durationBySpeaker.sorted {
-            $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
-        }.map(\.key)
         var names: [String: String] = [:]
         for (index, speakerID) in orderedSpeakerIDs.enumerated() {
             names[speakerID] = defaultSpeakerName(for: index)
@@ -1305,22 +1295,17 @@ private struct RealtimeTranscriptRow: View {
     }
 
     private var timestampButton: some View {
-        Group {
+        Button {
             if let onRenameSpeaker {
-                Button(action: onRenameSpeaker) {
-                    sideLabelText
-                }
-                .buttonStyle(.plain)
+                onRenameSpeaker()
             } else {
-                Button {
-                    onSeek?(segment.offset)
-                } label: {
-                    sideLabelText
-                }
-                .buttonStyle(.plain)
-                .disabled(onSeek == nil)
+                onSeek?(segment.offset)
             }
+        } label: {
+            sideLabelText
         }
+        .buttonStyle(.plain)
+        .disabled(onRenameSpeaker == nil && onSeek == nil)
         .accessibilityLabel(onRenameSpeaker == nil ? "Seek" : "Rename Speaker")
     }
 

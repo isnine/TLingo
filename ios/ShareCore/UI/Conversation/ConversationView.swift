@@ -5,7 +5,6 @@ import SwiftUI
 /// When `onBack` is provided, shows a chevron-left back button in the header (push-style).
 /// When only `onDismiss` is provided, shows an xmark close button (panel-style).
 public struct ConversationContentView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var entitlement = Entitlement.shared
     @StateObject private var viewModel: ConversationViewModel
     @State private var showPremiumModelAlert = false
@@ -163,18 +162,17 @@ public struct ConversationContentView: View {
             canSend: viewModel.canSend,
             availableModels: viewModel.availableModels,
             images: viewModel.attachedImages,
-            onRemoveImage: { id in viewModel.removeImage(id: id) },
+            onRemoveImage: { viewModel.removeImage(id: $0) },
             onAddImages: viewModel.action.allowsImageInput ? { platformImages in
                 for image in platformImages {
                     #if os(macOS)
-                        if let attachment = ImageAttachment.from(nsImage: image) {
-                            viewModel.addImage(attachment)
-                        }
+                        let attachment = ImageAttachment.from(nsImage: image)
                     #else
-                        if let attachment = ImageAttachment.from(uiImage: image) {
-                            viewModel.addImage(attachment)
-                        }
+                        let attachment = ImageAttachment.from(uiImage: image)
                     #endif
+                    if let attachment {
+                        viewModel.addImage(attachment)
+                    }
                 }
             } : nil,
             onRequiresPro: onPremiumRequired,
@@ -201,9 +199,7 @@ public struct ConversationContentView: View {
     private var header: some View {
         HStack(spacing: 8) {
             if let onBack {
-                Button {
-                    onBack()
-                } label: {
+                Button(action: onBack) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(colors.accent)
@@ -220,9 +216,7 @@ public struct ConversationContentView: View {
             Spacer()
 
             if let onDismiss {
-                Button {
-                    onDismiss()
-                } label: {
+                Button(action: onDismiss) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
                         .foregroundStyle(colors.textSecondary)

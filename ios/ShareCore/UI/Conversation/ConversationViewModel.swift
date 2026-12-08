@@ -106,8 +106,7 @@ public final class ConversationViewModel: ObservableObject {
             let selectableModels = availableModels.filter { isPro || !$0.isPremium }
             guard selectableModels.count > 1 else { return }
             if let currentIndex = selectableModels.firstIndex(where: { $0.id == model.id }) {
-                let nextIndex = (currentIndex + 1) % selectableModels.count
-                model = selectableModels[nextIndex]
+                model = selectableModels[(currentIndex + 1) % selectableModels.count]
             } else if let first = selectableModels.first {
                 model = first
             }
@@ -162,7 +161,7 @@ public final class ConversationViewModel: ObservableObject {
                     LLMRequestPayload.Message(
                         role: msg.role,
                         text: msg.content,
-                        imageDataURLs: msg.images.map { $0.base64DataURL }
+                        imageDataURLs: msg.images.map(\.base64DataURL)
                     )
                 }
 
@@ -203,19 +202,10 @@ public final class ConversationViewModel: ObservableObject {
         let sourceText = activeRequestSourceText ?? messages.last(where: { $0.role == "user" })?.content ?? ""
         let startedAt = activeRequestStartedAt ?? Date()
         let partialContent = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
-        var assistantMessage: ChatMessage?
-        if !partialContent.isEmpty {
-            let partialReasoning = streamingReasoningText.trimmingCharacters(in: .whitespacesAndNewlines)
-            assistantMessage = ChatMessage(
-                role: "assistant",
-                content: partialContent,
-                reasoning: partialReasoning.isEmpty ? nil : partialReasoning
-            )
-        }
-
+        let partialReasoning = streamingReasoningText.trimmingCharacters(in: .whitespacesAndNewlines)
         finishStreaming()
-        if let assistantMessage {
-            messages.append(assistantMessage)
+        if !partialContent.isEmpty {
+            messages.append(Self.assistantMessage(content: partialContent, reasoning: partialReasoning))
         }
         saveConversationResult(
             sourceText: sourceText,
@@ -275,18 +265,17 @@ public final class ConversationViewModel: ObservableObject {
             // stopStreaming() already appended and saved the partial reply.
             guard !Task.isCancelled else { return }
         }
-        let assistantMessage = ChatMessage(
-            role: "assistant",
-            content: response.content,
-            reasoning: response.reasoning.isEmpty ? nil : response.reasoning
-        )
         finishStreaming()
-        messages.append(assistantMessage)
+        messages.append(Self.assistantMessage(content: response.content, reasoning: response.reasoning))
         saveConversationResult(
             sourceText: sourceText,
             resultText: response.content,
             startedAt: startedAt
         )
+    }
+
+    private static func assistantMessage(content: String, reasoning: String) -> ChatMessage {
+        ChatMessage(role: "assistant", content: content, reasoning: reasoning.isEmpty ? nil : reasoning)
     }
 
     private func saveConversationResult(

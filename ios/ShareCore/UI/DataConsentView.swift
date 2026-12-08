@@ -9,7 +9,6 @@ import SwiftUI
 
 /// A compact consent dialog shown before the first translation request.
 public struct DataConsentView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     private let onAccept: () -> Void

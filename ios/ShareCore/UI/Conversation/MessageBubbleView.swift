@@ -3,7 +3,6 @@ import SwiftUI
 
 /// Displays system context, user bubbles, and transparent assistant responses.
 public struct MessageBubbleView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var ttsService = TTSPreviewService.shared
     @State private var isSystemExpanded: Bool = false
 
@@ -121,7 +120,6 @@ public struct MessageBubbleView: View {
 
 /// Streaming assistant text rendered on the conversation background.
 public struct StreamingBubbleView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var fontLibrary = ResultFontLibrary.shared
 
     let reasoningText: String
@@ -180,7 +178,6 @@ public struct StreamingBubbleView: View {
 }
 
 private struct ThinkingDisclosureView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isExpanded: Bool
 
     let text: String

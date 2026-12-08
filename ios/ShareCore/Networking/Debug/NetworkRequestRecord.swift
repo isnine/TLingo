@@ -74,32 +74,19 @@ public struct NetworkRequestRecord: Identifiable, Codable, Sendable {
 public extension NetworkRequestRecord {
     /// Short path component for list display (e.g. "/gpt-4o/chat/completions")
     var urlPath: String {
-        guard let components = URLComponents(string: url) else { return url }
-        return components.path
+        URLComponents(string: url)?.path ?? url
     }
 
-    var requestBodyString: String? {
-        guard let data = requestBody else { return nil }
-        return prettyJSON(data) ?? String(data: data, encoding: .utf8)
-    }
-
-    var responseBodyString: String? {
-        guard let data = responseBody else { return nil }
-        return prettyJSON(data) ?? String(data: data, encoding: .utf8)
-    }
+    var requestBodyString: String? { requestBody.flatMap(bodyString) }
+    var responseBodyString: String? { responseBody.flatMap(bodyString) }
 
     var formattedLatency: String {
         guard let latency else { return "—" }
-        if latency < 1 {
-            return String(format: "%.0f ms", latency * 1000)
-        }
-        return String(format: "%.2f s", latency)
+        return latency < 1 ? String(format: "%.0f ms", latency * 1000) : String(format: "%.2f s", latency)
     }
 
     var statusColor: StatusColor {
-        if errorDescription != nil {
-            return .serverError
-        }
+        guard errorDescription == nil else { return .serverError }
         guard let code = statusCode else { return .unknown }
         switch code {
         case 200 ..< 300: return .success
@@ -113,11 +100,11 @@ public extension NetworkRequestRecord {
         case success, clientError, serverError, unknown
     }
 
-    private func prettyJSON(_ data: Data) -> String? {
+    private func bodyString(_ data: Data) -> String? {
         guard let json = try? JSONSerialization.jsonObject(with: data),
               let pretty = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]),
               let string = String(data: pretty, encoding: .utf8)
-        else { return nil }
+        else { return String(data: data, encoding: .utf8) }
         return string
     }
 }
@@ -126,9 +113,7 @@ extension NetworkRequestRecord {
     static let bodyCaptureLimit = 64 * 1024
 
     var outcome: String {
-        if errorDescription != nil {
-            return "Network error"
-        }
+        guard errorDescription == nil else { return "Network error" }
         guard let statusCode else { return "No response" }
         return (200 ..< 300).contains(statusCode) ? "HTTP success" : "HTTP error"
     }
@@ -158,9 +143,7 @@ extension NetworkRequestRecord {
             return FeedbackLogSanitizer.sanitizeBody(data).map { Data($0.utf8) }
         }
         guard let text = String(data: data, encoding: .utf8) else { return Data("<binary body omitted>".utf8) }
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") ||
-            text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[")
-        {
+        if text.whitespaceTrimmed.hasPrefix("{") || text.whitespaceTrimmed.hasPrefix("[") {
             return Data("<incomplete JSON body omitted>".utf8)
         }
         let lines = text.components(separatedBy: "\n").map { line -> String in

@@ -38,17 +38,17 @@ public struct SnapshotLocaleConfiguration {
     }
 }
 
-public struct SnapshotChatMessageFixture {
+public struct SnapshotChatMessageFixture: Decodable {
     public let role: String
     public let content: String
 }
 
-public struct SnapshotMacRealtimeSegmentFixture {
+public struct SnapshotMacRealtimeSegmentFixture: Decodable {
     public let source: String
     public let translation: String
 }
 
-public struct SnapshotMacRealtimeLaneFixture {
+public struct SnapshotMacRealtimeLaneFixture: Decodable {
     public let recognitionModelID: String
     public let translationProviderID: String
     public let segments: [SnapshotMacRealtimeSegmentFixture]
@@ -56,11 +56,11 @@ public struct SnapshotMacRealtimeLaneFixture {
     public let pendingTranslation: String
 }
 
-public struct SnapshotMacConversationFixture {
+public struct SnapshotMacConversationFixture: Decodable {
     public let messages: [SnapshotChatMessageFixture]
 }
 
-public struct SnapshotMacHistoryFixture {
+public struct SnapshotMacHistoryFixture: Decodable {
     public let sourceText: String
     public let actionName: String
     public let targetLanguage: String
@@ -72,7 +72,7 @@ public struct SnapshotMacHistoryFixture {
     public let sidebarRecords: [SnapshotMacHistoryRecordFixture]
 }
 
-public struct SnapshotMacHistoryRecordFixture {
+public struct SnapshotMacHistoryRecordFixture: Decodable {
     public let kind: String
     public let sourceText: String
     public let actionName: String
@@ -82,7 +82,7 @@ public struct SnapshotMacHistoryRecordFixture {
     public let resultText: String
 }
 
-public struct SnapshotMacSceneConfiguration {
+public struct SnapshotMacSceneConfiguration: Decodable {
     public let realtimeLanes: [SnapshotMacRealtimeLaneFixture]
     public let conversation: SnapshotMacConversationFixture
     public let history: SnapshotMacHistoryFixture
@@ -102,7 +102,7 @@ public enum SnapshotLocaleCatalog {
         guard let scenes = document.macScenes[id] else {
             preconditionFailure("Missing macOS snapshot scenes for \(id)")
         }
-        return scenes.configuration
+        return scenes
     }
 
     public static func current(
@@ -182,120 +182,90 @@ public enum SnapshotLocaleCatalog {
             guard let locale = document.locales[id] else {
                 throw SnapshotCatalogError.missingLocale(id)
             }
-            let actualModels = Set(locale.translations.keys)
-            guard actualModels == expectedModels else {
-                throw SnapshotCatalogError.invalidModels(
-                    locale: id,
-                    missing: Array(expectedModels.subtracting(actualModels)).sorted(),
-                    unexpected: Array(actualModels.subtracting(expectedModels)).sorted()
-                )
-            }
-            guard locale.translations.values.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            try validateModels(Set(locale.translations.keys), expected: expectedModels, locale: id)
+            guard !locale.translations.values.contains(where: isBlank) else {
                 throw SnapshotCatalogError.emptyTranslation(id)
             }
             guard Set(locale.translations.values).count == expectedModels.count else {
                 throw SnapshotCatalogError.duplicateTranslations(id)
             }
             if let extensionTranslations = locale.extensionTranslations {
-                guard Set(extensionTranslations.keys) == expectedModels else {
-                    throw SnapshotCatalogError.invalidModels(
-                        locale: "\(id)/extension",
-                        missing: Array(expectedModels.subtracting(extensionTranslations.keys)).sorted(),
-                        unexpected: Array(Set(extensionTranslations.keys).subtracting(expectedModels)).sorted()
-                    )
-                }
-                guard extensionTranslations.values.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+                let extensionID = "\(id)/extension"
+                try validateModels(Set(extensionTranslations.keys), expected: expectedModels, locale: extensionID)
+                guard !extensionTranslations.values.contains(where: isBlank),
                       Set(extensionTranslations.values).count == expectedModels.count
                 else {
-                    throw SnapshotCatalogError.duplicateTranslations("\(id)/extension")
+                    throw SnapshotCatalogError.duplicateTranslations(extensionID)
                 }
-                for translation in extensionTranslations.values {
-                    guard (locale.extensionRequiredTerms ?? []).allSatisfy({ translation.contains($0) }) else {
-                        throw SnapshotCatalogError.missingRequiredTerm(
-                            locale: "\(id)/extension",
-                            translation: translation
-                        )
-                    }
-                    guard (locale.extensionRequiredConcepts ?? []).allSatisfy({ alternatives in
-                        alternatives.contains(where: translation.contains)
-                    }) else {
-                        throw SnapshotCatalogError.missingRequiredConcept(
-                            locale: "\(id)/extension",
-                            translation: translation
-                        )
-                    }
-                }
+                try validateRequired(
+                    terms: locale.extensionRequiredTerms ?? [],
+                    concepts: locale.extensionRequiredConcepts ?? [],
+                    in: extensionTranslations.values,
+                    locale: extensionID
+                )
             }
-            guard !locale.grammarExplanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard !isBlank(locale.grammarExplanation) else {
                 throw SnapshotCatalogError.emptyGrammarExplanation(id)
             }
             guard locale.realtimeTranslations.count == 3,
-                  locale.realtimeTranslations.allSatisfy({
-                      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  })
+                  !locale.realtimeTranslations.contains(where: isBlank)
             else {
                 throw SnapshotCatalogError.invalidRealtimeTranslations(id)
             }
-            for translation in locale.translations.values {
-                guard locale.requiredTerms.allSatisfy({ translation.contains($0) }) else {
-                    throw SnapshotCatalogError.missingRequiredTerm(locale: id, translation: translation)
-                }
-                guard locale.requiredConcepts.allSatisfy({ alternatives in
-                    alternatives.contains(where: translation.contains)
-                }) else {
-                    throw SnapshotCatalogError.missingRequiredConcept(locale: id, translation: translation)
-                }
+            try validateRequired(
+                terms: locale.requiredTerms,
+                concepts: locale.requiredConcepts,
+                in: locale.translations.values,
+                locale: id
+            )
+        }
+    }
+
+    private static func isBlank(_ text: String) -> Bool {
+        text.whitespaceTrimmed.isEmpty
+    }
+
+    private static func validateModels(_ actual: Set<String>, expected: Set<String>, locale: String) throws {
+        guard actual == expected else {
+            throw SnapshotCatalogError.invalidModels(
+                locale: locale,
+                missing: expected.subtracting(actual).sorted(),
+                unexpected: actual.subtracting(expected).sorted()
+            )
+        }
+    }
+
+    private static func validateRequired(
+        terms: [String],
+        concepts: [[String]],
+        in translations: Dictionary<String, String>.Values,
+        locale: String
+    ) throws {
+        for translation in translations {
+            guard terms.allSatisfy(translation.contains) else {
+                throw SnapshotCatalogError.missingRequiredTerm(locale: locale, translation: translation)
+            }
+            guard concepts.allSatisfy({ $0.contains(where: translation.contains) }) else {
+                throw SnapshotCatalogError.missingRequiredConcept(locale: locale, translation: translation)
             }
         }
     }
 
-    private static func validateMacScenes(
-        _ scenes: SnapshotMacSceneFixture,
-        locale: String
-    ) throws {
-        let expectedLanes = if locale == "ms" {
-            [
-                (
-                    RecognitionModelDescriptor.appleSpeech.id,
-                    RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-                ),
-                (
-                    RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-                ),
-                (
-                    RecognitionModelDescriptor.nemotronStreaming560.id,
-                    RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-                ),
-            ]
-        } else {
-            [
-                (RecognitionModelDescriptor.appleSpeech.id, RealtimeTranslationProvider.appleTranslator.rawValue),
-                (
-                    RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-                ),
-                (
-                    RecognitionModelDescriptor.nemotronStreaming560.id,
-                    RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-                ),
-            ]
-        }
-        let actualLanes = scenes.realtimeLanes.map {
-            ($0.recognitionModelID, $0.translationProviderID)
-        }
-        guard actualLanes.elementsEqual(expectedLanes, by: {
-            $0.0 == $1.0 && $0.1 == $1.1
-        }) else {
-            throw SnapshotCatalogError.invalidMacRealtimeLanes(locale)
-        }
-        guard scenes.realtimeLanes.allSatisfy({
-            !$0.segments.isEmpty &&
-                $0.segments.allSatisfy {
-                    !$0.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                        !$0.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                }
-        }) else {
+    private static func validateMacScenes(_ scenes: SnapshotMacSceneConfiguration, locale: String) throws {
+        let realtime = RealtimeTranslationProvider.appleTranslationRealtime.rawValue
+        let firstProvider = locale == "ms" ? realtime : RealtimeTranslationProvider.appleTranslator.rawValue
+        let expectedLanes = [
+            (RecognitionModelDescriptor.appleSpeech.id, firstProvider),
+            (RecognitionModelDescriptor.nemotronStreaming1120.id, realtime),
+            (RecognitionModelDescriptor.nemotronStreaming560.id, realtime),
+        ]
+        let actualLanes = scenes.realtimeLanes.map { ($0.recognitionModelID, $0.translationProviderID) }
+        guard actualLanes.elementsEqual(expectedLanes, by: { $0.0 == $1.0 && $0.1 == $1.1 }),
+              scenes.realtimeLanes.allSatisfy({
+                  !$0.segments.isEmpty &&
+                      $0.segments.allSatisfy { !isBlank($0.source) && !isBlank($0.translation) }
+              })
+        else {
             throw SnapshotCatalogError.invalidMacRealtimeLanes(locale)
         }
         guard scenes.conversation.messages.contains(where: { $0.role == "user" }),
@@ -303,34 +273,27 @@ public enum SnapshotLocaleCatalog {
         else {
             throw SnapshotCatalogError.invalidMacConversation(locale)
         }
-        guard !scenes.history.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !scenes.history.resultText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !scenes.history.annotation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !scenes.history.sidebarRecords.isEmpty,
-              scenes.history.sidebarRecords.allSatisfy({
-                  !$0.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                      !$0.resultText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-              }),
-              scenes.history.chatMessages.contains(where: { $0.role == "user" }),
-              scenes.history.chatMessages.contains(where: { $0.role == "assistant" })
+        let history = scenes.history
+        guard !isBlank(history.sourceText),
+              !isBlank(history.resultText),
+              !isBlank(history.annotation),
+              !history.sidebarRecords.isEmpty,
+              history.sidebarRecords.allSatisfy({ !isBlank($0.sourceText) && !isBlank($0.resultText) }),
+              history.chatMessages.contains(where: { $0.role == "user" }),
+              history.chatMessages.contains(where: { $0.role == "assistant" })
         else {
             throw SnapshotCatalogError.invalidMacHistory(locale)
         }
     }
 
     private static let document: SnapshotCatalogDocument = {
-        let bundles = [
-            Bundle(for: SnapshotBundleToken.self),
-            Bundle.main,
-        ]
-        for bundle in bundles {
-            guard let url = bundle.url(forResource: "SnapshotTranslations", withExtension: "json"),
-                  let data = try? Data(contentsOf: url),
-                  let decoded = try? JSONDecoder().decode(SnapshotCatalogDocument.self, from: data)
-            else {
-                continue
+        for bundle in [Bundle(for: SnapshotBundleToken.self), Bundle.main] {
+            if let url = bundle.url(forResource: "SnapshotTranslations", withExtension: "json"),
+               let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode(SnapshotCatalogDocument.self, from: data)
+            {
+                return decoded
             }
-            return decoded
         }
         preconditionFailure("SnapshotTranslations.json is missing from the app bundle")
     }()
@@ -363,7 +326,7 @@ private struct SnapshotCatalogDocument: Decodable {
     let modelOrder: [String]
     let localeOrder: [String]
     let grammar: SnapshotGrammarFixture
-    let macScenes: [String: SnapshotMacSceneFixture]
+    let macScenes: [String: SnapshotMacSceneConfiguration]
     let locales: [String: SnapshotLocaleFixture]
 }
 
@@ -389,110 +352,4 @@ private struct SnapshotLocaleFixture: Decodable {
     let extensionRequiredConcepts: [[String]]?
     let translations: [String: String]
     let extensionTranslations: [String: String]?
-}
-
-private struct SnapshotChatMessageDocument: Decodable {
-    let role: String
-    let content: String
-
-    var fixture: SnapshotChatMessageFixture {
-        SnapshotChatMessageFixture(role: role, content: content)
-    }
-}
-
-private struct SnapshotMacRealtimeSegmentDocument: Decodable {
-    let source: String
-    let translation: String
-
-    var fixture: SnapshotMacRealtimeSegmentFixture {
-        SnapshotMacRealtimeSegmentFixture(source: source, translation: translation)
-    }
-}
-
-private struct SnapshotMacRealtimeLaneDocument: Decodable {
-    let recognitionModelID: String
-    let translationProviderID: String
-    let segments: [SnapshotMacRealtimeSegmentDocument]
-    let pendingSource: String
-    let pendingTranslation: String
-
-    var fixture: SnapshotMacRealtimeLaneFixture {
-        SnapshotMacRealtimeLaneFixture(
-            recognitionModelID: recognitionModelID,
-            translationProviderID: translationProviderID,
-            segments: segments.map(\.fixture),
-            pendingSource: pendingSource,
-            pendingTranslation: pendingTranslation
-        )
-    }
-}
-
-private struct SnapshotMacConversationDocument: Decodable {
-    let messages: [SnapshotChatMessageDocument]
-
-    var fixture: SnapshotMacConversationFixture {
-        SnapshotMacConversationFixture(messages: messages.map(\.fixture))
-    }
-}
-
-private struct SnapshotMacHistoryDocument: Decodable {
-    let sourceText: String
-    let actionName: String
-    let targetLanguage: String
-    let modelID: String
-    let modelDisplayName: String
-    let resultText: String
-    let annotation: String
-    let chatMessages: [SnapshotChatMessageDocument]
-    let sidebarRecords: [SnapshotMacHistoryRecordDocument]
-
-    var fixture: SnapshotMacHistoryFixture {
-        SnapshotMacHistoryFixture(
-            sourceText: sourceText,
-            actionName: actionName,
-            targetLanguage: targetLanguage,
-            modelID: modelID,
-            modelDisplayName: modelDisplayName,
-            resultText: resultText,
-            annotation: annotation,
-            chatMessages: chatMessages.map(\.fixture),
-            sidebarRecords: sidebarRecords.map(\.fixture)
-        )
-    }
-}
-
-private struct SnapshotMacHistoryRecordDocument: Decodable {
-    let kind: String
-    let sourceText: String
-    let actionName: String
-    let targetLanguage: String
-    let modelID: String
-    let modelDisplayName: String
-    let resultText: String
-
-    var fixture: SnapshotMacHistoryRecordFixture {
-        SnapshotMacHistoryRecordFixture(
-            kind: kind,
-            sourceText: sourceText,
-            actionName: actionName,
-            targetLanguage: targetLanguage,
-            modelID: modelID,
-            modelDisplayName: modelDisplayName,
-            resultText: resultText
-        )
-    }
-}
-
-private struct SnapshotMacSceneFixture: Decodable {
-    let realtimeLanes: [SnapshotMacRealtimeLaneDocument]
-    let conversation: SnapshotMacConversationDocument
-    let history: SnapshotMacHistoryDocument
-
-    var configuration: SnapshotMacSceneConfiguration {
-        SnapshotMacSceneConfiguration(
-            realtimeLanes: realtimeLanes.map(\.fixture),
-            conversation: conversation.fixture,
-            history: history.fixture
-        )
-    }
 }

@@ -18,6 +18,13 @@ public extension TimeInterval {
     }
 }
 
+private extension TimeInterval {
+    var minuteSecondLabel: String {
+        let totalSeconds = max(0, Int(rounded()))
+        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+}
+
 public struct RealtimeHistorySegment: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var offset: TimeInterval
@@ -42,25 +49,11 @@ public struct RealtimeHistorySegment: Codable, Identifiable, Hashable, Sendable 
 }
 
 public struct RealtimeHistoryAudioSegment: Codable, Identifiable, Hashable, Sendable {
-    public var id: UUID
+    public var id = UUID()
     public var relativePath: String
     public var offset: TimeInterval
     public var duration: TimeInterval
     public var byteCount: Int64
-
-    public init(
-        id: UUID = UUID(),
-        relativePath: String,
-        offset: TimeInterval,
-        duration: TimeInterval,
-        byteCount: Int64
-    ) {
-        self.id = id
-        self.relativePath = relativePath
-        self.offset = offset
-        self.duration = duration
-        self.byteCount = byteCount
-    }
 }
 
 public enum RealtimeHistoryAudioSource: String, Codable, Hashable, Sendable {
@@ -71,22 +64,22 @@ public enum RealtimeHistoryAudioSource: String, Codable, Hashable, Sendable {
     public var title: String {
         switch self {
         case .importedAudio:
-            return String(localized: "Imported Audio")
+            String(localized: "Imported Audio")
         case .macAudio:
-            return String(localized: "Mac Audio")
+            String(localized: "Mac Audio")
         case .microphone:
-            return String(localized: "Microphone")
+            String(localized: "Microphone")
         }
     }
 
     public var systemImage: String {
         switch self {
         case .importedAudio:
-            return "waveform.badge.plus"
+            "waveform.badge.plus"
         case .macAudio:
-            return "speaker.wave.2.fill"
+            "speaker.wave.2.fill"
         case .microphone:
-            return "mic.fill"
+            "mic.fill"
         }
     }
 }
@@ -99,31 +92,13 @@ public enum RealtimeHistoryInputSource: String, Codable, Hashable, Sendable {
 }
 
 public struct RealtimeHistoryAudioRecording: Codable, Hashable, Sendable {
-    public var id: UUID
-    public var source: RealtimeHistoryAudioSource
+    public var id = UUID()
+    public var source: RealtimeHistoryAudioSource = .microphone
     public var directoryName: String
-    public var format: String
+    public var format = "m4a"
     public var sampleRate: Double
     public var channelCount: Int
     public var segments: [RealtimeHistoryAudioSegment]
-
-    public init(
-        id: UUID = UUID(),
-        source: RealtimeHistoryAudioSource = .microphone,
-        directoryName: String,
-        format: String = "m4a",
-        sampleRate: Double,
-        channelCount: Int,
-        segments: [RealtimeHistoryAudioSegment]
-    ) {
-        self.id = id
-        self.source = source
-        self.directoryName = directoryName
-        self.format = format
-        self.sampleRate = sampleRate
-        self.channelCount = channelCount
-        self.segments = segments
-    }
 
     public var duration: TimeInterval {
         segments.reduce(0) { $0 + $1.duration }
@@ -134,26 +109,17 @@ public struct RealtimeHistoryAudioRecording: Codable, Hashable, Sendable {
     }
 
     public var durationLabel: String {
-        let totalSeconds = max(0, Int(duration.rounded()))
-        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+        duration.minuteSecondLabel
     }
+}
 
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case source
-        case directoryName
-        case format
-        case sampleRate
-        case channelCount
-        case segments
-    }
-
-    public init(from decoder: Decoder) throws {
+public extension RealtimeHistoryAudioRecording {
+    init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = (try? container.decode(UUID.self, forKey: .id)) ?? UUID()
-        source = (try? container.decode(RealtimeHistoryAudioSource.self, forKey: .source)) ?? .microphone
+        id = container.decode(.id, default: UUID())
+        source = container.decode(.source, default: .microphone)
         directoryName = try container.decode(String.self, forKey: .directoryName)
-        format = (try? container.decode(String.self, forKey: .format)) ?? "m4a"
+        format = container.decode(.format, default: "m4a")
         sampleRate = try container.decode(Double.self, forKey: .sampleRate)
         channelCount = try container.decode(Int.self, forKey: .channelCount)
         segments = try container.decode([RealtimeHistoryAudioSegment].self, forKey: .segments)
@@ -161,62 +127,26 @@ public struct RealtimeHistoryAudioRecording: Codable, Hashable, Sendable {
 }
 
 public struct RealtimeHistoryTranscriptSegment: Codable, Identifiable, Hashable, Sendable {
-    public var id: UUID
+    public var id = UUID()
     public var source: RealtimeHistoryAudioSource
     public var offset: TimeInterval
     public var duration: TimeInterval
     public var text: String
-    public var translatedText: String
-
-    public init(
-        id: UUID = UUID(),
-        source: RealtimeHistoryAudioSource,
-        offset: TimeInterval,
-        duration: TimeInterval,
-        text: String,
-        translatedText: String = ""
-    ) {
-        self.id = id
-        self.source = source
-        self.offset = offset
-        self.duration = duration
-        self.text = text
-        self.translatedText = translatedText
-    }
+    public var translatedText = ""
 }
 
 public struct RealtimeHistoryConversationItem: Codable, Identifiable, Hashable, Sendable {
-    public var id: UUID
+    public var id = UUID()
     public var source: RealtimeHistoryAudioSource
     public var offset: TimeInterval
     public var text: String
-    public var translatedText: String
-
-    public init(
-        id: UUID = UUID(),
-        source: RealtimeHistoryAudioSource,
-        offset: TimeInterval,
-        text: String,
-        translatedText: String = ""
-    ) {
-        self.id = id
-        self.source = source
-        self.offset = offset
-        self.text = text
-        self.translatedText = translatedText
-    }
+    public var translatedText = ""
 }
 
 public struct RealtimeHistoryTranscriptionModel: Codable, Hashable, Sendable {
     public var source: RealtimeHistoryAudioSource
     public var modelID: String
     public var modelDisplayName: String
-
-    public init(source: RealtimeHistoryAudioSource, modelID: String, modelDisplayName: String) {
-        self.source = source
-        self.modelID = modelID
-        self.modelDisplayName = modelDisplayName
-    }
 }
 
 public enum RealtimeHistoryTrackSegmentRelation: String, Codable, Hashable, Sendable {
@@ -260,21 +190,11 @@ public struct RealtimeHistoryTrackSegment: Codable, Identifiable, Hashable, Send
         offset + duration
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case offset
-        case duration
-        case speakerID
-        case sourceText
-        case translatedText
-        case relation
-    }
-
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         offset = try container.decode(TimeInterval.self, forKey: .offset)
-        duration = (try? container.decode(TimeInterval.self, forKey: .duration)) ?? 0.5
+        duration = container.decode(.duration, default: 0.5)
         speakerID = try? container.decode(String.self, forKey: .speakerID)
         sourceText = try container.decode(String.self, forKey: .sourceText)
         translatedText = try container.decode(String.self, forKey: .translatedText)
@@ -344,8 +264,7 @@ public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
         var durationBySpeaker: [String: TimeInterval] = [:]
         for segment in segments {
             guard let speakerID = segment.speakerID else { continue }
-            let groupedSpeakerID = conversationSpeakerID(for: speakerID)
-            durationBySpeaker[groupedSpeakerID, default: 0] += max(segment.duration, 0)
+            durationBySpeaker[conversationSpeakerID(for: speakerID), default: 0] += max(segment.duration, 0)
         }
         let durations = durationBySpeaker.sorted {
             $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
@@ -388,12 +307,11 @@ public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
             let translation = segment.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !source.isEmpty || !translation.isEmpty else { return nil }
             let legacySource = source.isEmpty ? translation : source
-            let legacyTranslation = translation.isEmpty ? legacySource : translation
             return RealtimeHistorySegment(
                 id: segment.id,
                 offset: segment.offset,
                 sourceText: legacySource,
-                translatedText: legacyTranslation
+                translatedText: translation.isEmpty ? legacySource : translation
             )
         }
     }
@@ -401,13 +319,7 @@ public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
 
 private extension RealtimeHistoryTrackSegment {
     func distance(to time: TimeInterval) -> TimeInterval {
-        if time < offset {
-            return offset - time
-        }
-        if time > endOffset {
-            return time - endOffset
-        }
-        return 0
+        time < offset ? offset - time : max(0, time - endOffset)
     }
 }
 
@@ -441,10 +353,11 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         if let source = audioRecordings.first(where: { !$0.segments.isEmpty })?.source {
             return source
         }
-        if inputSourceID == .macAudio {
-            return .macAudio
-        }
-        return inputSource == RealtimeHistoryAudioSource.macAudio.title ? .macAudio : .microphone
+        return isMacAudioInput ? .macAudio : .microphone
+    }
+
+    private var isMacAudioInput: Bool {
+        inputSourceID == .macAudio || inputSource == RealtimeHistoryAudioSource.macAudio.title
     }
 
     public init(
@@ -481,34 +394,15 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         self.modelID = modelID
         self.modelDisplayName = modelDisplayName
         self.segments = segments
-        self.audioRecordings = audioRecordings
-        if let audioRecording, self.audioRecordings.isEmpty {
-            self.audioRecordings = [audioRecording]
-        }
+        self.audioRecordings = audioRecordings.isEmpty ? (audioRecording.map { [$0] } ?? []) : audioRecordings
         self.delayedTranscriptSegments = delayedTranscriptSegments
         self.delayedConversationItems = delayedConversationItems
         self.transcriptionModels = transcriptionModels
         self.speakerNames = speakerNames
+        self.tracks = tracks
+        self.primaryTrackID = primaryTrackID ?? tracks.first?.id
         if tracks.isEmpty, !segments.isEmpty {
-            let legacyAudioSource = self.audioRecordings.first(where: { !$0.segments.isEmpty })?.source ??
-                (
-                    inputSourceID == .macAudio || inputSource == RealtimeHistoryAudioSource.macAudio.title
-                        ? .macAudio
-                        : .microphone
-                )
-            let legacyTrack = Self.makeLegacyTrack(
-                id: requestID,
-                audioSource: legacyAudioSource,
-                transcriptionModels: transcriptionModels,
-                modelID: modelID,
-                modelDisplayName: modelDisplayName,
-                segments: segments
-            )
-            self.tracks = [legacyTrack]
-            self.primaryTrackID = legacyTrack.id
-        } else {
-            self.tracks = tracks
-            self.primaryTrackID = primaryTrackID ?? tracks.first?.id
+            useLegacyTrack()
         }
     }
 
@@ -549,7 +443,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         modelID = try container.decode(String.self, forKey: .modelID)
         modelDisplayName = try container.decode(String.self, forKey: .modelDisplayName)
         segments = try container.decode([RealtimeHistorySegment].self, forKey: .segments)
-        let decodedRecordings = (try? container.decode([RealtimeHistoryAudioRecording].self, forKey: .audioRecordings)) ?? []
+        let decodedRecordings: [RealtimeHistoryAudioRecording] = container.decode(.audioRecordings, default: [])
         if decodedRecordings.isEmpty,
            var legacyRecording = try? container.decode(RealtimeHistoryAudioRecording.self, forKey: .audioRecording)
         {
@@ -560,50 +454,26 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         } else {
             audioRecordings = decodedRecordings
         }
-        delayedTranscriptSegments = (try? container.decode(
-            [RealtimeHistoryTranscriptSegment].self,
-            forKey: .delayedTranscriptSegments
-        )) ?? []
-        delayedConversationItems = (try? container.decode(
-            [RealtimeHistoryConversationItem].self,
-            forKey: .delayedConversationItems
-        )) ?? []
-        transcriptionModels = (try? container.decode(
-            [RealtimeHistoryTranscriptionModel].self,
-            forKey: .transcriptionModels
-        )) ?? []
-        tracks = (try? container.decode([RealtimeHistoryTrack].self, forKey: .tracks)) ?? []
+        delayedTranscriptSegments = container.decode(.delayedTranscriptSegments, default: [])
+        delayedConversationItems = container.decode(.delayedConversationItems, default: [])
+        transcriptionModels = container.decode(.transcriptionModels, default: [])
+        tracks = container.decode(.tracks, default: [])
         primaryTrackID = try? container.decode(UUID.self, forKey: .primaryTrackID)
-        speakerNames = (try? container.decode([String: String].self, forKey: .speakerNames)) ?? [:]
+        speakerNames = container.decode(.speakerNames, default: [:])
         if tracks.isEmpty {
-            let legacyTrack = Self.makeLegacyTrack(
-                id: requestID,
-                audioSource: primaryAudioSource,
-                transcriptionModels: transcriptionModels,
-                modelID: modelID,
-                modelDisplayName: modelDisplayName,
-                segments: segments
-            )
-            tracks = [legacyTrack]
-            primaryTrackID = legacyTrack.id
+            useLegacyTrack()
         } else if primaryTrackID == nil || !tracks.contains(where: { $0.id == primaryTrackID }) {
             primaryTrackID = tracks.first?.id
         }
     }
 
-    private static func makeLegacyTrack(
-        id: UUID,
-        audioSource: RealtimeHistoryAudioSource,
-        transcriptionModels: [RealtimeHistoryTranscriptionModel],
-        modelID: String,
-        modelDisplayName: String,
-        segments: [RealtimeHistorySegment]
-    ) -> RealtimeHistoryTrack {
+    /// Replaces `tracks` with one track built from the legacy flat `segments`.
+    private mutating func useLegacyTrack() {
         let recognitionModel = transcriptionModels.first
         // A stable ID keeps every autosave of this session merging into one track.
-        return RealtimeHistoryTrack(
-            id: id,
-            audioSource: audioSource,
+        let legacyTrack = RealtimeHistoryTrack(
+            id: requestID,
+            audioSource: primaryAudioSource,
             recognitionModelID: recognitionModel?.modelID ?? RecognitionModelDescriptor.appleSpeech.id,
             recognitionModelDisplayName: recognitionModel?.modelDisplayName ?? RecognitionModelDescriptor.appleSpeech.title,
             translationProviderID: modelID,
@@ -618,6 +488,8 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
                 )
             }
         )
+        tracks = [legacyTrack]
+        primaryTrackID = legacyTrack.id
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -644,10 +516,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
     }
 
     public var primaryTrack: RealtimeHistoryTrack? {
-        if let primaryTrackID, let track = tracks.first(where: { $0.id == primaryTrackID }) {
-            return track
-        }
-        return tracks.first
+        tracks.first { $0.id == primaryTrackID } ?? tracks.first
     }
 
     public func transcriptionModel(for source: RealtimeHistoryAudioSource) -> RealtimeHistoryTranscriptionModel? {
@@ -667,48 +536,41 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
     }
 
     public var sourceTextForCopy: String {
-        sourceTextForCopy(items: copyItems)
-    }
-
-    public func sourceTextForCopy(source: RealtimeHistoryAudioSource) -> String {
-        sourceTextForCopy(items: copyItems(source: source))
+        Self.copyText(copyItems, [\.text])
     }
 
     public var translatedTextForCopy: String {
-        translatedTextForCopy(items: copyItems)
-    }
-
-    public func translatedTextForCopy(source: RealtimeHistoryAudioSource) -> String {
-        translatedTextForCopy(items: copyItems(source: source))
+        Self.copyText(copyItems, [\.translatedText])
     }
 
     public var bilingualTextForCopy: String {
-        bilingualTextForCopy(items: copyItems)
+        Self.copyText(copyItems, [\.text, \.translatedText])
+    }
+
+    public func sourceTextForCopy(source: RealtimeHistoryAudioSource) -> String {
+        Self.copyText(copyItems(source: source), [\.text])
+    }
+
+    public func translatedTextForCopy(source: RealtimeHistoryAudioSource) -> String {
+        Self.copyText(copyItems(source: source), [\.translatedText])
     }
 
     public func bilingualTextForCopy(source: RealtimeHistoryAudioSource) -> String {
-        bilingualTextForCopy(items: copyItems(source: source))
+        Self.copyText(copyItems(source: source), [\.text, \.translatedText])
     }
 
-    private func sourceTextForCopy(items: [RealtimeHistoryConversationItem]) -> String {
-        items.map { $0.prefixedCopyText($0.text) }.filter { !$0.isEmpty }.joined(separator: "\n")
-    }
-
-    private func translatedTextForCopy(items: [RealtimeHistoryConversationItem]) -> String {
-        items.map { $0.prefixedCopyText($0.translatedText) }.filter { !$0.isEmpty }.joined(separator: "\n")
-    }
-
-    private func bilingualTextForCopy(items: [RealtimeHistoryConversationItem]) -> String {
+    /// One block per item with the chosen fields' prefixed lines; bilingual blocks are separated by a blank line.
+    private static func copyText(
+        _ items: [RealtimeHistoryConversationItem],
+        _ fields: [KeyPath<RealtimeHistoryConversationItem, String>]
+    ) -> String {
         items.map { item in
-            [
-                item.prefixedCopyText(item.text),
-                item.prefixedCopyText(item.translatedText),
-            ]
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
+            fields.map { item.prefixedCopyText(item[keyPath: $0]) }
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n")
         }
         .filter { !$0.isEmpty }
-        .joined(separator: "\n\n")
+        .joined(separator: fields.count > 1 ? "\n\n" : "\n")
     }
 
     private var copyItems: [RealtimeHistoryConversationItem] {
@@ -772,19 +634,17 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
     }
 
     public var durationLabel: String {
-        let totalSeconds = max(0, Int(duration.rounded()))
-        return Duration.seconds(totalSeconds).formatted(
+        Duration.seconds(max(0, Int(duration.rounded()))).formatted(
             .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1)
         )
     }
 
     public var clockDurationLabel: String {
-        let totalSeconds = max(0, Int(duration.rounded()))
-        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+        duration.minuteSecondLabel
     }
 
     public var metaLine: String {
-        "\(Self.relativeTimestamp(startedAt)) · \(durationLabel) · \(languageDirection)"
+        "\(Self.relativeTimestampFormatter.string(from: startedAt)) · \(durationLabel) · \(languageDirection)"
     }
 
     private static let relativeTimestampFormatter: DateFormatter = {
@@ -794,10 +654,6 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         formatter.doesRelativeDateFormatting = true
         return formatter
     }()
-
-    private static func relativeTimestamp(_ date: Date) -> String {
-        relativeTimestampFormatter.string(from: date)
-    }
 }
 
 private extension RealtimeHistorySession {

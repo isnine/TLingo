@@ -15,7 +15,6 @@ private struct DownloadLanguagesGuideContent {
 struct DownloadLanguagesGuideView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorScheme) private var colorScheme
 
     @ThemeColors private var colors: AppColorPalette
 

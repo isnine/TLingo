@@ -35,18 +35,14 @@
                     if hovering {
                         cursor.push()
                         cursorPushed = true
-                    } else if cursorPushed {
-                        NSCursor.pop()
-                        cursorPushed = false
+                    } else {
+                        popCursorIfPushed()
                     }
                 }
+                // Hotkey-driven dismissal can remove this view while the
+                // pointer is still over the grabber, bypassing onHover(false).
                 .onDisappear {
-                    // Hotkey-driven dismissal can remove this view while the
-                    // pointer is still over the grabber, bypassing onHover(false).
-                    if cursorPushed {
-                        NSCursor.pop()
-                        cursorPushed = false
-                    }
+                    popCursorIfPushed()
                 }
                 .gesture(
                     DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -62,6 +58,12 @@
                         }
                 )
                 .accessibilityLabel(Text(accessibilityLabelKey))
+        }
+
+        private func popCursorIfPushed() {
+            guard cursorPushed else { return }
+            NSCursor.pop()
+            cursorPushed = false
         }
     }
 
@@ -85,7 +87,6 @@
     }
 
     private struct MenuBarPopoverAxisResizeGrabber: View {
-        @Environment(\.colorScheme) private var colorScheme
         @ObservedObject private var preferences = AppPreferences.shared
         @State private var dragStartDimension: CGFloat?
 

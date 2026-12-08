@@ -83,25 +83,22 @@
                     return lines
                 }
             }
-            if let input = ProcessInfo.processInfo.environment["APPLE_TRANSLATION_BENCHMARK_INPUT"] {
-                return [input]
-            }
-            return Self.defaultInputs
+            let input = ProcessInfo.processInfo.environment["APPLE_TRANSLATION_BENCHMARK_INPUT"]
+            return input.map { [$0] } ?? Self.defaultInputs
         }
 
         private func translate(_ input: String, route: Route) async throws -> ModelExecutionResult {
+            let service = AppleTranslationService.shared
+            let source = Locale.Language(identifier: "en")
+            let target = Locale.Language(identifier: "zh-Hans")
             switch route {
             case .appleTranslator:
-                return try await AppleTranslationService.shared.translateSentencesWithInstalledLanguages(
-                    text: input,
-                    source: Locale.Language(identifier: "en"),
-                    target: Locale.Language(identifier: "zh-Hans")
+                return try await service.translateSentencesWithInstalledLanguages(
+                    text: input, source: source, target: target
                 )
             case .appleTranslationRealtime:
-                return try await AppleTranslationService.shared.translateRealtimeSentencesWithInstalledLanguages(
-                    text: input,
-                    source: Locale.Language(identifier: "en"),
-                    target: Locale.Language(identifier: "zh-Hans")
+                return try await service.translateRealtimeSentencesWithInstalledLanguages(
+                    text: input, source: source, target: target
                 )
             }
         }
@@ -148,10 +145,8 @@
 
             var cadenceMilliseconds: Int {
                 switch self {
-                case .appleTranslator:
-                    return 500
-                case .appleTranslationRealtime:
-                    return 350
+                case .appleTranslator: 500
+                case .appleTranslationRealtime: 350
                 }
             }
         }

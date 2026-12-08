@@ -8,13 +8,10 @@
     enum RealtimeNotchDisplay {
         static func preferredScreen() -> NSScreen? {
             let screens = NSScreen.screens
-            if let notchedBuiltIn = screens.first(where: { hasBuiltInDisplayNotch($0) }) {
-                return notchedBuiltIn
-            }
-            if let builtIn = screens.first(where: { isBuiltIn($0) }) {
-                return builtIn
-            }
-            return NSScreen.main ?? screens.first
+            return screens.first(where: { hasBuiltInDisplayNotch($0) })
+                ?? screens.first(where: { isBuiltIn($0) })
+                ?? NSScreen.main
+                ?? screens.first
         }
 
         static func hasBuiltInDisplayNotch(_ screen: NSScreen?) -> Bool {
@@ -26,15 +23,10 @@
         }
 
         static func isBuiltIn(_ screen: NSScreen) -> Bool {
-            guard let id = displayID(for: screen) else { return false }
-            return CGDisplayIsBuiltin(id) != 0
-        }
-
-        static func displayID(for screen: NSScreen) -> CGDirectDisplayID? {
             guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
-                return nil
+                return false
             }
-            return CGDirectDisplayID(number.uint32Value)
+            return CGDisplayIsBuiltin(CGDirectDisplayID(number.uint32Value)) != 0
         }
     }
 
@@ -129,7 +121,7 @@
                 }
             }
             .onChange(of: captionLines) {
-                clampCaptionScrollOffset()
+                captionScrollOffset = captionLines.isEmpty ? 0 : min(captionScrollOffset, maxCaptionScrollOffset)
             }
             .onChange(of: isCompact) {
                 if isCompact {
@@ -148,14 +140,9 @@
         }
 
         private var captionPadding: EdgeInsets {
-            if isCompact {
-                return EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 8)
-            }
-            return EdgeInsets(top: targetScreenHasBuiltInNotch ? 42 : 12, leading: 22, bottom: 4, trailing: 58)
-        }
-
-        private var hidesCompactCaptionText: Bool {
-            targetScreenHasBuiltInNotch
+            isCompact
+                ? EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 8)
+                : EdgeInsets(top: targetScreenHasBuiltInNotch ? 42 : 12, leading: 22, bottom: 4, trailing: 58)
         }
 
         @ViewBuilder
@@ -169,7 +156,7 @@
 
         private var compactCaptionContent: some View {
             HStack(spacing: 8) {
-                if hidesCompactCaptionText {
+                if targetScreenHasBuiltInNotch {
                     Spacer(minLength: 0)
                 } else {
                     Text(compactCaptionText)
@@ -266,29 +253,16 @@
             var currentGroup: [RealtimeCaptionLine] = []
 
             for line in captionLines where !line.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                switch line.kind {
-                case .source:
-                    if !currentGroup.isEmpty {
-                        groups.append(currentGroup)
-                        currentGroup = []
-                    }
-                    currentGroup.append(line)
-                case .translation:
-                    if currentGroup.contains(where: { $0.kind == .translation }) || currentGroup.isEmpty {
-                        if !currentGroup.isEmpty {
-                            groups.append(currentGroup)
-                        }
-                        currentGroup = [line]
-                    } else {
-                        currentGroup.append(line)
-                    }
+                // A source line, or a second translation, starts a new group.
+                if line.kind == .source || currentGroup.contains(where: { $0.kind == .translation }), !currentGroup.isEmpty {
+                    groups.append(currentGroup)
+                    currentGroup = []
                 }
+                currentGroup.append(line)
             }
-
             if !currentGroup.isEmpty {
                 groups.append(currentGroup)
             }
-
             return groups
         }
 
@@ -310,18 +284,14 @@
 
         private var scrollControls: some View {
             VStack(spacing: 6) {
-                scrollButton(
-                    systemName: "chevron.up",
-                    isEnabled: canScrollCaptionsUp,
-                    help: "Scroll captions up",
-                    action: scrollCaptionsUp
-                )
-                scrollButton(
-                    systemName: "chevron.down",
-                    isEnabled: canScrollCaptionsDown,
-                    help: "Scroll captions down",
-                    action: scrollCaptionsDown
-                )
+                scrollButton(systemName: "chevron.up", isEnabled: canScrollCaptionsUp, help: "Scroll captions up") {
+                    guard canScrollCaptionsUp else { return }
+                    captionScrollOffset = min(captionScrollOffset + 1, maxCaptionScrollOffset)
+                }
+                scrollButton(systemName: "chevron.down", isEnabled: canScrollCaptionsDown, help: "Scroll captions down") {
+                    guard canScrollCaptionsDown else { return }
+                    captionScrollOffset = max(captionScrollOffset - 1, 0)
+                }
             }
         }
 
@@ -332,31 +302,13 @@
             action: @escaping () -> Void
         ) -> some View {
             Button(action: action) {
-                controlIcon(systemName: systemName)
+                RealtimeCaptionWindowControls.icon(systemName)
                     .opacity(isEnabled ? 1 : 0.36)
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)
             .help(help)
             .accessibilityLabel(Text(help))
-        }
-
-        private func scrollCaptionsUp() {
-            guard canScrollCaptionsUp else { return }
-            captionScrollOffset = min(captionScrollOffset + 1, maxCaptionScrollOffset)
-        }
-
-        private func scrollCaptionsDown() {
-            guard canScrollCaptionsDown else { return }
-            captionScrollOffset = max(captionScrollOffset - 1, 0)
-        }
-
-        private func clampCaptionScrollOffset() {
-            if captionLines.isEmpty {
-                captionScrollOffset = 0
-            } else {
-                captionScrollOffset = min(captionScrollOffset, maxCaptionScrollOffset)
-            }
         }
 
         private func captionGroup(_ group: [RealtimeCaptionLine], isCurrent: Bool) -> some View {
@@ -375,43 +327,19 @@
 
         private func captionLine(_ line: RealtimeCaptionLine, isCurrent: Bool, isBilingual: Bool) -> some View {
             Text(line.text)
-                .font(captionFont(for: line.kind, isCurrent: isCurrent))
+                .font(appearanceFont(size: isCurrent ? 16 : 12, weight: line.kind == .source ? .semibold : .bold))
                 .foregroundStyle(captionForegroundStyle(for: line, isCurrent: isCurrent))
                 .lineSpacing(max(0, 3 * (spacingScale - 1)))
-                .lineLimit(captionLineLimit(for: line.kind, isCurrent: isCurrent, isBilingual: isBilingual))
+                // Bilingual groups split the current caption's room between source and translation.
+                .lineLimit(isCurrent ? (isBilingual ? 3 : Self.maximumVisibleCaptionLineCount) : 1)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        private func captionLineLimit(
-            for kind: RealtimeCaptionLine.Kind,
-            isCurrent: Bool,
-            isBilingual: Bool
-        ) -> Int {
-            guard isCurrent else { return 1 }
-            guard isBilingual else { return Self.maximumVisibleCaptionLineCount }
-
-            switch kind {
-            case .source:
-                return 3
-            case .translation:
-                return 3
-            }
-        }
-
         private func isBilingualCaptionGroup(_ group: [RealtimeCaptionLine]) -> Bool {
             group.contains(where: { $0.kind == .source }) && group.contains(where: { $0.kind == .translation })
-        }
-
-        private func captionFont(for kind: RealtimeCaptionLine.Kind, isCurrent: Bool) -> Font {
-            switch kind {
-            case .source:
-                return appearanceFont(size: isCurrent ? 16 : 12, weight: .semibold)
-            case .translation:
-                return appearanceFont(size: isCurrent ? 16 : 12, weight: .bold)
-            }
         }
 
         private func appearanceFont(size: CGFloat, weight: NSFont.Weight) -> Font {
@@ -431,108 +359,42 @@
 
         private var controls: some View {
             HStack(spacing: 8) {
-                captionDisplayModeMenu
+                RealtimeFloatingCaptionModeButton(
+                    store: store,
+                    preferences: preferences,
+                    isCaptionAppearancePresented: $isCaptionAppearancePresented
+                )
                 recognitionControlButton
-                clearCaptionButton
-                closeButton
+                RealtimeCaptionWindowControls.button("trash", help: "Clear captions on screen", action: onClearCaptions)
+                    .disabled(captionLines.isEmpty)
+                RealtimeCaptionWindowControls.button("xmark", help: "Close captions", action: onClose)
             }
-        }
-
-        private var captionDisplayModeMenu: some View {
-            RealtimeFloatingCaptionModeButton(
-                store: store,
-                preferences: preferences,
-                isCaptionAppearancePresented: $isCaptionAppearancePresented
-            )
         }
 
         private var recognitionControlButton: some View {
-            Button {
+            RealtimeCaptionWindowControls.recognitionButton(store: store, help: recognitionControlHelp) {
                 Task {
                     await onToggleRecognition()
                 }
-            } label: {
-                controlIcon(systemName: recognitionControlSystemImage)
             }
-            .buttonStyle(.plain)
-            .disabled(store.isStarting || store.isStopping || (!store.isRunning && !store.hasRequiredLanguageSelection))
-            .help(recognitionControlHelp)
-            .accessibilityLabel(Text(recognitionControlAccessibilityLabel))
         }
 
         private var endRecognitionButton: some View {
-            Button {
+            RealtimeCaptionWindowControls.button("stop.fill", help: "End realtime translation") {
                 Task {
                     await onEndRecognition()
                 }
-            } label: {
-                controlIcon(systemName: "stop.fill")
             }
-            .buttonStyle(.plain)
             .disabled(store.isStopping)
-            .help("End realtime translation")
-            .accessibilityLabel(Text("End realtime translation"))
-        }
-
-        private var clearCaptionButton: some View {
-            Button(action: onClearCaptions) {
-                controlIcon(systemName: "trash")
-            }
-            .buttonStyle(.plain)
-            .disabled(captionLines.isEmpty)
-            .help("Clear captions on screen")
-            .accessibilityLabel(Text("Clear captions on screen"))
-        }
-
-        private var closeButton: some View {
-            Button(action: onClose) {
-                controlIcon(systemName: "xmark")
-            }
-            .buttonStyle(.plain)
-            .help("Close captions")
-            .accessibilityLabel(Text("Close captions"))
-        }
-
-        private var recognitionControlSystemImage: String {
-            if store.isStarting || store.isStopping {
-                return "hourglass"
-            }
-            return store.isRunning && !store.isPaused ? "pause.fill" : "play.fill"
-        }
-
-        private var recognitionControlAccessibilityLabel: String {
-            if store.isStopping {
-                return String(localized: "Stopping recognition")
-            }
-            if store.isRunning {
-                return store.isPaused ? String(localized: "Resume recognition") : String(localized: "Pause recognition")
-            }
-            return String(localized: "Start recognition")
         }
 
         private var recognitionControlHelp: String {
             if store.hasRequiredLanguageSelection {
-                return recognitionControlAccessibilityLabel
+                return RealtimeCaptionWindowControls.recognitionLabel(store)
             }
             return store.primaryLaneConfiguration?.translationProvider.performsTranslation == false
                 ? "Choose source language to start"
                 : "Choose source and target languages to start"
-        }
-
-        private func controlIcon(systemName: String) -> some View {
-            Image(systemName: systemName)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(Color.black.opacity(0.42))
-                )
-                .overlay(
-                    Circle()
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 2)
         }
     }
 #endif

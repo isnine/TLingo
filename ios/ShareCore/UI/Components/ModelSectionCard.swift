@@ -6,44 +6,23 @@
 import SwiftUI
 
 public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
+    private static var dividerLeadingPadding: CGFloat {
+        52
+    }
 
-    private let title: LocalizedStringKey
-    private let icon: String
-    private let tint: Color?
-    private let models: [ModelConfig]
-    private let collapsedModels: [ModelConfig]
-    private let isExpanded: Binding<Bool>?
-    private let dividerLeadingPadding: CGFloat
-    private let cornerRadius: CGFloat
-    private let row: (ModelConfig) -> Row
-    private let headerAccessory: () -> HeaderAccessory
+    private static var cornerRadius: CGFloat {
+        16
+    }
+
+    let title: LocalizedStringKey
+    let icon: String
+    let models: [ModelConfig]
+    var collapsedModels: [ModelConfig] = []
+    var isExpanded: Binding<Bool>?
+    @ViewBuilder let row: (ModelConfig) -> Row
+    @ViewBuilder let headerAccessory: () -> HeaderAccessory
 
     @ThemeColors private var colors: AppColorPalette
-
-    public init(
-        title: LocalizedStringKey,
-        icon: String,
-        tint: Color? = nil,
-        models: [ModelConfig],
-        collapsedModels: [ModelConfig] = [],
-        isExpanded: Binding<Bool>? = nil,
-        dividerLeadingPadding: CGFloat = 54,
-        cornerRadius: CGFloat = 14,
-        @ViewBuilder row: @escaping (ModelConfig) -> Row,
-        @ViewBuilder headerAccessory: @escaping () -> HeaderAccessory
-    ) {
-        self.title = title
-        self.icon = icon
-        self.tint = tint
-        self.models = models
-        self.collapsedModels = collapsedModels
-        self.isExpanded = isExpanded
-        self.dividerLeadingPadding = dividerLeadingPadding
-        self.cornerRadius = cornerRadius
-        self.row = row
-        self.headerAccessory = headerAccessory
-    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -57,10 +36,10 @@ public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(tint ?? colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint ?? colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .textCase(.uppercase)
             headerAccessory()
         }
@@ -91,7 +70,7 @@ public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
 
     private var divider: some View {
         Divider()
-            .padding(.leading, dividerLeadingPadding)
+            .padding(.leading, Self.dividerLeadingPadding)
     }
 
     private func collapsedModelsToggle(count: Int, isExpanded: Binding<Bool>) -> some View {
@@ -117,36 +96,24 @@ public struct ModelSectionCard<Row: View, HeaderAccessory: View>: View {
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        return shape
             .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
+            .overlay(shape.stroke(colors.divider, lineWidth: 1))
     }
 }
 
-public extension ModelSectionCard where HeaderAccessory == EmptyView {
+extension ModelSectionCard where HeaderAccessory == EmptyView {
     init(
         title: LocalizedStringKey,
         icon: String,
-        tint: Color? = nil,
         models: [ModelConfig],
-        collapsedModels: [ModelConfig] = [],
-        isExpanded: Binding<Bool>? = nil,
-        dividerLeadingPadding: CGFloat = 54,
-        cornerRadius: CGFloat = 14,
         @ViewBuilder row: @escaping (ModelConfig) -> Row
     ) {
         self.init(
             title: title,
             icon: icon,
-            tint: tint,
             models: models,
-            collapsedModels: collapsedModels,
-            isExpanded: isExpanded,
-            dividerLeadingPadding: dividerLeadingPadding,
-            cornerRadius: cornerRadius,
             row: row,
             headerAccessory: { EmptyView() }
         )

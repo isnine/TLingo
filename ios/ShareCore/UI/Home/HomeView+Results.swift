@@ -731,12 +731,10 @@ extension HomeView {
     }
 
     var providerResultCardBackground: some View {
-        RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        return shape
             .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
+            .overlay(shape.stroke(colors.divider, lineWidth: 1))
     }
 
     var providerResultsSection: some View {
@@ -779,9 +777,10 @@ extension HomeView {
 
     func isSuccessfulRun(_ run: HomeViewModel.ModelRunViewState) -> Bool {
         if case .success = run.status {
-            return true
+            true
+        } else {
+            false
         }
-        return false
     }
 
     #if os(iOS)
@@ -819,11 +818,10 @@ extension HomeView {
         }
 
         var resultDetailSourceText: String {
-            let requestText = viewModel.currentRequestInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !requestText.isEmpty {
-                return viewModel.currentRequestInputText
-            }
-            return viewModel.inputText
+            let requestText = viewModel.currentRequestInputText
+            return requestText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? viewModel.inputText
+                : requestText
         }
     #endif
 
@@ -837,23 +835,7 @@ extension HomeView {
         case .idle, .running:
             EmptyView()
 
-        case let .streaming(_, start):
-            HStack(spacing: 8) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .controlSize(.small)
-                    .tint(colors.accent)
-                Text(run.modelDisplayName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
-                AnimatedEllipsis()
-                    .font(.system(size: 13))
-                    .foregroundStyle(colors.textSecondary)
-                Spacer()
-                liveTimer(start: start)
-            }
-
-        case let .streamingSentencePairs(_, start):
+        case let .streaming(_, start), let .streamingSentencePairs(_, start):
             HStack(spacing: 8) {
                 ProgressView()
                     .progressViewStyle(.circular)
@@ -870,28 +852,7 @@ extension HomeView {
             }
 
         case let .success(result):
-            HStack(spacing: 12) {
-                // Status + Duration + Model Name + Info
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(colors.success)
-                        .font(.system(size: 14))
-
-                    if let duration = run.durationText {
-                        Text(duration)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(colors.textSecondary)
-                    }
-
-                    Text(run.modelDisplayName)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(colors.textSecondary)
-
-                    providerInfoButton(runID: runID)
-                }
-
-                Spacer()
-
+            cardStatusBar(for: run, icon: "checkmark.circle.fill", iconColor: colors.success) {
                 // Action buttons (only show here when no supplementalTexts, i.e., plain text mode)
                 if result.sentencePairs.isEmpty && result.supplementalTexts.isEmpty {
                     actionButtons(copyText: result.copyText, runID: runID)
@@ -899,32 +860,49 @@ extension HomeView {
             }
 
         case .failure:
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(run.status.isUnsupported ? colors.textPrimary : colors.error)
-                        .font(.system(size: 14))
-
-                    if let duration = run.durationText {
-                        Text(duration)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(colors.textSecondary)
-                    }
-
-                    Text(run.modelDisplayName)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(colors.textSecondary)
-
-                    providerInfoButton(runID: runID)
-                }
-
-                Spacer()
-
+            let isUnsupported = run.status.isUnsupported
+            cardStatusBar(
+                for: run,
+                icon: isUnsupported ? "nosign" : "exclamationmark.triangle.fill",
+                iconColor: isUnsupported ? colors.textPrimary : colors.error
+            ) {
                 // Retry button (retry only this run)
-                if !run.status.isUnsupported {
+                if !isUnsupported {
                     retryButton(runID: runID)
                 }
             }
+        }
+    }
+
+    /// Status, duration, model name and info, then the trailing controls.
+    func cardStatusBar(
+        for run: HomeViewModel.ModelRunViewState,
+        icon: String,
+        iconColor: Color,
+        @ViewBuilder trailing: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .foregroundStyle(iconColor)
+                    .font(.system(size: 14))
+
+                if let duration = run.durationText {
+                    Text(duration)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(colors.textSecondary)
+                }
+
+                Text(run.modelDisplayName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(colors.textSecondary)
+
+                providerInfoButton(runID: run.id)
+            }
+
+            Spacer()
+
+            trailing()
         }
     }
 
@@ -965,7 +943,7 @@ extension HomeView {
         #if os(macOS)
             if let onResultReplace {
                 Button {
-                    copyToPasteboard(copyText)
+                    PasteboardHelper.copy(copyText)
                     onResultReplace(copyText)
                 } label: {
                     Image(systemName: "arrow.left.arrow.right")
@@ -979,7 +957,7 @@ extension HomeView {
         #elseif os(iOS)
             if let context, context.allowsReplacement {
                 Button {
-                    copyToPasteboard(copyText)
+                    PasteboardHelper.copy(copyText)
                     context.finish(translation: AttributedString(copyText))
                 } label: {
                     Label("Replace", systemImage: "arrow.left.arrow.right")
@@ -1059,26 +1037,23 @@ extension HomeView {
             }
             if let breakdown = run.status.latencyBreakdown {
                 Divider()
-                HStack(spacing: 4) {
-                    Text("Client → Azure:")
-                        .font(.system(size: 11))
-                        .foregroundStyle(colors.textSecondary)
-                    Text(breakdown.clientToAzureText)
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundStyle(colors.textPrimary)
-                }
-                HStack(spacing: 4) {
-                    Text("Azure → Model:")
-                        .font(.system(size: 11))
-                        .foregroundStyle(colors.textSecondary)
-                    Text(breakdown.upstreamText)
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundStyle(colors.textPrimary)
-                }
+                latencyRow("Client → Azure:", value: breakdown.clientToAzureText)
+                latencyRow("Azure → Model:", value: breakdown.upstreamText)
             }
         }
         .fixedSize()
         .padding(12)
+    }
+
+    private func latencyRow(_ title: LocalizedStringKey, value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(colors.textSecondary)
+            Text(value)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(colors.textPrimary)
+        }
     }
 
     func liveTimer(start: Date) -> some View {
@@ -1104,7 +1079,7 @@ extension HomeView {
 
     func compactCopyButton(for text: String) -> some View {
         Button {
-            copyToPasteboard(text)
+            PasteboardHelper.copy(text)
         } label: {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 14))
@@ -1274,10 +1249,6 @@ extension HomeView {
                 }
             }
         }
-    }
-
-    func copyToPasteboard(_ text: String) {
-        PasteboardHelper.copy(text)
     }
 
     @MainActor

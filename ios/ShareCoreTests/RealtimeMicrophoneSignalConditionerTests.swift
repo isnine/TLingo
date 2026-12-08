@@ -14,41 +14,20 @@ struct RealtimeMicrophoneSignalConditionerTests {
     private let sampleRate: Double = 16000
     private let chunkSize = 512
 
-    @Test("Boosts quiet speech without clipping")
+    @Test("Boosts quiet speech, and ultra-quiet -50 dBFS speech by at least 18 dB, without clipping")
     func boostsQuietSpeechWithoutClipping() {
-        let conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: sampleRate)
-        let inputRMS: Float = 0.01 // -40 dBFS
-        var samples = makeSineWave(frequency: 440, rms: inputRMS, duration: 1.5)
+        let quiet = boostedTail(inputRMS: 0.01) // -40 dBFS
 
-        let tailStart = samples.count - Int(sampleRate * 0.5)
-        processInChunks(conditioner, samples: &samples)
+        #expect(quiet.gainDB >= 12.0)
+        #expect(quiet.conditioner.currentGain > 5.0)
+        #expect(quiet.conditioner.lastInputDecibels > -42.0 && quiet.conditioner.lastInputDecibels < -38.0)
+        #expect(quiet.peak < 1.0)
 
-        let outputTailRMS = rms(of: samples[tailStart...])
-        let gainDB = 20 * log10(outputTailRMS / inputRMS)
-        let peak = samples.map { abs($0) }.max() ?? 0
+        let ultraQuiet = boostedTail(inputRMS: pow(10.0, -50.0 / 20.0)) // ~0.00316
 
-        #expect(gainDB >= 12.0)
-        #expect(conditioner.currentGain > 5.0)
-        #expect(conditioner.lastInputDecibels > -42.0 && conditioner.lastInputDecibels < -38.0)
-        #expect(peak < 1.0)
-    }
-
-    @Test("Boosts ultra-quiet -50 dBFS speech by at least 18 dB")
-    func boostsUltraQuietSpeech() {
-        let conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: sampleRate)
-        let inputRMS: Float = pow(10.0, -50.0 / 20.0) // ~0.00316
-        var samples = makeSineWave(frequency: 440, rms: inputRMS, duration: 1.5)
-
-        let tailStart = samples.count - Int(sampleRate * 0.5)
-        processInChunks(conditioner, samples: &samples)
-
-        let outputTailRMS = rms(of: samples[tailStart...])
-        let gainDB = 20 * log10(outputTailRMS / inputRMS)
-        let peak = samples.map { abs($0) }.max() ?? 0
-
-        #expect(gainDB >= 18.0)
-        #expect(conditioner.currentGain > 10.0)
-        #expect(peak < 1.0)
+        #expect(ultraQuiet.gainDB >= 18.0)
+        #expect(ultraQuiet.conditioner.currentGain > 10.0)
+        #expect(ultraQuiet.peak < 1.0)
     }
 
     @Test("Attenuates low-frequency rumble below high-pass cutoff")
@@ -123,25 +102,22 @@ struct RealtimeMicrophoneSignalConditionerTests {
 
     @Test("Quantizes conditioned Float32 buffer to Int16 with clamping")
     func quantizesFloatToInt16() throws {
-        let floatFormat = try #require(AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: sampleRate,
-            channels: 1,
-            interleaved: false
-        ))
-        let int16Format = try #require(AVAudioFormat(
-            commonFormat: .pcmFormatInt16,
-            sampleRate: sampleRate,
-            channels: 1,
-            interleaved: false
-        ))
+        func monoFormat(_ commonFormat: AVAudioCommonFormat) throws -> AVAudioFormat {
+            try #require(AVAudioFormat(
+                commonFormat: commonFormat,
+                sampleRate: sampleRate,
+                channels: 1,
+                interleaved: false
+            ))
+        }
+        let floatFormat = try monoFormat(.pcmFormatFloat32)
+        let int16Format = try monoFormat(.pcmFormatInt16)
         let source = try #require(AVAudioPCMBuffer(pcmFormat: floatFormat, frameCapacity: 4))
         source.frameLength = 4
         let ptr = try #require(source.floatChannelData?[0])
-        ptr[0] = 0.0
-        ptr[1] = 0.5
-        ptr[2] = 1.5
-        ptr[3] = -1.5
+        for (index, value) in [Float(0.0), 0.5, 1.5, -1.5].enumerated() {
+            ptr[index] = value
+        }
 
         let quantized = try #require(
             RealtimeMicrophoneSignalConditioner.quantizeFloatToInt16(source, targetFormat: int16Format)
@@ -151,6 +127,18 @@ struct RealtimeMicrophoneSignalConditionerTests {
         #expect(abs(Int(out[1]) - Int(Int16.max / 2)) <= 1)
         #expect(out[2] == Int16.max)
         #expect(out[3] == -Int16.max)
+    }
+
+    /// Conditions 1.5 s of a 440 Hz tone and measures the gain over its last 0.5 s and the overall peak.
+    private func boostedTail(
+        inputRMS: Float
+    ) -> (conditioner: RealtimeMicrophoneSignalConditioner, gainDB: Float, peak: Float) {
+        let conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: sampleRate)
+        var samples = makeSineWave(frequency: 440, rms: inputRMS, duration: 1.5)
+        let tailStart = samples.count - Int(sampleRate * 0.5)
+        processInChunks(conditioner, samples: &samples)
+        let gainDB = 20 * log10(rms(of: samples[tailStart...]) / inputRMS)
+        return (conditioner, gainDB, samples.map { abs($0) }.max() ?? 0)
     }
 
     private func processInChunks(_ conditioner: RealtimeMicrophoneSignalConditioner, samples: inout [Float]) {
@@ -223,17 +211,16 @@ struct RealtimeInputLevelTests {
         let level = RealtimeInputLevel()
         let start = Date()
 
-        for step in 0 ... 8 {
-            let now = start.addingTimeInterval(Double(step) * 0.5)
-            level.updateFaintLevel(decibels: -65, now: now)
+        let phases: [(decibels: Float, start: TimeInterval, faint: Bool)] = [
+            (-65, 0, false),
+            (-55, 5, true),
+        ]
+        for (decibels, phaseStart, faint) in phases {
+            for step in 0 ... 8 {
+                let now = start.addingTimeInterval(phaseStart + Double(step) * 0.5)
+                level.updateFaintLevel(decibels: decibels, now: now)
+            }
+            #expect(level.isFaint == faint, "\(decibels) dBFS")
         }
-        #expect(level.isFaint == false)
-
-        let faintStart = start.addingTimeInterval(5.0)
-        for step in 0 ... 8 {
-            let now = faintStart.addingTimeInterval(Double(step) * 0.5)
-            level.updateFaintLevel(decibels: -55, now: now)
-        }
-        #expect(level.isFaint == true)
     }
 }

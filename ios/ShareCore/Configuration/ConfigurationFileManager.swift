@@ -42,17 +42,14 @@ public final class ConfigurationFileManager: @unchecked Sendable {
     /// Priority: iCloud > App Group (iOS) > Application Support > tmp
     public var configurationsDirectory: URL {
         if let configurationsDirectoryOverride {
-            ensureDirectoryExists(configurationsDirectoryOverride)
-            return configurationsDirectoryOverride
+            return ensuringDirectory(configurationsDirectoryOverride)
         }
 
         // 1. Check if iCloud is enabled and available
         if AppPreferences.shared.useICloudForConfig,
            let iCloudURL = AppPreferences.iCloudDocumentsURL
         {
-            let configDir = iCloudURL.appendingPathComponent("Tree2Lang", isDirectory: true)
-            ensureDirectoryExists(configDir)
-            return configDir
+            return ensuringDirectory(iCloudURL.appendingPathComponent("Tree2Lang", isDirectory: true))
         }
 
         // 2. [iOS] App Group shared container — both app and extension share this directory.
@@ -61,9 +58,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
             if let groupContainer = fileManager.containerURL(
                 forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
             ) {
-                let configDir = groupContainer.appendingPathComponent("Configurations", isDirectory: true)
-                ensureDirectoryExists(configDir)
-                return configDir
+                return ensuringDirectory(groupContainer.appendingPathComponent("Configurations", isDirectory: true))
             }
         #endif
 
@@ -73,14 +68,17 @@ public final class ConfigurationFileManager: @unchecked Sendable {
             in: .userDomainMask
         ).first else {
             let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            let tempConfigDir = tempRoot.appendingPathComponent("AITranslator", isDirectory: true)
-                .appendingPathComponent("Configurations", isDirectory: true)
-            ensureDirectoryExists(tempConfigDir)
-            return tempConfigDir
+            return ensuringDirectory(
+                tempRoot.appendingPathComponent("AITranslator", isDirectory: true)
+                    .appendingPathComponent("Configurations", isDirectory: true)
+            )
         }
-        let configDir = appSupport.appendingPathComponent("Configurations", isDirectory: true)
-        ensureDirectoryExists(configDir)
-        return configDir
+        return ensuringDirectory(appSupport.appendingPathComponent("Configurations", isDirectory: true))
+    }
+
+    private func ensuringDirectory(_ url: URL) -> URL {
+        ensureDirectoryExists(url)
+        return url
     }
 
     private func ensureDirectoryExists(_ url: URL) {
@@ -94,16 +92,9 @@ public final class ConfigurationFileManager: @unchecked Sendable {
 
     /// Locates the bundled DefaultConfiguration.json, searching ShareCore's bundle first then main.
     public static func bundledDefaultConfigURL() -> URL? {
-        let bundles = [
-            Bundle(for: ConfigurationFileManager.self),
-            Bundle.main,
-        ]
-        for bundle in bundles {
-            if let url = bundle.url(forResource: "DefaultConfiguration", withExtension: "json") {
-                return url
-            }
-        }
-        return nil
+        [Bundle(for: ConfigurationFileManager.self), Bundle.main].lazy
+            .compactMap { $0.url(forResource: "DefaultConfiguration", withExtension: "json") }
+            .first
     }
 
     /// Copy the bundled default configuration to the configurations directory if it doesn't exist
@@ -120,9 +111,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
             return false
         }
 
-        let sanitizedName = Self.sanitizeFilename(name)
-        let targetURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
-
+        let targetURL = configurationURL(forName: name)
         do {
             ensureDirectoryExists(configurationsDirectory)
             try fileManager.copyItem(at: bundledURL, to: targetURL)
@@ -147,26 +136,20 @@ public final class ConfigurationFileManager: @unchecked Sendable {
         _ config: AppConfiguration,
         name: String
     ) throws {
-        let sanitizedName = Self.sanitizeFilename(name)
-        let fileURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
-
+        let fileURL = configurationURL(forName: name)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(config)
-        try data.write(to: fileURL, options: .atomic)
+        try encoder.encode(config).write(to: fileURL, options: .atomic)
     }
 
     /// Load a configuration from the given URL
     public func loadConfiguration(from url: URL) throws -> AppConfiguration {
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        return try decoder.decode(AppConfiguration.self, from: data)
+        try JSONDecoder().decode(AppConfiguration.self, from: Data(contentsOf: url))
     }
 
     /// Load a configuration by name
     public func loadConfiguration(named name: String) throws -> AppConfiguration {
-        let sanitizedName = Self.sanitizeFilename(name)
-        let fileURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
+        let fileURL = configurationURL(forName: name)
         logger
             .debug(
                 "loadConfiguration(named: '\(name, privacy: .public)') → \(fileURL.path, privacy: .public), exists: \(self.fileManager.fileExists(atPath: fileURL.path), privacy: .public)"
@@ -176,9 +159,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
 
     /// Delete a configuration by name
     public func deleteConfiguration(named name: String) throws {
-        let sanitizedName = Self.sanitizeFilename(name)
-        let fileURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
-        try fileManager.removeItem(at: fileURL)
+        try fileManager.removeItem(at: configurationURL(forName: name))
     }
 
     /// Sanitize a filename to remove invalid characters
@@ -187,7 +168,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
         return name
             .components(separatedBy: invalidCharacters)
             .joined()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .whitespaceTrimmed
     }
 }
 
@@ -235,16 +216,12 @@ public struct ConfigurationFileChangeEvent: Sendable {
 public extension ConfigurationFileManager {
     /// Start monitoring a configuration file for external changes
     func startMonitoring(configurationNamed name: String) {
-        let sanitizedName = Self.sanitizeFilename(name)
-        let fileURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
-        startMonitoring(url: fileURL)
+        startMonitoring(url: configurationURL(forName: name))
     }
 
     /// Start monitoring a file URL for changes
     func startMonitoring(url: URL) {
-        sourcesLock.lock()
-        defer { sourcesLock.unlock() }
-        startMonitoringLocked(url: url)
+        sourcesLock.withLock { startMonitoringLocked(url: url) }
     }
 
     private func startMonitoringLocked(url: URL) {
@@ -291,8 +268,6 @@ public extension ConfigurationFileManager {
             self.sourcesLock.unlock()
 
             let event = ConfigurationFileChangeEvent(name: name, url: url, changeType: changeType)
-
-            // Publish the event
             self.fileChangePublisher.send(event)
 
             // Also post a notification for backward compatibility
@@ -317,7 +292,6 @@ public extension ConfigurationFileManager {
     func stopMonitoring(url: URL) {
         sourcesLock.lock()
         defer { sourcesLock.unlock() }
-
         if let source = fileSources.removeValue(forKey: url) {
             source.cancel()
             logger.debug("Stopped monitoring: \(url.lastPathComponent, privacy: .public)")
@@ -326,47 +300,35 @@ public extension ConfigurationFileManager {
 
     /// Stop monitoring a configuration by name
     func stopMonitoring(configurationNamed name: String) {
-        let sanitizedName = Self.sanitizeFilename(name)
-        let fileURL = configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
-        stopMonitoring(url: fileURL)
+        stopMonitoring(url: configurationURL(forName: name))
     }
 
     /// Stop all file monitoring
     func stopAllMonitoring() {
         sourcesLock.lock()
         defer { sourcesLock.unlock() }
-
-        for (_, source) in fileSources {
-            source.cancel()
-        }
+        fileSources.values.forEach { $0.cancel() }
         fileSources.removeAll()
-
         logger.debug("Stopped all file monitoring")
     }
 
     /// Check if a file is being monitored
     func isMonitoring(url: URL) -> Bool {
-        sourcesLock.lock()
-        defer { sourcesLock.unlock() }
-        return fileSources[url] != nil
+        sourcesLock.withLock { fileSources[url] != nil }
     }
 
     /// Get the file URL for a configuration name
     func configurationURL(forName name: String) -> URL {
-        let sanitizedName = Self.sanitizeFilename(name)
-        return configurationsDirectory.appendingPathComponent("\(sanitizedName).json")
+        configurationsDirectory.appendingPathComponent("\(Self.sanitizeFilename(name)).json")
     }
 
     /// Check if a configuration file exists
     func configurationExists(named name: String) -> Bool {
-        let url = configurationURL(forName: name)
-        return fileManager.fileExists(atPath: url.path)
+        fileManager.fileExists(atPath: configurationURL(forName: name).path)
     }
 
     /// Get the modification date of a configuration file
     func modificationDate(forName name: String) -> Date? {
-        let url = configurationURL(forName: name)
-        let attributes = try? fileManager.attributesOfItem(atPath: url.path)
-        return attributes?[.modificationDate] as? Date
+        (try? fileManager.attributesOfItem(atPath: configurationURL(forName: name).path))?[.modificationDate] as? Date
     }
 }

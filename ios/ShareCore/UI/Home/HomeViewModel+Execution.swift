@@ -132,13 +132,13 @@ extension HomeViewModel {
         target: Locale.Language,
         runToken: UUID
     ) async throws {
-        let result: ModelExecutionResult
-        if context.action.outputType == .sentencePairs {
-            result = try await AppleTranslationService.shared.translateSentencesWithInstalledLanguages(
+        let service = AppleTranslationService.shared
+        let result: ModelExecutionResult = if context.action.outputType == .sentencePairs {
+            try await service.translateSentencesWithInstalledLanguages(
                 text: context.text, source: source, target: target
             )
         } else {
-            result = try await AppleTranslationService.shared.translateWithInstalledLanguages(
+            try await service.translateWithInstalledLanguages(
                 text: context.text, source: source, target: target
             )
         }
@@ -516,24 +516,21 @@ extension HomeViewModel {
               !modelRuns.isEmpty
         else { return }
 
-        var successFlags: [Bool] = []
-        successFlags.reserveCapacity(modelRuns.count)
+        var hasSuccess = false
+        var hasFailure = false
         for run in modelRuns {
             switch run.status {
             case .success:
-                successFlags.append(true)
+                hasSuccess = true
             case .failure:
-                successFlags.append(false)
+                hasFailure = true
             case .idle, .running, .streaming, .streamingSentencePairs:
                 return
             }
         }
 
         lastRecordedOutcomeGeneration = generation
-        let hasSuccess = successFlags.contains(true)
-        let shouldRequestReview = preferences.recordTranslationOutcomeForReview(
-            succeeded: !successFlags.contains(false)
-        )
+        let shouldRequestReview = preferences.recordTranslationOutcomeForReview(succeeded: !hasFailure)
         if hasSuccess {
             successfulTranslationCount += 1
             if shouldRequestReview {
@@ -554,15 +551,14 @@ extension HomeViewModel {
 
     func finishRequestTask(_ owner: RequestTaskOwner, context: RequestContext) {
         let generationMatches = activeRequestContext?.generation == context.generation
-        let retryMatches: Bool
-        if case let .retry(runID, runToken) = owner {
-            retryMatches = requestGenerationTracker.accepts(
+        let retryMatches: Bool = if case let .retry(runID, runToken) = owner {
+            requestGenerationTracker.accepts(
                 generation: context.generation,
                 runID: runID,
                 token: runToken
             )
         } else {
-            retryMatches = false
+            false
         }
 
         switch Self.taskCleanup(
@@ -585,9 +581,7 @@ extension HomeViewModel {
         evaluationTask?.cancel()
         evaluationTask = nil
         lastEvaluatedSignature = nil
-        for task in perRunTasks.values {
-            task.cancel()
-        }
+        perRunTasks.values.forEach { $0.cancel() }
         perRunTasks.removeAll()
         activeRequestContext = nil
         requestGenerationTracker.cancel()
@@ -634,13 +628,12 @@ extension HomeViewModel {
 
         // The session is only valid inside the `.translationTask` closure, so run inline.
         do {
-            let result: ModelExecutionResult
-            if action.outputType == .sentencePairs {
-                result = try await AppleTranslationService.shared.translateSentences(
+            let result: ModelExecutionResult = if action.outputType == .sentencePairs {
+                try await AppleTranslationService.shared.translateSentences(
                     text: text, using: session
                 )
             } else {
-                result = try await AppleTranslationService.shared.translate(
+                try await AppleTranslationService.shared.translate(
                     text: text, using: session
                 )
             }
@@ -658,16 +651,8 @@ extension HomeViewModel {
                 runID: ModelConfig.appleTranslateID,
                 runToken: runToken
             ) else { return }
-            let failResult = ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .failure(LocalProviderError.translationFailed(AppleTranslationErrorFormatter.describe(
-                    error,
-                    source: sourceLocale,
-                    target: resolvedTarget
-                )))
-            )
-            apply(result: failResult, context: context, runToken: runToken, allowDiff: false)
+            let message = AppleTranslationErrorFormatter.describe(error, source: sourceLocale, target: resolvedTarget)
+            applyDirectFailure(.translationFailed(message), context: context, runToken: runToken)
         }
     }
 
@@ -755,13 +740,10 @@ extension HomeViewModel {
             }
 
         case let .failure(error):
-            let responseBody: String?
-            if let llmError = error as? LLMServiceError,
-               case let .httpError(_, body) = llmError
-            {
-                responseBody = body
+            let responseBody: String? = if case let .httpError(_, body) = error as? LLMServiceError {
+                body
             } else {
-                responseBody = nil
+                nil
             }
             let isUnsupported = if case .unsupportedLanguage = error as? LocalProviderError {
                 true
@@ -801,9 +783,8 @@ extension HomeViewModel {
         guard lastEvaluatedSignature != signature else { return }
         lastEvaluatedSignature = signature
 
-        let sourceLanguage = context.languages.sourceLanguageDescriptor.isEmpty
-            ? nil
-            : context.languages.sourceLanguageDescriptor
+        let sourceDescriptor = context.languages.sourceLanguageDescriptor
+        let sourceLanguage = sourceDescriptor.isEmpty ? nil : sourceDescriptor
         let evaluator = translationEvaluator
 
         evaluationTask?.cancel()
@@ -878,17 +859,8 @@ extension HomeViewModel {
         actions = allActions
         logger.debug("refreshActions() — \(self.allActions.count, privacy: .public) total")
 
-        guard !allActions.isEmpty else {
-            selectedActionID = nil
-            return
+        if !allActions.contains(where: { $0.id == selectedActionID }) {
+            selectedActionID = allActions.first?.id
         }
-
-        if let selectedID = selectedActionID,
-           allActions.contains(where: { $0.id == selectedID })
-        {
-            return
-        }
-
-        selectedActionID = allActions.first?.id
     }
 }

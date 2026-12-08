@@ -18,7 +18,6 @@
     import SwiftUI
 
     public struct CompactTranslationView<TrailingFooter: View>: View {
-        @Environment(\.colorScheme) private var colorScheme
         @ObservedObject private var viewModel: HomeViewModel
 
         private let onReplace: ((String) -> Void)?

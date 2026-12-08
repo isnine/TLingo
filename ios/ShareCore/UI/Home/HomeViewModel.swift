@@ -212,9 +212,10 @@ public final class HomeViewModel: ObservableObject {
 
         public var modelDisplayName: String {
             if case let .success(result) = status, let name = result.providerDisplayName {
-                return name
+                name
+            } else {
+                model.displayName
             }
-            return model.displayName
         }
 
         public var durationText: String? {
@@ -223,20 +224,15 @@ public final class HomeViewModel: ObservableObject {
         }
 
         public var isRunning: Bool {
-            switch status {
-            case .running, .streaming, .streamingSentencePairs:
-                return true
-            default:
-                return false
-            }
+            startDate != nil
         }
 
         public var startDate: Date? {
             switch status {
             case let .running(start), let .streaming(_, start), let .streamingSentencePairs(_, start):
-                return start
+                start
             default:
-                return nil
+                nil
             }
         }
     }
@@ -353,15 +349,13 @@ public final class HomeViewModel: ObservableObject {
             }
             if order == .firstCompletedFirst || order == .bestResultFirst {
                 switch (lhs.element.firstOutputAt, rhs.element.firstOutputAt) {
-                case let (left?, right?):
-                    if left != right {
-                        return left < right
-                    }
+                case let (left?, right?) where left != right:
+                    return left < right
                 case (_?, nil):
                     return true
                 case (nil, _?):
                     return false
-                case (nil, nil):
+                default:
                     break
                 }
             }
@@ -378,10 +372,7 @@ public final class HomeViewModel: ObservableObject {
         if run.evaluation?.isDefective == true {
             return 3
         }
-        if run.evaluation?.isRecommended == true {
-            return 0
-        }
-        return 1
+        return run.evaluation?.isRecommended == true ? 0 : 1
     }
 
     @Published public internal(set) var isLoadingConfiguration: Bool = true
@@ -512,12 +503,12 @@ public final class HomeViewModel: ObservableObject {
 
     struct RequestContext {
         let generation: UUID
-        let historyRequestID: UUID
+        var historyRequestID: UUID
         let text: String
         let images: [ImageAttachment]
-        let action: ActionConfig
+        var action: ActionConfig
         let languages: ResolvedLanguagePair
-        let showsDiff: Bool
+        var showsDiff: Bool
         let refreshEntitlement: Bool
         let cachedIsPremium: Bool
         var usageSubject: UsageSubject?
@@ -527,20 +518,10 @@ public final class HomeViewModel: ObservableObject {
         var isWordLookup = false
 
         func withAction(_ action: ActionConfig, historyRequestID: UUID) -> RequestContext {
-            var context = RequestContext(
-                generation: generation,
-                historyRequestID: historyRequestID,
-                text: text,
-                images: images,
-                action: action,
-                languages: languages,
-                showsDiff: action.showsDiff,
-                refreshEntitlement: refreshEntitlement,
-                cachedIsPremium: cachedIsPremium,
-                usageSubject: usageSubject
-            )
-            context.sentencePairsHistoryRequestID = sentencePairsHistoryRequestID
-            context.isWordLookup = isWordLookup
+            var context = self
+            context.historyRequestID = historyRequestID
+            context.action = action
+            context.showsDiff = action.showsDiff
             return context
         }
     }

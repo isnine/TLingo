@@ -162,11 +162,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard count == 1 || count % Self.relayStateReportInterval == 0 else { return }
         stateStore.markProducerAlive(sessionID: sessionID, audioSampleCount: count, audioLevel: level)
         if count == 1 {
-            stateStore.update(sessionID: sessionID) { state in
-                if state.phase == .idle || state.phase == .waiting {
-                    state.phase = .broadcasting
-                }
-            }
+            advanceToBroadcasting(sessionID: sessionID)
             RealtimeLog.log("broadcast", "relay first audio buffer session=\(sessionID)")
         }
     }
@@ -183,9 +179,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         guard age == nil || age! > Self.hostHeartbeatTimeout else { return }
         let writer = pipelineLock.withLock { () -> RealtimeAudioRelayWriter? in
-            let writer = _relayWriter
-            _relayWriter = nil
-            return writer
+            defer { _relayWriter = nil }
+            return _relayWriter
         }
         guard let writer else { return }
         writer.close()
@@ -234,13 +229,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
             stateStore.markProducerAlive(sessionID: sessionID)
         } else {
             hasReportedBroadcasting = true
-            stateStore.update(sessionID: sessionID) { state in
-                if state.phase == .idle || state.phase == .waiting {
-                    state.phase = .broadcasting
-                }
-            }
+            advanceToBroadcasting(sessionID: sessionID)
         }
         _ = finishIfStopRequested()
+    }
+
+    private func advanceToBroadcasting(sessionID: String) {
+        stateStore.update(sessionID: sessionID) { state in
+            if state.phase == .idle || state.phase == .waiting {
+                state.phase = .broadcasting
+            }
+        }
     }
 
     @discardableResult
@@ -269,9 +268,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func resetFinishState() {
-        finishLock.lock()
-        didFinishBroadcast = false
-        finishLock.unlock()
+        finishLock.withLock { didFinishBroadcast = false }
     }
 
     private func beginFinishing(
@@ -310,15 +307,11 @@ private enum RealtimeBroadcastError: LocalizedError {
     }
 
     static func isStoppedByHost(_ error: Error) -> Bool {
-        guard let error = error as? RealtimeBroadcastError else { return false }
-        return error == .stoppedByHost
+        (error as? RealtimeBroadcastError) == .stoppedByHost
     }
 
     static func message(for error: Error) -> String {
-        if let error = error as? RealtimeBroadcastError,
-           let description = error.errorDescription,
-           !description.isEmpty
-        {
+        if let description = (error as? RealtimeBroadcastError)?.errorDescription, !description.isEmpty {
             return description
         }
         return RealtimeSessionStore.realtimeErrorDescription(for: error)

@@ -25,93 +25,69 @@ private final class AppleTranslationTimeoutState<T>: @unchecked Sendable {
     private var isResolved = false
 
     func setContinuation(_ continuation: CheckedContinuation<T, Error>) {
-        var shouldResume = false
-        lock.lock()
-        if isResolved {
-            shouldResume = true
-        } else {
-            self.continuation = continuation
+        let resolved = lock.withLock {
+            if !isResolved {
+                self.continuation = continuation
+            }
+            return isResolved
         }
-        lock.unlock()
-
-        if shouldResume {
+        if resolved {
             continuation.resume(throwing: CancellationError())
         }
     }
 
     func setOperationTask(_ task: Task<Void, Never>) {
-        var shouldCancel = false
-        lock.lock()
-        if isResolved {
-            shouldCancel = true
-        } else {
-            operationTask = task
-        }
-        lock.unlock()
-
-        if shouldCancel {
+        if !storeIfUnresolved({ operationTask = task }) {
             task.cancel()
         }
     }
 
     func setTimeoutTask(_ task: Task<Void, Never>) {
-        var shouldCancel = false
-        lock.lock()
-        if isResolved {
-            shouldCancel = true
-        } else {
-            timeoutTask = task
-        }
-        lock.unlock()
-
-        if shouldCancel {
+        if !storeIfUnresolved({ timeoutTask = task }) {
             task.cancel()
+        }
+    }
+
+    /// Runs `store` unless already resolved; returns whether it ran.
+    private func storeIfUnresolved(_ store: () -> Void) -> Bool {
+        lock.withLock {
+            guard !isResolved else { return false }
+            store()
+            return true
+        }
+    }
+
+    /// Marks the state resolved and hands back what was pending, or nil if it was already resolved.
+    private func takePending() -> (
+        continuation: CheckedContinuation<T, Error>?,
+        operation: Task<Void, Never>?,
+        timeout: Task<Void, Never>?
+    )? {
+        lock.withLock {
+            guard !isResolved else { return nil }
+            isResolved = true
+            defer {
+                continuation = nil
+                operationTask = nil
+                timeoutTask = nil
+            }
+            return (continuation, operationTask, timeoutTask)
         }
     }
 
     @discardableResult
     func resolve(with result: Result<T, Error>) -> Bool {
-        let continuationToResume: CheckedContinuation<T, Error>?
-        let timeoutToCancel: Task<Void, Never>?
-        lock.lock()
-        guard !isResolved else {
-            lock.unlock()
-            return false
-        }
-        isResolved = true
-        continuationToResume = continuation
-        timeoutToCancel = timeoutTask
-        continuation = nil
-        operationTask = nil
-        timeoutTask = nil
-        lock.unlock()
-
-        timeoutToCancel?.cancel()
-        continuationToResume?.resume(with: result)
+        guard let pending = takePending() else { return false }
+        pending.timeout?.cancel()
+        pending.continuation?.resume(with: result)
         return true
     }
 
     func cancel() {
-        let continuationToResume: CheckedContinuation<T, Error>?
-        let taskToCancel: Task<Void, Never>?
-        let timeoutToCancel: Task<Void, Never>?
-        lock.lock()
-        guard !isResolved else {
-            lock.unlock()
-            return
-        }
-        isResolved = true
-        continuationToResume = continuation
-        taskToCancel = operationTask
-        timeoutToCancel = timeoutTask
-        continuation = nil
-        operationTask = nil
-        timeoutTask = nil
-        lock.unlock()
-
-        taskToCancel?.cancel()
-        timeoutToCancel?.cancel()
-        continuationToResume?.resume(throwing: CancellationError())
+        guard let pending = takePending() else { return }
+        pending.operation?.cancel()
+        pending.timeout?.cancel()
+        pending.continuation?.resume(throwing: CancellationError())
     }
 }
 
@@ -131,11 +107,9 @@ public final class AppleTranslationService: @unchecked Sendable {
 
     /// Returns the availability status message
     public var availabilityStatus: String {
-        if isAvailable {
-            return NSLocalizedString("Ready to use", comment: "Apple Translation available status")
-        } else {
-            return NSLocalizedString("Requires iOS 17.4+ or macOS 14.4+", comment: "Apple Translation unavailable status")
-        }
+        isAvailable
+            ? NSLocalizedString("Ready to use", comment: "Apple Translation available status")
+            : NSLocalizedString("Requires iOS 17.4+ or macOS 14.4+", comment: "Apple Translation unavailable status")
     }
 
     // MARK: - Language Availability
@@ -238,17 +212,7 @@ public final class AppleTranslationService: @unchecked Sendable {
         source: Locale.Language?,
         target: Locale.Language
     ) async throws -> ModelExecutionResult {
-        let resolvedSource = Self.resolveInstalledSource(text: text, source: source)
-        if let result = try localChineseScriptResult(text: text, source: resolvedSource, target: target) {
-            return result
-        }
-        return try await runWithInstalledSession(
-            source: resolvedSource,
-            target: target,
-            strategy: .automatic,
-            makeSession: { TranslationSession(installedSource: resolvedSource, target: target) },
-            operation: { try await self.translate(text: text, using: $0, requestsDownload: false) }
-        )
+        try await translateWithInstalledSession(text: text, source: source, target: target, sentencePairs: false)
     }
 
     /// Translate sentence pairs using a directly-initialized session from installed language packs.
@@ -257,43 +221,57 @@ public final class AppleTranslationService: @unchecked Sendable {
         source: Locale.Language?,
         target: Locale.Language
     ) async throws -> ModelExecutionResult {
-        let resolvedSource = Self.resolveInstalledSource(text: text, source: source)
-        if let result = try localChineseScriptResult(
-            text: text, source: resolvedSource, target: target, sentencePairs: true
-        ) {
-            return result
-        }
-        return try await runWithInstalledSession(
-            source: resolvedSource,
-            target: target,
-            strategy: .automatic,
-            makeSession: { TranslationSession(installedSource: resolvedSource, target: target) },
-            operation: { try await self.translateSentences(text: text, using: $0, requestsDownload: false) }
-        )
+        try await translateWithInstalledSession(text: text, source: source, target: target, sentencePairs: true)
     }
 
+    /// Sentence pairs with the low-latency strategy where the OS offers it (iOS/macOS 26.4).
     public func translateRealtimeSentencesWithInstalledLanguages(
         text: String,
         source: Locale.Language?,
         target: Locale.Language
     ) async throws -> ModelExecutionResult {
-        guard #available(iOS 26.4, macOS 26.4, *) else {
-            return try await translateSentencesWithInstalledLanguages(text: text, source: source, target: target)
-        }
+        try await translateWithInstalledSession(
+            text: text,
+            source: source,
+            target: target,
+            sentencePairs: true,
+            strategy: .lowLatency
+        )
+    }
+
+    private func translateWithInstalledSession(
+        text: String,
+        source: Locale.Language?,
+        target: Locale.Language,
+        sentencePairs: Bool,
+        strategy: AppleTranslationAvailabilityStrategy = .automatic
+    ) async throws -> ModelExecutionResult {
         let resolvedSource = Self.resolveInstalledSource(text: text, source: source)
         if let result = try localChineseScriptResult(
-            text: text, source: resolvedSource, target: target, sentencePairs: true
+            text: text, source: resolvedSource, target: target, sentencePairs: sentencePairs
         ) {
             return result
         }
         return try await runWithInstalledSession(
             source: resolvedSource,
             target: target,
-            strategy: .lowLatency,
+            strategy: strategy,
             makeSession: {
-                TranslationSession(installedSource: resolvedSource, target: target, preferredStrategy: .lowLatency)
+                if #available(iOS 26.4, macOS 26.4, *), strategy == .lowLatency {
+                    return TranslationSession(
+                        installedSource: resolvedSource,
+                        target: target,
+                        preferredStrategy: .lowLatency
+                    )
+                }
+                return TranslationSession(installedSource: resolvedSource, target: target)
             },
-            operation: { try await self.translateSentences(text: text, using: $0, requestsDownload: false) }
+            operation: { session in
+                if sentencePairs {
+                    return try await self.translateSentences(text: text, using: session, requestsDownload: false)
+                }
+                return try await self.translate(text: text, using: session, requestsDownload: false)
+            }
         )
     }
 
@@ -307,7 +285,7 @@ public final class AppleTranslationService: @unchecked Sendable {
         text: String,
         source: Locale.Language,
         target: Locale.Language,
-        sentencePairs: Bool = false
+        sentencePairs: Bool
     ) throws -> ModelExecutionResult? {
         guard let converter = ChineseScriptConverter(source: source, target: target) else { return nil }
         try Task.checkCancellation()
@@ -376,23 +354,7 @@ public final class AppleTranslationService: @unchecked Sendable {
     ) async throws -> ModelExecutionResult {
         let start = Date()
         logger.debug("translate called, text length: \(text.count, privacy: .public)")
-
-        if requestsDownload {
-            #if os(macOS)
-                defer {
-                    NotificationCenter.default.post(name: .appleTranslationPrepareCompleted, object: nil)
-                }
-            #endif
-            do {
-                // prepareTranslation() triggers the system download UI if the language pack
-                // is not yet installed (.supported status). No-op if already installed (.installed).
-                // Sessions from `installedSource:` cannot request downloads, so they skip this.
-                try await session.prepareTranslation()
-            } catch {
-                logger.error("translate: prepareTranslation failed: \(String(describing: error), privacy: .public)")
-                throw error
-            }
-        }
+        try await prepare(session, requestsDownload: requestsDownload, operationName: "translate")
 
         let response: TranslationSession.Response
         do {
@@ -432,21 +394,7 @@ public final class AppleTranslationService: @unchecked Sendable {
         requestsDownload: Bool
     ) async throws -> ModelExecutionResult {
         let start = Date()
-
-        if requestsDownload {
-            #if os(macOS)
-                defer {
-                    NotificationCenter.default.post(name: .appleTranslationPrepareCompleted, object: nil)
-                }
-            #endif
-            do {
-                // prepareTranslation() triggers the system download UI if needed.
-                try await session.prepareTranslation()
-            } catch {
-                logger.error("translateSentences: prepareTranslation failed: \(String(describing: error), privacy: .public)")
-                throw error
-            }
-        }
+        try await prepare(session, requestsDownload: requestsDownload, operationName: "translateSentences")
 
         let sentences = splitIntoSentences(text)
         logger.debug("translateSentences: \(sentences.count, privacy: .public) sentences")
@@ -464,17 +412,14 @@ public final class AppleTranslationService: @unchecked Sendable {
         }
 
         // Map responses back by clientIdentifier to maintain order.
-        var translatedByIndex: [Int: String] = [:]
-        for response in responses {
-            if let id = response.clientIdentifier, let index = Int(id) {
-                translatedByIndex[index] = response.targetText
-            }
-        }
-
-        var pairs: [SentencePair] = []
-        for (index, original) in sentences.enumerated() {
-            let translation = translatedByIndex[index] ?? ""
-            pairs.append(SentencePair(original: original, translation: translation))
+        let translatedByIndex = Dictionary(
+            responses.compactMap { response in
+                response.clientIdentifier.flatMap { Int($0) }.map { ($0, response.targetText) }
+            },
+            uniquingKeysWith: { _, last in last }
+        )
+        let pairs = sentences.enumerated().map { index, original in
+            SentencePair(original: original, translation: translatedByIndex[index] ?? "")
         }
 
         let duration = Date().timeIntervalSince(start)
@@ -485,6 +430,26 @@ public final class AppleTranslationService: @unchecked Sendable {
             response: .success(pairs.map(\.translation).joined(separator: "\n")),
             sentencePairs: pairs
         )
+    }
+
+    /// prepareTranslation() triggers the system download UI if the language pack is not yet
+    /// installed (.supported status). No-op if already installed (.installed). Sessions from
+    /// `installedSource:` cannot request downloads, so they skip this.
+    private func prepare(_ session: TranslationSession, requestsDownload: Bool, operationName: String) async throws {
+        guard requestsDownload else { return }
+        #if os(macOS)
+            defer {
+                NotificationCenter.default.post(name: .appleTranslationPrepareCompleted, object: nil)
+            }
+        #endif
+        do {
+            try await session.prepareTranslation()
+        } catch {
+            logger.error(
+                "\(operationName, privacy: .public): prepareTranslation failed: \(String(describing: error), privacy: .public)"
+            )
+            throw error
+        }
     }
 
     private static func withOperationTimeout<T>(
@@ -543,7 +508,7 @@ public final class AppleTranslationService: @unchecked Sendable {
 
         tagger.enumerateTags(in: range, unit: .sentence, scheme: .tokenType, options: []) { _, tokenRange, _ in
             if let swiftRange = Range(tokenRange, in: text) {
-                let sentence = String(text[swiftRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let sentence = text[swiftRange].whitespaceTrimmed
                 if !sentence.isEmpty {
                     sentences.append(sentence)
                 }
@@ -562,13 +527,12 @@ public final class AppleTranslationService: @unchecked Sendable {
                     withTemplate: "\n<<<SPLIT>>>\n"
                 ).components(separatedBy: "<<<SPLIT>>>")
 
-                sentences = splits.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
+                sentences = splits.map(\.whitespaceTrimmed).filter { !$0.isEmpty }
             }
 
             // If still empty, treat whole text as one sentence
             if sentences.isEmpty {
-                sentences = [text.trimmingCharacters(in: .whitespacesAndNewlines)]
+                sentences = [text.whitespaceTrimmed]
             }
         }
         return sentences
@@ -725,11 +689,7 @@ public enum LocalProviderError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case let .notAvailable(reason):
-            return reason
-        case let .translationFailed(reason):
-            return reason
-        case let .unsupportedLanguage(reason):
+        case let .notAvailable(reason), let .translationFailed(reason), let .unsupportedLanguage(reason):
             return reason
         case .unsupportedAction:
             return NSLocalizedString("This action is not supported by the selected provider", comment: "Unsupported action error")
@@ -767,12 +727,7 @@ public enum LocalProviderError: LocalizedError {
 public extension SourceLanguageOption {
     /// Convert to optional Locale.Language for Translation API (nil for .auto)
     var localeLanguage: Locale.Language? {
-        switch self {
-        case .auto:
-            return nil
-        default:
-            return Locale.Language(identifier: rawValue)
-        }
+        self == .auto ? nil : Locale.Language(identifier: rawValue)
     }
 }
 
@@ -781,12 +736,7 @@ public extension SourceLanguageOption {
 public extension TargetLanguageOption {
     /// Convert to Locale.Language for Translation API
     var localeLanguage: Locale.Language {
-        switch self {
-        case .appLanguage:
-            return Locale.Language(identifier: TargetLanguageOption.appLanguageIdentifier)
-        default:
-            return Locale.Language(identifier: rawValue)
-        }
+        Locale.Language(identifier: self == .appLanguage ? TargetLanguageOption.appLanguageIdentifier : rawValue)
     }
 }
 

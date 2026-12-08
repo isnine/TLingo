@@ -12,16 +12,12 @@ import SwiftUI
     import TipKit
 #endif
 #if os(macOS)
+    import AppKit
     import UniformTypeIdentifiers
-#endif
-#if os(macOS)
-    import Combine
 #endif
 
 private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "App")
 #if os(macOS)
-    import AppKit
-
     private enum MainWindowMetrics {
         static let defaultWidth: CGFloat = 1280
         static let defaultHeight: CGFloat = 800
@@ -63,8 +59,7 @@ struct AITranslatorApp: App {
         #if DEBUG
             logger.info("AITranslator launching...")
             logger.debug("\(BuildEnvironment.debugDescription, privacy: .public)")
-            let secret = AppSecrets.cloudSecret
-            if secret.isEmpty {
+            if AppSecrets.cloudSecret.isEmpty {
                 logger.warning("Cloud secret is empty!")
             }
         #endif
@@ -172,9 +167,7 @@ struct AITranslatorApp: App {
         static var snapshotWindow: NSWindow? {
             NSApp.windows
                 .filter { $0.canBecomeMain && $0.isVisible }
-                .max { lhs, rhs in
-                    lhs.frame.width * lhs.frame.height < rhs.frame.width * rhs.frame.height
-                }
+                .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
         }
 
         private func exportLogsFromHelpMenu() {
@@ -189,8 +182,7 @@ struct AITranslatorApp: App {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     } catch {
                         logger.error("Export logs failed: \(error.localizedDescription, privacy: .public)")
-                        let alert = NSAlert(error: error)
-                        alert.runModal()
+                        NSAlert(error: error).runModal()
                     }
                 }
             }
@@ -236,7 +228,7 @@ struct AITranslatorApp: App {
 
         private var mainWindow: NSWindow?
         private var windowObservers: [NSObjectProtocol] = []
-        private let selectionTranslationCoordinator = SelectionTranslationCoordinator()
+        private let selectionPopup = TranslationPopupController()
         private var popupURLEventRouter: PopupURLEventRouter?
         private var isReadyForTextPopups = false
         private var pendingTextPopup: TextPopupRequest.Translation?
@@ -259,7 +251,7 @@ struct AITranslatorApp: App {
             guard ImageTranslation.isEnabled else { return }
             Task { @MainActor in
                 guard let text = await ScreenshotOCR.captureAndRecognize() else { return }
-                selectionTranslationCoordinator.translate(text: text)
+                selectionPopup.showAtCursor(text: text)
             }
         }
 
@@ -280,9 +272,9 @@ struct AITranslatorApp: App {
                 guard ImageTranslation.isEnabled || !pasteboard.containsImage else { return }
                 let text = pasteboard.string(forType: .string)
                 if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    selectionTranslationCoordinator.translate(text: text)
+                    selectionPopup.showAtCursor(text: text)
                 } else if ImageTranslation.isEnabled, let text = await ScreenshotOCR.recognizeClipboardImage() {
-                    selectionTranslationCoordinator.translate(text: text)
+                    selectionPopup.showAtCursor(text: text)
                 }
             }
         }
@@ -359,7 +351,6 @@ struct AITranslatorApp: App {
                 MenuBarManager.shared.teardown()
             }
 
-            // Remove window observers
             for observer in windowObservers {
                 NotificationCenter.default.removeObserver(observer)
             }
@@ -426,7 +417,7 @@ struct AITranslatorApp: App {
                 if pendingTextPopup?.id == id {
                     pendingTextPopup = nil
                 }
-                selectionTranslationCoordinator.dismissPopup(requestID: id)
+                selectionPopup.dismiss(requestID: id)
             case .listActions:
                 let toolbarActions = AppConfigurationStore.selectionToolbarActions(
                     from: AppConfigurationStore.shared.actions
@@ -453,7 +444,7 @@ struct AITranslatorApp: App {
             logger.info(
                 "Text popup request \(request.id.uuidString, privacy: .public) bytes=\(request.text.utf8.count, privacy: .public)"
             )
-            selectionTranslationCoordinator.translate(
+            selectionPopup.showAtCursor(
                 text: request.text,
                 near: CGPoint(x: request.screenX, y: request.screenY),
                 requestID: request.id,
@@ -473,50 +464,33 @@ struct AITranslatorApp: App {
 
         // MARK: - Smart Dock Icon Management
 
-        /// Show Dock icon and menu bar (regular app mode)
-        func activateRegularMode() {
-            NSApp.setActivationPolicy(.regular)
-        }
-
         /// Hide Dock icon when no windows are visible (menu bar-only mode)
         private func activateAccessoryModeIfNeeded() {
-            let hasVisibleMainWindow = NSApp.windows.contains {
-                $0.isVisible && !$0.isMiniaturized && $0.canBecomeMain
-            }
-            if !hasVisibleMainWindow {
+            if !NSApp.windows.contains(where: { $0.isVisible && !$0.isMiniaturized && $0.canBecomeMain }) {
                 NSApp.setActivationPolicy(.accessory)
             }
         }
 
         private func setupWindowObservers() {
-            // When a window becomes main, show Dock icon
-            let mainObserver = NotificationCenter.default.addObserver(
-                forName: NSWindow.didBecomeMainNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                self?.activateRegularMode()
-            }
-
-            // When a window closes, hide Dock icon if no other windows remain
-            let closeObserver = NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                // Delay check to let the window fully close
-                DispatchQueue.main.async {
-                    self?.activateAccessoryModeIfNeeded()
-                }
-            }
-
-            windowObservers = [mainObserver, closeObserver]
+            let center = NotificationCenter.default
+            windowObservers = [
+                // When a window becomes main, show Dock icon
+                center.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { _ in
+                    NSApp.setActivationPolicy(.regular)
+                },
+                // When a window closes, hide Dock icon if no other windows remain (after it fully closes)
+                center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
+                    DispatchQueue.main.async {
+                        self?.activateAccessoryModeIfNeeded()
+                    }
+                },
+            ]
         }
 
         /// Opens or brings the main window to front
         func openMainWindow() {
             isInitialTextPopupLaunch = false
-            activateRegularMode()
+            NSApp.setActivationPolicy(.regular)
 
             if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
                 if window.isMiniaturized {
@@ -545,12 +519,7 @@ struct AITranslatorApp: App {
                 : NSSize(width: MainWindowMetrics.defaultWidth, height: MainWindowMetrics.defaultHeight)
             let hostingController = NSHostingController(rootView: MainWindowContent())
             let window = NSWindow(
-                contentRect: NSRect(
-                    x: 0,
-                    y: 0,
-                    width: contentSize.width,
-                    height: contentSize.height
-                ),
+                contentRect: NSRect(origin: .zero, size: contentSize),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false

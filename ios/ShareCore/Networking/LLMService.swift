@@ -28,21 +28,11 @@ public struct ConversationResponse: Sendable, Equatable {
 public struct HistoryAnnotationToolRequest: Sendable {
     public let targetID: String
     public let markdown: String
-
-    public init(targetID: String, markdown: String) {
-        self.targetID = targetID
-        self.markdown = markdown
-    }
 }
 
 public struct HistoryAnnotationToolResult: Sendable {
     public let success: Bool
     public let message: String
-
-    public init(success: Bool, message: String) {
-        self.success = success
-        self.message = message
-    }
 }
 
 public final class LLMService {
@@ -51,10 +41,6 @@ public final class LLMService {
     private let urlSession: URLSession
     private let foundationModelService: FoundationModelService
     private let trialDeviceID: @MainActor @Sendable (URLSession) async throws -> String
-
-    private struct RequestTuning {
-        let reasoningEffort: String?
-    }
 
     private static let lowLatencyReasoningModelIDs: Set<String> = [
         "gpt-5",
@@ -65,12 +51,10 @@ public final class LLMService {
         "gpt-5.4-nano",
     ]
 
-    private static func requestTuning(for model: ModelConfig, action: ActionConfig) -> RequestTuning {
-        let modelID = model.id.lowercased()
-        guard lowLatencyReasoningModelIDs.contains(modelID), action.category == .translation else {
-            return RequestTuning(reasoningEffort: nil)
-        }
-        return RequestTuning(reasoningEffort: "minimal")
+    private static func reasoningEffort(for model: ModelConfig, action: ActionConfig) -> String? {
+        lowLatencyReasoningModelIDs.contains(model.id.lowercased()) && action.category == .translation
+            ? "minimal"
+            : nil
     }
 
     public convenience init(
@@ -106,25 +90,14 @@ public final class LLMService {
     }()
 
     /// Removes legacy suggestion markers from response text without exposing them as actions.
-    static func extractSuggestedActions(from text: String) -> (String, [String]) {
+    static func strippingSuggestionMarkers(from text: String) -> String {
         let fullRange = NSRange(text.startIndex ..< text.endIndex, in: text)
         guard let match = suggestionsRegex.firstMatch(in: text, options: [], range: fullRange),
               let matchRange = Range(match.range, in: text)
         else {
-            return (text, [])
+            return text
         }
-
-        let stripped = text.replacingCharacters(in: matchRange, with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return (stripped, [])
-    }
-
-    private func extractUpstreamTTFB(from response: HTTPURLResponse) -> TimeInterval? {
-        guard let ttfbString = response.value(forHTTPHeaderField: "X-Upstream-TTFB"),
-              let ttfbMs = Double(ttfbString), ttfbMs.isFinite, ttfbMs >= 0
-        else { return nil }
-        return ttfbMs / 1000
+        return text.replacingCharacters(in: matchRange, with: "").whitespaceTrimmed
     }
 
     public func perform(
@@ -233,14 +206,26 @@ public final class LLMService {
         }
     }
 
+    /// A signed POST to the cloud Worker's chat completions route for `model`.
+    private static func makeCloudChatRequest(model: ModelConfig) -> URLRequest {
+        let requestURL = CloudServiceConstants.endpoint
+            .appendingPathComponent(model.id)
+            .appendingPathComponent("chat/completions")
+        var request = URLRequest(url: requestURL)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        CloudAuthHelper.applyAuth(to: &request, path: "/\(model.id)/chat/completions")
+        return request
+    }
+
     private func sendModelRequest(
         text: String,
         action: ActionConfig,
         model: ModelConfig,
-        images: [ImageAttachment] = [],
+        images: [ImageAttachment],
         targetLanguageDescriptor: String,
-        sourceLanguageDescriptor: String = "",
-        onboardingTrial: Bool = false,
+        sourceLanguageDescriptor: String,
+        onboardingTrial: Bool,
         isPremium: Bool,
         usageSubject: UsageSubject?,
         timingTrace: TranslationTimingTrace,
@@ -251,24 +236,13 @@ public final class LLMService {
         var request: URLRequest
         if model.isCustomEndpoint {
             request = try CustomEndpointService.shared.makeChatRequest()
-            request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
         } else {
-            let requestURL = CloudServiceConstants.endpoint
-                .appendingPathComponent(model.id)
-                .appendingPathComponent("chat/completions")
-
-            request = URLRequest(url: requestURL)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
+            request = Self.makeCloudChatRequest(model: model)
             // Custom action IDs are user-defined, so only built-in IDs are reported.
             request.setValue(
                 BuiltInActionCatalog.isBuiltInAction(action) ? action.id : "custom",
                 forHTTPHeaderField: "X-TLingo-Action"
             )
-
-            let path = "/\(model.id)/chat/completions"
-            CloudAuthHelper.applyAuth(to: &request, path: path)
             if onboardingTrial, model.isPremium {
                 // The Worker spends this device's trial quota instead of checking
                 // premium. Skip premium proof so the trial path is unambiguous in logs.
@@ -279,6 +253,7 @@ public final class LLMService {
             }
             applyUsageSubject(usageSubject, to: &request)
         }
+        request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
 
         let structuredOutputConfig = action.structuredOutput
         let enableStreaming = partialHandler != nil
@@ -286,49 +261,33 @@ public final class LLMService {
             request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         }
 
-        let messages: [LLMRequestPayload.Message]
-        let imageDataURLs = images.map { $0.base64DataURL }
-
         let promptMessages = action.promptMessages(
             text: text,
             targetLanguage: targetLanguageDescriptor,
             sourceLanguage: sourceLanguageDescriptor
         )
-        if let system = promptMessages.system {
-            messages = [
-                .init(role: "system", content: system),
-                .init(role: "user", text: promptMessages.user, imageDataURLs: imageDataURLs),
-            ]
-        } else {
-            messages = [
-                .init(role: "user", text: promptMessages.user, imageDataURLs: imageDataURLs),
-            ]
-        }
-
-        let requestTuning = Self.requestTuning(for: model, action: action)
+        let userMessage = LLMRequestPayload.Message(
+            role: "user",
+            text: promptMessages.user,
+            imageDataURLs: images.map { $0.base64DataURL }
+        )
+        let messages = promptMessages.system.map {
+            [LLMRequestPayload.Message(role: "system", content: $0), userMessage]
+        } ?? [userMessage]
 
         do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = []
-            let decoder = JSONDecoder.llmDecoder
             let payload = LLMRequestPayload(
                 messages: messages,
                 stream: enableStreaming ? true : nil,
-                reasoningEffort: requestTuning.reasoningEffort
+                reasoningEffort: Self.reasoningEffort(for: model, action: action)
             )
-            let baseData = try encoder.encode(payload)
-            let payloadData: Data
-            if let rawSchema = structuredOutputConfig?.validatedRawJSONSchema,
-               baseData.last == 0x7D
-            {
+            var payloadData = try JSONEncoder().encode(payload)
+            if let rawSchema = structuredOutputConfig?.validatedRawJSONSchema, payloadData.last == 0x7D {
                 // Preserve exact schema property order (e.g. revised_text before additional_text).
-                var spliced = Data(baseData.dropLast())
-                spliced.append(Data(#","response_format":{"type":"json_schema","json_schema":"#.utf8))
-                spliced.append(Data(rawSchema.utf8))
-                spliced.append(Data("}}".utf8))
-                payloadData = spliced
-            } else {
-                payloadData = baseData
+                payloadData.removeLast()
+                payloadData.append(Data(#","response_format":{"type":"json_schema","json_schema":"#.utf8))
+                payloadData.append(Data(rawSchema.utf8))
+                payloadData.append(Data("}}".utf8))
             }
 
             request.httpBody = try CustomEndpointService.requestBody(payloadData, for: model)
@@ -346,54 +305,54 @@ public final class LLMService {
             try Task.checkCancellation()
             timingTrace.mark(.requestPrepared)
 
-            if enableStreaming, let partialHandler {
+            if let partialHandler {
                 return try await handleModelStreamingRequest(
                     start: start,
                     request: request,
                     model: model,
-                    decoder: decoder,
                     structuredOutputConfig: structuredOutputConfig,
                     timingTrace: timingTrace,
                     partialHandler: partialHandler
                 )
-            } else {
-                let (data, response) = try await urlSession.data(for: request)
+            }
+            let (data, response) = try await urlSession.data(for: request)
 
-                let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
-                timingTrace.receiveHeaders(httpResponse)
-                timingTrace.mark(.streamFinished)
+            let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
+            timingTrace.receiveHeaders(httpResponse)
+            timingTrace.mark(.streamFinished)
 
-                let responseString = String(data: data, encoding: .utf8) ?? ""
-                logger.debug("Response from \(model.displayName, privacy: .public): bytes=\(data.count, privacy: .public)")
+            logger.debug("Response from \(model.displayName, privacy: .public): bytes=\(data.count, privacy: .public)")
 
-                guard (200 ... 299).contains(httpResponse.statusCode) else {
-                    throw LLMServiceError.httpError(statusCode: httpResponse.statusCode, body: responseString)
-                }
-
-                let parsed = try parseResponsePayload(
-                    data: data,
-                    structuredOutput: structuredOutputConfig
-                )
-                let trimmed = parsed.message.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { throw LLMServiceError.emptyContent }
-                let (cleanedText, suggestions) = Self.extractSuggestedActions(from: trimmed)
-                timingTrace.receiveContent()
-                timingTrace.mark(.firstUsefulContent)
-                timingTrace.recordOutputCharacters(cleanedText.count)
-                let duration = Date().timeIntervalSince(start)
-                let upstreamTTFB = extractUpstreamTTFB(from: httpResponse)
-                return ModelExecutionResult(
-                    modelID: model.id,
-                    duration: duration,
-                    response: .success(cleanedText),
-                    diffSource: parsed.diffSource?.trimmingCharacters(in: .whitespacesAndNewlines),
-                    supplementalTexts: parsed.supplementalTexts,
-                    sentencePairs: parsed.sentencePairs,
-                    suggestedActions: suggestions,
-                    upstreamTTFB: upstreamTTFB,
-                    clientToAzureLatency: nil
+            guard (200 ... 299).contains(httpResponse.statusCode) else {
+                throw LLMServiceError.httpError(
+                    statusCode: httpResponse.statusCode,
+                    body: String(data: data, encoding: .utf8) ?? ""
                 )
             }
+
+            let parsed = try parseResponsePayload(
+                data: data,
+                structuredOutput: structuredOutputConfig
+            )
+            let trimmed = parsed.message.whitespaceTrimmed
+            guard !trimmed.isEmpty else { throw LLMServiceError.emptyContent }
+            let cleanedText = Self.strippingSuggestionMarkers(from: trimmed)
+            timingTrace.receiveContent()
+            timingTrace.mark(.firstUsefulContent)
+            timingTrace.recordOutputCharacters(cleanedText.count)
+            let duration = Date().timeIntervalSince(start)
+            let upstreamTTFB: TimeInterval? = httpResponse.value(forHTTPHeaderField: "X-Upstream-TTFB")
+                .flatMap { Double($0) }
+                .flatMap { $0.isFinite && $0 >= 0 ? $0 / 1000 : nil }
+            return ModelExecutionResult(
+                modelID: model.id,
+                duration: duration,
+                response: .success(cleanedText),
+                diffSource: parsed.diffSource?.whitespaceTrimmed,
+                supplementalTexts: parsed.supplementalTexts,
+                sentencePairs: parsed.sentencePairs,
+                upstreamTTFB: upstreamTTFB
+            )
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -409,7 +368,6 @@ public final class LLMService {
         start: Date,
         request: URLRequest,
         model: ModelConfig,
-        decoder: JSONDecoder,
         structuredOutputConfig: ActionConfig.StructuredOutputConfig?,
         timingTrace: TranslationTimingTrace,
         partialHandler: @escaping @Sendable (String, StreamingUpdate) -> Void
@@ -421,163 +379,51 @@ public final class LLMService {
         let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
         timingTrace.receiveHeaders(httpResponse)
 
-        let upstreamTTFBMs = timingTrace.snapshot().upstreamHeaderMilliseconds
+        let upstreamTTFB = timingTrace.snapshot().upstreamHeaderMilliseconds.map { $0 / 1000.0 }
 
         guard (200 ... 299).contains(httpResponse.statusCode) else {
-            var errorBytes: [UInt8] = []
-            for try await chunk in bytes {
-                errorBytes.append(chunk)
-            }
-            let responseString = String(data: Data(errorBytes), encoding: .utf8) ?? ""
+            let errorData = try await Self.collect(bytes)
             logger
-                .debug("Error response from \(model.displayName, privacy: .public): bytes=\(errorBytes.count, privacy: .public)")
-            throw LLMServiceError.httpError(statusCode: httpResponse.statusCode, body: responseString)
+                .debug("Error response from \(model.displayName, privacy: .public): bytes=\(errorData.count, privacy: .public)")
+            throw LLMServiceError.httpError(
+                statusCode: httpResponse.statusCode,
+                body: String(data: errorData, encoding: .utf8) ?? ""
+            )
+        }
+
+        func success(
+            _ text: String,
+            diffSource: String? = nil,
+            supplementalTexts: [String] = [],
+            sentencePairs: [SentencePair] = []
+        ) -> ModelExecutionResult {
+            let cleanedText = Self.strippingSuggestionMarkers(from: text)
+            timingTrace.recordOutputCharacters(cleanedText.count)
+            return ModelExecutionResult(
+                modelID: model.id,
+                duration: Date().timeIntervalSince(start),
+                response: .success(cleanedText),
+                diffSource: diffSource,
+                supplementalTexts: supplementalTexts,
+                sentencePairs: sentencePairs,
+                upstreamTTFB: upstreamTTFB,
+                clientToAzureLatency: timingTrace.clientHeaderOverhead
+            )
         }
 
         let contentType = (httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        let isSentencePairsMode = structuredOutputConfig?.primaryField == ActionConfig.StructuredOutputConfig
-            .sentencePairsFieldName
-        let isStructuredOutputMode = structuredOutputConfig != nil && !isSentencePairsMode
-
-        if contentType.contains("text/event-stream") {
-            logger.debug("Streaming response from \(model.displayName, privacy: .public)")
-            var aggregatedText = ""
-            let sentencePairParser = isSentencePairsMode ? StreamingSentencePairParser() : nil
-            let structuredParser = structuredOutputConfig.flatMap {
-                isStructuredOutputMode ? StreamingStructuredOutputParser(config: $0) : nil
-            }
-            var emittedPairCount = 0
-            var emittedTextLength = 0
-            var sawStreamCompletion = false
-
-            for try await line in Self.sseLines(from: bytes) {
-                try Task.checkCancellation()
-                let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard trimmedLine.hasPrefix("data:") else { continue }
-                let payload = trimmedLine.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
-                if payload == "[DONE]" {
-                    sawStreamCompletion = true
-                    break
-                }
-
-                guard let data = payload.data(using: .utf8), !data.isEmpty else { continue }
-                let chunk = try ChatCompletionsStreamChunk.decode(data, using: decoder)
-                if chunk.hasFinishReason {
-                    sawStreamCompletion = true
-                }
-                let deltaText = chunk.combinedText
-                guard !deltaText.isEmpty else { continue }
-                timingTrace.receiveContent()
-                aggregatedText.append(deltaText)
-
-                // Deltas that only extend JSON scaffolding leave the visible output unchanged.
-                if let parser = sentencePairParser {
-                    let pairs = parser.append(deltaText)
-                    guard pairs.count != emittedPairCount else { continue }
-                    emittedPairCount = pairs.count
-                    timingTrace.mark(.firstUsefulContent)
-                    partialHandler(model.id, .sentencePairs(pairs))
-                } else if let parser = structuredParser {
-                    let displayText = parser.append(deltaText)
-                    guard displayText.utf16.count != emittedTextLength else { continue }
-                    emittedTextLength = displayText.utf16.count
-                    timingTrace.mark(.firstUsefulContent)
-                    partialHandler(model.id, .text(displayText))
-                } else {
-                    timingTrace.mark(.firstUsefulContent)
-                    partialHandler(model.id, .text(aggregatedText))
-                }
-            }
+        guard contentType.contains("text/event-stream") else {
+            let data = try await Self.collect(bytes, checkingCancellation: true)
             timingTrace.mark(.streamFinished)
-
-            let finalText = aggregatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-            try Task.checkCancellation()
-            guard !finalText.isEmpty else { throw LLMServiceError.emptyContent }
-
-            logger
-                .debug(
-                    "Final stream output from \(model.displayName, privacy: .public): chars=\(finalText.count, privacy: .public)"
-                )
-
-            if isSentencePairsMode {
-                let pairs = parseSentencePairsFromJSON(finalText)
-                let unwrappedPayload = Self.unwrapJSONPayload(finalText)
-                if pairs.isEmpty,
-                   !sawStreamCompletion || unwrappedPayload.hasPrefix("{") || unwrappedPayload.hasPrefix("[")
-                {
-                    throw URLError(.cannotParseResponse)
-                }
-                let combinedText = pairs.map { "\($0.original)\n\($0.translation)" }.joined(separator: "\n\n")
-                let (cleanedText, suggestions) = Self.extractSuggestedActions(
-                    from: combinedText.isEmpty ? finalText : combinedText
-                )
-                timingTrace.recordOutputCharacters(cleanedText.count)
-                let duration = Date().timeIntervalSince(start)
-                let upstream = upstreamTTFBMs.map { $0 / 1000.0 }
-                return ModelExecutionResult(
-                    modelID: model.id,
-                    duration: duration,
-                    response: .success(cleanedText),
-                    sentencePairs: pairs,
-                    suggestedActions: suggestions,
-                    upstreamTTFB: upstream,
-                    clientToAzureLatency: timingTrace.clientHeaderOverhead
-                )
-            }
-
-            if let config = structuredOutputConfig {
-                if let parsed = parseStructuredOutputFromJSON(finalText, config: config) {
-                    let (cleanedMessage, suggestions) = Self.extractSuggestedActions(from: parsed.message)
-                    timingTrace.recordOutputCharacters(cleanedMessage.count)
-                    let duration = Date().timeIntervalSince(start)
-                    let upstream = upstreamTTFBMs.map { $0 / 1000.0 }
-                    return ModelExecutionResult(
-                        modelID: model.id,
-                        duration: duration,
-                        response: .success(cleanedMessage),
-                        diffSource: parsed.diffSource,
-                        supplementalTexts: parsed.supplementalTexts,
-                        sentencePairs: [],
-                        suggestedActions: suggestions,
-                        upstreamTTFB: upstream,
-                        clientToAzureLatency: timingTrace.clientHeaderOverhead
-                    )
-                }
-                let unwrappedPayload = Self.unwrapJSONPayload(finalText)
-                if !sawStreamCompletion || unwrappedPayload.hasPrefix("{") || unwrappedPayload.hasPrefix("[") {
-                    throw URLError(.cannotParseResponse)
-                }
-            }
-
-            let (cleanedFinalText, suggestions) = Self.extractSuggestedActions(from: finalText)
-            timingTrace.recordOutputCharacters(cleanedFinalText.count)
-            let duration = Date().timeIntervalSince(start)
-            let upstream = upstreamTTFBMs.map { $0 / 1000.0 }
-            return ModelExecutionResult(
-                modelID: model.id,
-                duration: duration,
-                response: .success(cleanedFinalText),
-                suggestedActions: suggestions,
-                upstreamTTFB: upstream,
-                clientToAzureLatency: timingTrace.clientHeaderOverhead
-            )
-        } else {
-            var responseBytes: [UInt8] = []
-            for try await chunk in bytes {
-                try Task.checkCancellation()
-                responseBytes.append(chunk)
-            }
-            timingTrace.mark(.streamFinished)
-            let data = Data(responseBytes)
 
             logger.debug("Non-stream response from \(model.displayName, privacy: .public): bytes=\(data.count, privacy: .public)")
 
             let parsed = try parseResponsePayload(data: data, structuredOutput: structuredOutputConfig)
-            let trimmed = parsed.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = parsed.message.whitespaceTrimmed
             try Task.checkCancellation()
             guard !trimmed.isEmpty else { throw LLMServiceError.emptyContent }
 
-            let (cleanedText, suggestions) = Self.extractSuggestedActions(from: trimmed)
+            let cleanedText = Self.strippingSuggestionMarkers(from: trimmed)
             timingTrace.receiveContent()
             timingTrace.mark(.firstUsefulContent)
             timingTrace.recordOutputCharacters(cleanedText.count)
@@ -597,11 +443,99 @@ public final class LLMService {
                 diffSource: parsed.diffSource,
                 supplementalTexts: parsed.supplementalTexts,
                 sentencePairs: parsed.sentencePairs,
-                suggestedActions: suggestions,
-                upstreamTTFB: upstreamTTFBMs.map { $0 / 1000.0 },
+                upstreamTTFB: upstreamTTFB,
                 clientToAzureLatency: timingTrace.clientHeaderOverhead
             )
         }
+
+        let isSentencePairsMode = structuredOutputConfig?.primaryField
+            == ActionConfig.StructuredOutputConfig.sentencePairsFieldName
+        logger.debug("Streaming response from \(model.displayName, privacy: .public)")
+        var aggregatedText = ""
+        let sentencePairParser = isSentencePairsMode ? StreamingSentencePairParser() : nil
+        let structuredParser = isSentencePairsMode
+            ? nil
+            : structuredOutputConfig.map { StreamingStructuredOutputParser(config: $0) }
+        var emittedPairCount = 0
+        var emittedTextLength = 0
+        var sawStreamCompletion = false
+
+        for try await line in Self.sseLines(from: bytes) {
+            try Task.checkCancellation()
+            guard let payload = Self.ssePayload(line) else { continue }
+            if payload == "[DONE]" {
+                sawStreamCompletion = true
+                break
+            }
+
+            guard let data = payload.data(using: .utf8), !data.isEmpty else { continue }
+            let chunk = try ChatCompletionsStreamChunk.decode(data, using: JSONDecoder.llmDecoder)
+            if chunk.hasFinishReason {
+                sawStreamCompletion = true
+            }
+            let deltaText = chunk.combinedText
+            guard !deltaText.isEmpty else { continue }
+            timingTrace.receiveContent()
+            aggregatedText.append(deltaText)
+
+            // Deltas that only extend JSON scaffolding leave the visible output unchanged.
+            if let parser = sentencePairParser {
+                let pairs = parser.append(deltaText)
+                guard pairs.count != emittedPairCount else { continue }
+                emittedPairCount = pairs.count
+                timingTrace.mark(.firstUsefulContent)
+                partialHandler(model.id, .sentencePairs(pairs))
+            } else if let parser = structuredParser {
+                let displayText = parser.append(deltaText)
+                guard displayText.utf16.count != emittedTextLength else { continue }
+                emittedTextLength = displayText.utf16.count
+                timingTrace.mark(.firstUsefulContent)
+                partialHandler(model.id, .text(displayText))
+            } else {
+                timingTrace.mark(.firstUsefulContent)
+                partialHandler(model.id, .text(aggregatedText))
+            }
+        }
+        timingTrace.mark(.streamFinished)
+
+        let finalText = aggregatedText.whitespaceTrimmed
+        try Task.checkCancellation()
+        guard !finalText.isEmpty else { throw LLMServiceError.emptyContent }
+
+        logger
+            .debug(
+                "Final stream output from \(model.displayName, privacy: .public): chars=\(finalText.count, privacy: .public)"
+            )
+
+        /// A JSON-looking or unfinished stream that failed to parse is an error, not plain text.
+        func isUnparsableJSON() -> Bool {
+            let unwrappedPayload = Self.unwrapJSONPayload(finalText)
+            return !sawStreamCompletion || unwrappedPayload.hasPrefix("{") || unwrappedPayload.hasPrefix("[")
+        }
+
+        if isSentencePairsMode {
+            let pairs = Self.parseSentencePairsFromJSON(finalText)
+            if pairs.isEmpty, isUnparsableJSON() {
+                throw URLError(.cannotParseResponse)
+            }
+            let combinedText = pairs.map { "\($0.original)\n\($0.translation)" }.joined(separator: "\n\n")
+            return success(combinedText.isEmpty ? finalText : combinedText, sentencePairs: pairs)
+        }
+
+        if let config = structuredOutputConfig {
+            if let parsed = Self.parseStructuredOutputFromJSON(finalText, config: config) {
+                return success(
+                    parsed.message,
+                    diffSource: parsed.diffSource,
+                    supplementalTexts: parsed.supplementalTexts
+                )
+            }
+            if isUnparsableJSON() {
+                throw URLError(.cannotParseResponse)
+            }
+        }
+
+        return success(finalText)
     }
 
     // MARK: - Conversation Continuation
@@ -638,10 +572,7 @@ public final class LLMService {
             )
         }
 
-        let payload = LLMRequestPayload(messages: messages, stream: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = []
-        let encodedBody = try encoder.encode(payload)
+        let encodedBody = try JSONEncoder().encode(LLMRequestPayload(messages: messages, stream: true))
 
         logger
             .debug(
@@ -684,32 +615,24 @@ public final class LLMService {
     }
 
     private func makeContinuationRequest(model: ModelConfig, acceptsSSE: Bool) async throws -> URLRequest {
+        var request: URLRequest
         if model.isCustomEndpoint {
-            var request = try CustomEndpointService.shared.makeChatRequest()
-            if acceptsSSE {
-                request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            request = try CustomEndpointService.shared.makeChatRequest()
+        } else {
+            request = Self.makeCloudChatRequest(model: model)
+            if await hasPremiumEntitlement(refresh: true) {
+                CloudAuthHelper.applyPremiumProof(to: &request)
             }
-            return request
+            await applyUsageSubjectHeaders(to: &request)
         }
-
-        let requestURL = CloudServiceConstants.endpoint
-            .appendingPathComponent(model.id)
-            .appendingPathComponent("chat/completions")
-
-        var request = URLRequest(url: requestURL)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if acceptsSSE {
             request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         }
-
-        let path = "/\(model.id)/chat/completions"
-        CloudAuthHelper.applyAuth(to: &request, path: path)
-        if await hasPremiumEntitlement(refresh: true) {
-            CloudAuthHelper.applyPremiumProof(to: &request)
-        }
-        await applyUsageSubjectHeaders(to: &request)
         return request
+    }
+
+    private static func joinedReasoning(_ first: String, _ second: String) -> String {
+        [first, second].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     private func sendToolEnabledContinuation(
@@ -718,14 +641,13 @@ public final class LLMService {
         annotationToolHandler: @MainActor @Sendable (HistoryAnnotationToolRequest) async -> HistoryAnnotationToolResult,
         partialHandler: @escaping @MainActor @Sendable (ConversationResponse) -> Void
     ) async throws -> ConversationResponse {
-        let initialMessages = messages.map { $0.toDictionary() }
-        let firstBody: [String: Any] = [
-            "messages": initialMessages,
-            "tool_choice": "auto",
-            "tools": [Self.saveHistoryAnnotationTool],
-        ]
+        var followUpMessages: [[String: Any]] = messages.map { $0.toDictionary() }
         let firstResponse = try await sendStreamingContinuationJSONBody(
-            firstBody,
+            [
+                "messages": followUpMessages,
+                "tool_choice": "auto",
+                "tools": [Self.saveHistoryAnnotationTool],
+            ],
             model: model,
             partialHandler: partialHandler
         )
@@ -735,7 +657,6 @@ public final class LLMService {
             return firstResponse.response
         }
 
-        var followUpMessages: [[String: Any]] = initialMessages
         followUpMessages.append(Self.assistantToolCallMessageDictionary(toolCalls: firstResponse.toolCalls))
         for toolCall in firstResponse.toolCalls {
             let output = await runHistoryAnnotationTool(toolCall, handler: annotationToolHandler)
@@ -746,24 +667,22 @@ public final class LLMService {
             ])
         }
 
-        let finalBody: [String: Any] = [
-            "messages": followUpMessages,
-        ]
+        let firstReasoning = firstResponse.response.reasoning
         let finalResponse = try await sendStreamingContinuationJSONBody(
-            finalBody,
+            ["messages": followUpMessages],
             model: model,
             partialHandler: { response in
-                let reasoning = [firstResponse.response.reasoning, response.reasoning]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: "\n\n")
-                partialHandler(.init(reasoning: reasoning, content: response.content))
+                partialHandler(.init(
+                    reasoning: Self.joinedReasoning(firstReasoning, response.reasoning),
+                    content: response.content
+                ))
             }
         )
         guard !finalResponse.response.content.isEmpty else { throw LLMServiceError.emptyContent }
-        let reasoning = [firstResponse.response.reasoning, finalResponse.response.reasoning]
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n\n")
-        return .init(reasoning: reasoning, content: finalResponse.response.content)
+        return .init(
+            reasoning: Self.joinedReasoning(firstReasoning, finalResponse.response.reasoning),
+            content: finalResponse.response.content
+        )
     }
 
     private func sendStreamingContinuationJSONBody(
@@ -773,9 +692,8 @@ public final class LLMService {
     ) async throws -> StreamingContinuationResult {
         var streamingBody = body
         streamingBody["stream"] = true
-        let rawBody = try JSONSerialization.data(withJSONObject: streamingBody, options: [])
         return try await sendStreamingContinuationRequestBody(
-            rawBody,
+            JSONSerialization.data(withJSONObject: streamingBody, options: []),
             model: model,
             partialHandler: partialHandler
         )
@@ -794,28 +712,21 @@ public final class LLMService {
         try Task.checkCancellation()
         let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
         guard (200 ... 299).contains(httpResponse.statusCode) else {
-            var errorBytes: [UInt8] = []
-            for try await chunk in bytes {
-                errorBytes.append(chunk)
-            }
-            let responseString = String(data: Data(errorBytes), encoding: .utf8) ?? ""
-            throw LLMServiceError.httpError(statusCode: httpResponse.statusCode, body: responseString)
+            let errorData = try await Self.collect(bytes)
+            throw LLMServiceError.httpError(
+                statusCode: httpResponse.statusCode,
+                body: String(data: errorData, encoding: .utf8) ?? ""
+            )
         }
 
         let contentType = (httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
         guard contentType.contains("text/event-stream") else {
-            var responseBytes: [UInt8] = []
-            for try await chunk in bytes {
-                responseBytes.append(chunk)
-            }
-            let data = Data(responseBytes)
-            let response = try JSONDecoder.llmDecoder.decode(ChatCompletionsResponse.self, from: data)
-            guard let message = response.choices?.first?.message else {
-                throw LLMServiceError.emptyContent
-            }
+            let message = try await Self.firstMessage(in: Self.collect(bytes))
             let conversationResponse = message.conversationResponse()
             if !conversationResponse.content.isEmpty {
-                try await emitFallbackResponse(conversationResponse, partialHandler: partialHandler)
+                try Task.checkCancellation()
+                await partialHandler(conversationResponse)
+                try Task.checkCancellation()
             }
             return StreamingContinuationResult(
                 response: conversationResponse,
@@ -827,9 +738,7 @@ public final class LLMService {
         var toolCallAccumulator = StreamingToolCallAccumulator()
         for try await line in Self.sseLines(from: bytes) {
             try Task.checkCancellation()
-            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmedLine.hasPrefix("data:") else { continue }
-            let payload = trimmedLine.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
+            guard let payload = Self.ssePayload(line) else { continue }
             if payload == "[DONE]" {
                 break
             }
@@ -853,24 +762,6 @@ public final class LLMService {
         )
     }
 
-    private func emitFallbackResponse(
-        _ response: ConversationResponse,
-        partialHandler: @escaping @MainActor @Sendable (ConversationResponse) -> Void
-    ) async throws {
-        try await emitFallbackText(response.content, publish: { snapshot in
-            partialHandler(.init(reasoning: response.reasoning, content: snapshot))
-        })
-    }
-
-    private func emitFallbackText(
-        _ text: String,
-        publish: @escaping @MainActor @Sendable (String) -> Void
-    ) async throws {
-        try Task.checkCancellation()
-        await publish(text)
-        try Task.checkCancellation()
-    }
-
     private func runHistoryAnnotationTool(
         _ toolCall: ChatCompletionsResponse.ToolCall,
         handler: @MainActor @Sendable (HistoryAnnotationToolRequest) async -> HistoryAnnotationToolResult
@@ -887,6 +778,28 @@ public final class LLMService {
         return Self.historyAnnotationToolOutput(result)
     }
 
+    /// Reads the whole response body.
+    private static func collect(
+        _ bytes: URLSession.AsyncBytes,
+        checkingCancellation: Bool = false
+    ) async throws -> Data {
+        var buffer: [UInt8] = []
+        for try await byte in bytes {
+            if checkingCancellation {
+                try Task.checkCancellation()
+            }
+            buffer.append(byte)
+        }
+        return Data(buffer)
+    }
+
+    /// The payload of an SSE `data:` line, or nil for any other line.
+    private static func ssePayload(_ line: String) -> String? {
+        let trimmedLine = line.whitespaceTrimmed
+        guard trimmedLine.hasPrefix("data:") else { return nil }
+        return trimmedLine.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
+    }
+
     /// Splits SSE strictly on LF/CRLF so JSON U+2028/U+2029/U+0085 separators stay intact.
     private static func sseLines(from bytes: URLSession.AsyncBytes) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
@@ -894,24 +807,23 @@ public final class LLMService {
                 do {
                     var buffer: [UInt8] = []
                     buffer.reserveCapacity(1024)
+                    func yieldLine() {
+                        if buffer.last == 0x0D {
+                            buffer.removeLast()
+                        }
+                        continuation.yield(String(decoding: buffer, as: UTF8.self))
+                        buffer.removeAll(keepingCapacity: true)
+                    }
                     for try await byte in bytes {
                         try Task.checkCancellation()
                         if byte == 0x0A {
-                            if buffer.last == 0x0D {
-                                buffer.removeLast()
-                            }
-                            let line = String(decoding: buffer, as: UTF8.self)
-                            buffer.removeAll(keepingCapacity: true)
-                            continuation.yield(line)
+                            yieldLine()
                         } else {
                             buffer.append(byte)
                         }
                     }
                     if !buffer.isEmpty {
-                        if buffer.last == 0x0D {
-                            buffer.removeLast()
-                        }
-                        continuation.yield(String(decoding: buffer, as: UTF8.self))
+                        yieldLine()
                     }
                     continuation.finish()
                 } catch {
@@ -925,80 +837,60 @@ public final class LLMService {
     }
 
     static func unwrapJSONPayload(_ rawText: String) -> String {
-        var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = rawText.whitespaceTrimmed
         if text.hasPrefix("<think>"), let endThink = text.range(of: "</think>") {
-            text = String(text[endThink.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            text = text[endThink.upperBound...].whitespaceTrimmed
         }
-        if text.hasPrefix("```") {
-            if let firstNewline = text.firstIndex(of: "\n") {
-                var inner = text[text.index(after: firstNewline)...]
-                if let closingFence = inner.range(of: "```", options: .backwards) {
-                    inner = inner[..<closingFence.lowerBound]
-                }
-                text = String(inner).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```"), let firstNewline = text.firstIndex(of: "\n") {
+            var inner = text[text.index(after: firstNewline)...]
+            if let closingFence = inner.range(of: "```", options: .backwards) {
+                inner = inner[..<closingFence.lowerBound]
             }
+            text = inner.whitespaceTrimmed
         }
         return text
     }
 
+    private static func jsonObject(from text: String) -> [String: Any]? {
+        unwrapJSONPayload(text).data(using: .utf8).flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }
+    }
+
     /// Parse sentence pairs from raw JSON string
-    private func parseSentencePairsFromJSON(_ jsonString: String) -> [SentencePair] {
-        guard let data = Self.unwrapJSONPayload(jsonString).data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let pairsArray = json[ActionConfig.StructuredOutputConfig.sentencePairsFieldName] as? [[String: Any]]
-        else {
+    private static func parseSentencePairsFromJSON(_ jsonString: String) -> [SentencePair] {
+        let fieldName = ActionConfig.StructuredOutputConfig.sentencePairsFieldName
+        guard let pairsArray = jsonObject(from: jsonString)?[fieldName] as? [[String: Any]] else {
             return []
         }
-
         return pairsArray.compactMap { dict -> SentencePair? in
-            guard let original = dict["original"] as? String,
-                  let translation = dict["translation"] as? String
+            guard let original = (dict["original"] as? String)?.whitespaceTrimmed,
+                  let translation = (dict["translation"] as? String)?.whitespaceTrimmed,
+                  !original.isEmpty, !translation.isEmpty
             else {
                 return nil
             }
-            let trimmedOriginal = original.trimmingCharacters(in: .whitespacesAndNewlines)
-            let trimmedTranslation = translation.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedOriginal.isEmpty, !trimmedTranslation.isEmpty else {
-                return nil
-            }
-            return SentencePair(
-                original: trimmedOriginal,
-                translation: trimmedTranslation
-            )
+            return SentencePair(original: original, translation: translation)
         }
     }
 
     /// Parse structured output from raw JSON string (e.g., for grammar check)
-    private func parseStructuredOutputFromJSON(
+    private static func parseStructuredOutputFromJSON(
         _ jsonString: String,
         config: ActionConfig.StructuredOutputConfig
     ) -> ParsedResponse? {
-        guard let data = Self.unwrapJSONPayload(jsonString).data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let primaryValue = json[config.primaryField] as? String,
-              !primaryValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard let json = jsonObject(from: jsonString),
+              let primary = (json[config.primaryField] as? String)?.whitespaceTrimmed,
+              !primary.isEmpty
         else {
             return nil
         }
-
-        let trimmedPrimary = primaryValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        var supplemental: [String] = []
-        for field in config.additionalFields {
-            guard let value = json[field] as? String,
-                  !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            else {
-                continue
-            }
-            supplemental.append(value.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-
-        var sections = [trimmedPrimary]
-        sections.append(contentsOf: supplemental)
-        let combined = sections.joined(separator: "\n\n")
-
+        let supplemental = config.additionalFields
+            .compactMap { (json[$0] as? String)?.whitespaceTrimmed }
+            .filter { !$0.isEmpty }
         return ParsedResponse(
-            message: combined,
-            diffSource: trimmedPrimary,
+            message: ([primary] + supplemental).joined(separator: "\n\n"),
+            diffSource: primary,
             supplementalTexts: supplemental,
             sentencePairs: []
         )

@@ -34,74 +34,9 @@ public enum TextDiffBuilder {
             return buildLineFallback(original: original, revised: revised)
         }
 
-        let difference = revisedTokens.difference(from: originalTokens)
-        var removedOffsets = IndexSet()
-        var insertedOffsets = IndexSet()
-        for change in difference {
-            switch change {
-            case let .remove(offset, _, _):
-                removedOffsets.insert(offset)
-            case let .insert(offset, _, _):
-                insertedOffsets.insert(offset)
-            }
-        }
-
-        // Walk both token lists forward; within a change run, removals precede additions
-        var tokenKinds: [(token: Substring, kind: Segment.Kind)] = []
-        var originalIndex = 0
-        var revisedIndex = 0
-
-        while originalIndex < originalTokens.count || revisedIndex < revisedTokens.count {
-            if originalIndex < originalTokens.count, removedOffsets.contains(originalIndex) {
-                tokenKinds.append((originalTokens[originalIndex], .removed))
-                originalIndex += 1
-            } else if revisedIndex < revisedTokens.count, insertedOffsets.contains(revisedIndex) {
-                tokenKinds.append((revisedTokens[revisedIndex], .added))
-                revisedIndex += 1
-            } else {
-                tokenKinds.append((originalTokens[originalIndex], .equal))
-                originalIndex += 1
-                revisedIndex += 1
-            }
-        }
-
+        var tokenKinds = aligned(originalTokens, revisedTokens).map { (token: $0.element, kind: $0.kind) }
         slideChangeRunsLeft(&tokenKinds)
-
-        // Build merged segments in forward order
-        var segments: [Segment] = []
-        for (text, kind) in refineChangeRunsByCharacter(tokenKinds) {
-            if let lastIdx = segments.indices.last, segments[lastIdx].kind == kind {
-                segments[lastIdx].text.append(text)
-            } else {
-                segments.append(.init(kind: kind, text: text))
-            }
-        }
-
-        var originalSegments: [Segment] = []
-        var revisedSegments: [Segment] = []
-        var hasRemovals = false
-        var hasAdditions = false
-
-        for segment in segments {
-            switch segment.kind {
-            case .equal:
-                originalSegments.append(segment)
-                revisedSegments.append(segment)
-            case .added:
-                revisedSegments.append(segment)
-                hasAdditions = true
-            case .removed:
-                originalSegments.append(segment)
-                hasRemovals = true
-            }
-        }
-
-        return Presentation(
-            originalSegments: originalSegments,
-            revisedSegments: revisedSegments,
-            hasRemovals: hasRemovals,
-            hasAdditions: hasAdditions
-        )
+        return presentation(merging: refineChangeRunsByCharacter(tokenKinds))
     }
 
     public static func attributedString(
@@ -246,76 +181,59 @@ public enum TextDiffBuilder {
             )
         }
 
-        let difference = revisedLines.difference(from: originalLines)
+        return presentation(merging: aligned(originalLines, revisedLines).map {
+            ($0.hasMore ? $0.element + "\n" : $0.element, $0.kind)
+        })
+    }
+
+    /// Walks both sequences forward; within a change run, removals precede additions.
+    /// `hasMore` tells whether the element's own sequence continues after it.
+    private static func aligned<Element: Equatable>(
+        _ original: [Element],
+        _ revised: [Element]
+    ) -> [(element: Element, kind: Segment.Kind, hasMore: Bool)] {
         var removedOffsets = IndexSet()
         var insertedOffsets = IndexSet()
-        for change in difference {
+        for change in revised.difference(from: original) {
             switch change {
             case let .remove(offset, _, _): removedOffsets.insert(offset)
             case let .insert(offset, _, _): insertedOffsets.insert(offset)
             }
         }
-
-        var segments: [Segment] = []
+        var result: [(element: Element, kind: Segment.Kind, hasMore: Bool)] = []
         var originalIndex = 0
         var revisedIndex = 0
-        func appendLine(_ line: String, kind: Segment.Kind, hasMoreLines: Bool) {
-            let text = hasMoreLines ? line + "\n" : line
-            if let lastIndex = segments.indices.last, segments[lastIndex].kind == kind {
-                segments[lastIndex].text.append(text)
+        while originalIndex < original.count || revisedIndex < revised.count {
+            if originalIndex < original.count, removedOffsets.contains(originalIndex) {
+                originalIndex += 1
+                result.append((original[originalIndex - 1], .removed, originalIndex < original.count))
+            } else if revisedIndex < revised.count, insertedOffsets.contains(revisedIndex) {
+                revisedIndex += 1
+                result.append((revised[revisedIndex - 1], .added, revisedIndex < revised.count))
+            } else {
+                originalIndex += 1
+                revisedIndex += 1
+                result.append((original[originalIndex - 1], .equal, originalIndex < original.count))
+            }
+        }
+        return result
+    }
+
+    /// Merges adjacent pieces of the same kind and splits them into the original and revised sides.
+    private static func presentation(merging pieces: [(text: String, kind: Segment.Kind)]) -> Presentation {
+        var segments: [Segment] = []
+        for (text, kind) in pieces {
+            if segments.last?.kind == kind {
+                segments[segments.count - 1].text.append(text)
             } else {
                 segments.append(Segment(kind: kind, text: text))
             }
         }
-
-        while originalIndex < originalLines.count || revisedIndex < revisedLines.count {
-            if originalIndex < originalLines.count, removedOffsets.contains(originalIndex) {
-                appendLine(
-                    originalLines[originalIndex],
-                    kind: .removed,
-                    hasMoreLines: originalIndex + 1 < originalLines.count
-                )
-                originalIndex += 1
-            } else if revisedIndex < revisedLines.count, insertedOffsets.contains(revisedIndex) {
-                appendLine(
-                    revisedLines[revisedIndex],
-                    kind: .added,
-                    hasMoreLines: revisedIndex + 1 < revisedLines.count
-                )
-                revisedIndex += 1
-            } else {
-                appendLine(
-                    originalLines[originalIndex],
-                    kind: .equal,
-                    hasMoreLines: originalIndex + 1 < originalLines.count
-                )
-                originalIndex += 1
-                revisedIndex += 1
-            }
-        }
-
-        var originalSegments: [Segment] = []
-        var revisedSegments: [Segment] = []
-        var hasRemovals = false
-        var hasAdditions = false
-        for segment in segments {
-            switch segment.kind {
-            case .equal:
-                originalSegments.append(segment)
-                revisedSegments.append(segment)
-            case .added:
-                revisedSegments.append(segment)
-                hasAdditions = true
-            case .removed:
-                originalSegments.append(segment)
-                hasRemovals = true
-            }
-        }
         return Presentation(
-            originalSegments: originalSegments,
-            revisedSegments: revisedSegments,
-            hasRemovals: hasRemovals,
-            hasAdditions: hasAdditions
+            originalSegments: segments.filter { $0.kind != .added },
+            revisedSegments: segments.filter { $0.kind != .removed },
+            hasRemovals: segments.contains { $0.kind == .removed },
+            hasAdditions: segments.contains { $0.kind == .added }
         )
     }
 
@@ -324,17 +242,6 @@ public enum TextDiffBuilder {
               removed.count <= maxCharacterRefinementLength, added.count <= maxCharacterRefinementLength
         else {
             return [(removed, .removed), (added, .added)].filter { !$0.text.isEmpty }
-        }
-
-        let removedChars = Array(removed)
-        let addedChars = Array(added)
-        var removedOffsets = IndexSet()
-        var insertedOffsets = IndexSet()
-        for change in addedChars.difference(from: removedChars) {
-            switch change {
-            case let .remove(offset, _, _): removedOffsets.insert(offset)
-            case let .insert(offset, _, _): insertedOffsets.insert(offset)
-            }
         }
 
         // Split into alternating runs: shared fragments and (removed, added) change pairs
@@ -360,22 +267,17 @@ public enum TextDiffBuilder {
             }
         }
 
-        var removedIndex = 0
-        var addedIndex = 0
-        while removedIndex < removedChars.count || addedIndex < addedChars.count {
-            if removedIndex < removedChars.count, removedOffsets.contains(removedIndex) {
+        for (character, kind, _) in aligned(Array(removed), Array(added)) {
+            switch kind {
+            case .removed:
                 flushEqual()
-                pendingRemoved.append(removedChars[removedIndex])
-                removedIndex += 1
-            } else if addedIndex < addedChars.count, insertedOffsets.contains(addedIndex) {
+                pendingRemoved.append(character)
+            case .added:
                 flushEqual()
-                pendingAdded.append(addedChars[addedIndex])
-                addedIndex += 1
-            } else {
+                pendingAdded.append(character)
+            case .equal:
                 flushChange()
-                pendingEqual.append(removedChars[removedIndex])
-                removedIndex += 1
-                addedIndex += 1
+                pendingEqual.append(character)
             }
         }
         flushChange()

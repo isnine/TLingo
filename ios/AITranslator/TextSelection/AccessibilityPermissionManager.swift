@@ -69,11 +69,10 @@
         private func startMonitoringDragRelease() {
             guard dragMonitor == nil else { return }
             dragMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDragged) { [weak self] event in
-                guard event.window.map({ String(describing: type(of: $0)).contains("FloatingDropPanel") }) == true else {
-                    return event
-                }
-                Task { @MainActor in
-                    self?.waitForDragRelease()
+                if event.window.map({ String(describing: type(of: $0)).contains("FloatingDropPanel") }) == true {
+                    Task { @MainActor in
+                        self?.waitForDragRelease()
+                    }
                 }
                 return event
             }

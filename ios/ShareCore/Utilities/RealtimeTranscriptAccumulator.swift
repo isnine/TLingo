@@ -10,18 +10,6 @@ public struct RealtimeRecognitionTokenTiming: Equatable, Sendable {
     public let startTime: TimeInterval
     public let endTime: TimeInterval
     public let confidence: Double
-
-    public init(
-        token: String,
-        startTime: TimeInterval,
-        endTime: TimeInterval,
-        confidence: Double
-    ) {
-        self.token = token
-        self.startTime = startTime
-        self.endTime = endTime
-        self.confidence = confidence
-    }
 }
 
 public enum RealtimeRecognitionBoundaryReason: String, Equatable, Sendable {
@@ -232,29 +220,23 @@ public struct RealtimeTranscriptAccumulator {
     @discardableResult
     public mutating func append(_ text: String, afterLongSilence: Bool) -> String {
         isSnapshotBacked = false
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.whitespaceTrimmed
+        let hasPartial = !partialText.whitespaceTrimmed.isEmpty
         if afterLongSilence, let suffix = longSilenceOverlappingSuffix(in: trimmed) {
             committedText = joined(committedText, partialText)
             partialText = suffix
             return visibleText
         }
-        if afterLongSilence,
-           !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           isRecognitionRevision(of: partialText, replacement: trimmed)
-        {
+        if afterLongSilence, hasPartial, isRecognitionRevision(of: partialText, replacement: trimmed) {
             partialText = trimmed
             return visibleText
         }
-        if !afterLongSilence, partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           shouldReplaceLastCommittedSegment(with: trimmed)
-        {
+        if !afterLongSilence, !hasPartial, shouldReplaceLastCommittedSegment(with: trimmed) {
             removeLastCommittedSegment()
             partialText = trimmed
             return visibleText
         }
-        if !afterLongSilence, !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           let suffix = partialSuffix(afterCommittedPrefixIn: trimmed)
-        {
+        if !afterLongSilence, hasPartial, let suffix = partialSuffix(afterCommittedPrefixIn: trimmed) {
             partialText = suffix
             return visibleText
         }
@@ -304,7 +286,7 @@ public struct RealtimeTranscriptAccumulator {
 
     @discardableResult
     private mutating func appendFinal(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.whitespaceTrimmed
         guard !trimmed.isEmpty else { return visibleText }
 
         if Self.whitespaceInsensitiveSuffix(after: visibleText, in: trimmed) != nil {
@@ -361,20 +343,20 @@ public struct RealtimeTranscriptAccumulator {
     }
 
     private func partialSuffix(afterCommittedPrefixIn snapshot: String) -> String? {
-        let committed = committedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let committed = committedText.whitespaceTrimmed
         guard !committed.isEmpty else { return nil }
         return Self.whitespaceInsensitiveSuffix(after: committed, in: snapshot)
     }
 
     private func longSilenceOverlappingSuffix(in snapshot: String) -> String? {
-        let visible = visibleText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = visibleText.whitespaceTrimmed
         guard !visible.isEmpty else { return nil }
 
         let segments = visible.components(separatedBy: "\n\n")
         for index in segments.indices {
             let candidate = segments[index...]
                 .joined(separator: "\n\n")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .whitespaceTrimmed
             guard !candidate.isEmpty else { continue }
             if let suffix = Self.whitespaceInsensitiveSuffix(after: candidate, in: snapshot) {
                 return suffix
@@ -385,40 +367,35 @@ public struct RealtimeTranscriptAccumulator {
 
     private func shouldReplaceLastCommittedSegment(with replacement: String) -> Bool {
         let segments = committedText.components(separatedBy: "\n\n")
-        guard let index = segments.lastIndex(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            return false
-        }
-
-        let previous = segments[index].trimmingCharacters(in: .whitespacesAndNewlines)
-        return shouldReplaceCommittedSegment(previous, with: replacement)
+        guard let index = Self.lastNonEmptyIndex(in: segments) else { return false }
+        return shouldReplaceCommittedSegment(segments[index].whitespaceTrimmed, with: replacement)
     }
 
     private mutating func replaceLastCommittedSegment(with replacement: String) {
-        var segments = committedText.components(separatedBy: "\n\n")
-        guard let index = segments.lastIndex(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            return
-        }
-        segments[index] = replacement
-        committedText = segments
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n\n")
+        editLastCommittedSegment { $0[$1] = replacement }
     }
 
     private mutating func removeLastCommittedSegment() {
+        editLastCommittedSegment { $0.remove(at: $1) }
+    }
+
+    /// Edits the last non-blank committed segment, then re-joins the trimmed non-blank segments.
+    private mutating func editLastCommittedSegment(_ edit: (inout [String], Int) -> Void) {
         var segments = committedText.components(separatedBy: "\n\n")
-        guard let index = segments.lastIndex(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            return
-        }
-        segments.remove(at: index)
+        guard let index = Self.lastNonEmptyIndex(in: segments) else { return }
+        edit(&segments, index)
         committedText = segments
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map(\.whitespaceTrimmed)
             .filter { !$0.isEmpty }
             .joined(separator: "\n\n")
     }
 
+    private static func lastNonEmptyIndex(in segments: [String]) -> Int? {
+        segments.lastIndex { !$0.whitespaceTrimmed.isEmpty }
+    }
+
     private func remainingPartialText(afterFinalText finalText: String) -> String {
-        let partial = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let partial = partialText.whitespaceTrimmed
         guard !partial.isEmpty else { return "" }
 
         if let suffix = Self.suffix(after: finalText, in: partial) {
@@ -431,11 +408,7 @@ public struct RealtimeTranscriptAccumulator {
     }
 
     private func shouldReplaceCommittedSegment(_ previous: String, with replacement: String) -> Bool {
-        if replacement.hasPrefix(previous) {
-            return true
-        }
-
-        if isRecognitionRevision(of: previous, replacement: replacement) {
+        if replacement.hasPrefix(previous) || isRecognitionRevision(of: previous, replacement: replacement) {
             return true
         }
 
@@ -457,10 +430,8 @@ public struct RealtimeTranscriptAccumulator {
         let previousTokens = Set(previousNormalized.split(separator: " "))
         let replacementTokens = Set(replacementNormalized.split(separator: " "))
         let commonPrefixLength = zip(previousNormalized, replacementNormalized).prefix { $0 == $1 }.count
-        if shorterLength >= 12 {
-            if Double(commonPrefixLength) / Double(shorterLength) >= 0.45 {
-                return true
-            }
+        if shorterLength >= 12, Double(commonPrefixLength) / Double(shorterLength) >= 0.45 {
+            return true
         }
 
         let isSimilarSingleTokenRevision = shorterLength >= 4 &&
@@ -531,17 +502,15 @@ public struct RealtimeTranscriptAccumulator {
     }
 
     private static func suffix(after prefix: String, in text: String) -> String? {
-        let trimmedPrefix = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPrefix = prefix.whitespaceTrimmed
+        let trimmedText = text.whitespaceTrimmed
         guard !trimmedPrefix.isEmpty, trimmedText.hasPrefix(trimmedPrefix) else { return nil }
-
-        let suffixStart = trimmedText.index(trimmedText.startIndex, offsetBy: trimmedPrefix.count)
-        return String(trimmedText[suffixStart...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedText.dropFirst(trimmedPrefix.count).whitespaceTrimmed
     }
 
     private static func whitespaceInsensitiveSuffix(after prefix: String, in text: String) -> String? {
         let prefixCharacters = prefix.filter { !$0.isWhitespace }
-        guard !prefixCharacters.isEmpty else { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !prefixCharacters.isEmpty else { return text.whitespaceTrimmed }
 
         var textIndex = text.startIndex
         for prefixCharacter in prefixCharacters {
@@ -552,6 +521,6 @@ public struct RealtimeTranscriptAccumulator {
             textIndex = text.index(after: textIndex)
         }
 
-        return String(text[textIndex...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text[textIndex...].whitespaceTrimmed
     }
 }

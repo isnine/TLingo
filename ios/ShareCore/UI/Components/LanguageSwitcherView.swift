@@ -16,7 +16,6 @@ public enum LanguagePreferenceScope {
 /// - App language (`{appLanguage}`): a static explanation-language caption, no controls
 /// - No language placeholders: a static "language chosen by AI" caption, no controls
 public struct LanguageSwitcherView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var preferences = AppPreferences.shared
 
     @State private var isTargetPickerPresented = false
@@ -171,10 +170,7 @@ public struct LanguageSwitcherView: View {
 
     private var sourceDisplayName: String {
         let source = selectedSourceLanguage
-        guard sourceOptions.contains(source) else {
-            return sourceFallbackTitle ?? source.primaryLabel
-        }
-        return source.primaryLabel
+        return sourceOptions.contains(source) ? source.primaryLabel : (sourceFallbackTitle ?? source.primaryLabel)
     }
 
     private var sourceRows: [LanguageRow] {
@@ -215,13 +211,13 @@ public struct LanguageSwitcherView: View {
     private var layoutMode: LayoutMode {
         switch (languageDependencies.usesSourceLanguage, languageDependencies.usesTargetLanguage) {
         case (true, true):
-            return .both
+            .both
         case (true, false):
-            return .sourceOnly
+            .sourceOnly
         case (false, true):
-            return .targetOnly
+            .targetOnly
         case (false, false):
-            return languageDependencies.usesAppLanguage ? .appLanguage : .auto
+            languageDependencies.usesAppLanguage ? .appLanguage : .auto
         }
     }
 
@@ -233,14 +229,14 @@ public struct LanguageSwitcherView: View {
                 directionalLayout
             case .sourceOnly:
                 sectionLabel(String(localized: "Source language:"))
-                sourceButton
+                sourceButton()
             case .targetOnly:
                 sectionLabel(String(localized: "Target language:"), foregroundColor: colors.accent)
-                targetSection
+                targetSection()
             case .appLanguage:
-                appLanguageLabel
+                captionLabel(String(localized: "Explanation language follows app language"))
             case .auto:
-                autoDetectLabel
+                captionLabel(String(localized: "Language chosen by AI"))
             }
         }
     }
@@ -298,25 +294,16 @@ public struct LanguageSwitcherView: View {
             }
     }
 
-    @ViewBuilder
     private var glassLayoutContent: some View {
         GlassEffectContainer(spacing: 6) {
             layoutContent
         }
     }
 
-    // MARK: - Auto-detect caption (no language placeholders)
+    // MARK: - Captions without language controls
 
-    private var appLanguageLabel: some View {
-        Text(String(localized: "Explanation language follows app language"))
-            .font(textFont)
-            .foregroundStyle(resolvedColor.opacity(0.7))
-            .lineLimit(1)
-            .frame(height: chipHeight)
-    }
-
-    private var autoDetectLabel: some View {
-        Text(String(localized: "Language chosen by AI"))
+    private func captionLabel(_ text: String) -> some View {
+        Text(text)
             .font(textFont)
             .foregroundStyle(resolvedColor.opacity(0.7))
             .lineLimit(1)
@@ -372,9 +359,7 @@ public struct LanguageSwitcherView: View {
     }
 
     private var swapLanguagesButton: some View {
-        Button {
-            swapLanguages()
-        } label: {
+        Button(action: swapLanguages) {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: swapButtonBackground != nil ? 13 : usesCompactMetrics ? 12 : 16, weight: .semibold))
                 .foregroundStyle(swapButtonBackground == nil ? resolvedColor : colors.accent)
@@ -420,11 +405,7 @@ public struct LanguageSwitcherView: View {
         case grouped
     }
 
-    private var sourceButton: some View {
-        sourceButton(style: .standalone)
-    }
-
-    private func sourceButton(style: LanguageControlStyle) -> some View {
+    private func sourceButton(style: LanguageControlStyle = .standalone) -> some View {
         Button {
             sourceCode = (suggestedSourceOverride ?? selectedSourceLanguage).rawValue
             isSourcePickerPresented = true
@@ -456,12 +437,7 @@ public struct LanguageSwitcherView: View {
     // MARK: - Target control
 
     @ViewBuilder
-    private var targetSection: some View {
-        targetSection(style: .standalone)
-    }
-
-    @ViewBuilder
-    private func targetSection(style: LanguageControlStyle) -> some View {
+    private func targetSection(style: LanguageControlStyle = .standalone) -> some View {
         targetButton(style: style)
         if let alternativeTarget, let onAlternativeTarget {
             Button {
@@ -477,10 +453,6 @@ public struct LanguageSwitcherView: View {
             .help(Text("Translate to \(alternativeTarget.primaryLabel)"))
             .accessibilityIdentifier("language_switcher_alternative_target")
         }
-    }
-
-    private var targetButton: some View {
-        targetButton(style: .standalone)
     }
 
     private func targetButton(style: LanguageControlStyle) -> some View {
@@ -561,21 +533,11 @@ public struct LanguageSwitcherView: View {
     }
 
     private var selectedTargetLanguage: TargetLanguageOption {
-        switch preferenceScope {
-        case .text:
-            return preferences.targetLanguage
-        case .realtime:
-            return preferences.realtimeTargetLanguage
-        }
+        preferenceScope == .text ? preferences.targetLanguage : preferences.realtimeTargetLanguage
     }
 
     private var selectedSourceLanguage: SourceLanguageOption {
-        switch preferenceScope {
-        case .text:
-            return preferences.sourceLanguage
-        case .realtime:
-            return preferences.realtimeSourceLanguage
-        }
+        preferenceScope == .text ? preferences.sourceLanguage : preferences.realtimeSourceLanguage
     }
 
     private func setTargetLanguage(_ option: TargetLanguageOption, reason: String) {

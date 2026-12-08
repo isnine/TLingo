@@ -38,8 +38,7 @@ struct DefaultConfigurationTests {
 
         let grammarCheck = try #require(builtInActions.first { $0.name == "Grammar Check" })
         #expect(grammarCheck.outputType == .grammarCheck)
-        #expect(grammarCheck.prompt.localizedCaseInsensitiveContains("revised_text"))
-        #expect(grammarCheck.prompt.localizedCaseInsensitiveContains("additional_text"))
+        expectPrompt(of: grammarCheck, mentions: ["revised_text", "additional_text"])
         #expect(grammarCheck.prompt.contains("{appLanguage}"))
         #expect(!grammarCheck.prompt.contains("{{targetLanguage}}"))
         #expect(grammarCheck.languageDependencies.usesAppLanguage)
@@ -47,23 +46,20 @@ struct DefaultConfigurationTests {
 
         let polish = try #require(builtInActions.first { $0.name == "Polish" })
         #expect(polish.outputType == .diff)
-        #expect(polish.prompt.localizedCaseInsensitiveContains("preserve the input language"))
-        #expect(!polish.languageDependencies.usesSourceLanguage)
-        #expect(!polish.languageDependencies.usesTargetLanguage)
-        #expect(!polish.languageDependencies.usesAppLanguage)
-        #expect(polish.prompt.localizedCaseInsensitiveContains("return only the polished text"))
+        expectPrompt(of: polish, mentions: ["preserve the input language", "return only the polished text"])
+        #expect(!polish.languageDependencies.usesAnyLanguage)
 
         let simplify = try #require(builtInActions.first { $0.name == "Simplify" })
         #expect(simplify.outputType == .markdown)
         #expect(simplify.category == .general)
-        #expect(simplify.prompt.localizedCaseInsensitiveContains("preserve the input language"))
-        #expect(!simplify.languageDependencies.usesSourceLanguage)
-        #expect(!simplify.languageDependencies.usesTargetLanguage)
-        #expect(!simplify.languageDependencies.usesAppLanguage)
-        #expect(simplify.prompt.localizedCaseInsensitiveContains("Do NOT translate"))
-        #expect(simplify.prompt.localizedCaseInsensitiveContains("preserve the original meaning"))
-        #expect(simplify.prompt.localizedCaseInsensitiveContains("simpler and more concise"))
-        #expect(simplify.prompt.localizedCaseInsensitiveContains("natural, coherent, and grammatically correct"))
+        #expect(!simplify.languageDependencies.usesAnyLanguage)
+        expectPrompt(of: simplify, mentions: [
+            "preserve the input language",
+            "Do NOT translate",
+            "preserve the original meaning",
+            "simpler and more concise",
+            "natural, coherent, and grammatically correct",
+        ])
 
         let sentenceAnalysis = try #require(builtInActions.first { $0.name == "Sentence Analysis" })
         #expect(sentenceAnalysis.prompt.contains("{{appLanguage}}"))
@@ -93,18 +89,18 @@ struct DefaultConfigurationTests {
         let builtInActions = AppConfigurationStore.builtInActions
 
         let translate = try #require(builtInActions.first { $0.name == "Translate" })
-        #expect(translate.prompt.contains("{{sourceLanguage}}"))
-        #expect(translate.prompt.contains("{{targetLanguage}}"))
-        #expect(translate.languageDependencies.usesSourceLanguage)
-        #expect(translate.languageDependencies.usesTargetLanguage)
-        #expect(translate.prompt.localizedCaseInsensitiveContains("return only the translated text"))
-
         let sentenceTranslate = BuiltInActionCatalog.sentenceTranslateAction
-        #expect(sentenceTranslate.prompt.contains("{{sourceLanguage}}"))
-        #expect(sentenceTranslate.prompt.contains("{{targetLanguage}}"))
-        #expect(sentenceTranslate.languageDependencies.usesSourceLanguage)
-        #expect(sentenceTranslate.languageDependencies.usesTargetLanguage)
-        #expect(sentenceTranslate.prompt.localizedCaseInsensitiveContains("return original-translation pairs only"))
+        let cases = [
+            (translate, "return only the translated text"),
+            (sentenceTranslate, "return original-translation pairs only"),
+        ]
+        for (action, instruction) in cases {
+            #expect(action.prompt.contains("{{sourceLanguage}}"), "\(action.name)")
+            #expect(action.prompt.contains("{{targetLanguage}}"), "\(action.name)")
+            #expect(action.languageDependencies.usesSourceLanguage, "\(action.name)")
+            #expect(action.languageDependencies.usesTargetLanguage, "\(action.name)")
+            expectPrompt(of: action, mentions: [instruction])
+        }
     }
 
     @Test("Custom actions preserve display-name collisions")
@@ -175,5 +171,19 @@ struct DefaultConfigurationTests {
         #expect(store.customActions.map(\.id) == [collision.id, customAction.id])
         #expect(store.isBuiltInAction(builtIn))
         #expect(store.isBuiltInAction(collision) == false)
+    }
+
+    private func expectPrompt(
+        of action: ActionConfig,
+        mentions phrases: [String],
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        for phrase in phrases {
+            #expect(
+                action.prompt.localizedCaseInsensitiveContains(phrase),
+                "\(action.name) should mention \(phrase)",
+                sourceLocation: sourceLocation
+            )
+        }
     }
 }

@@ -458,13 +458,3 @@ private extension ActionDetailView {
         }
     }
 }
-
-#Preview {
-    NavigationStack {
-        ActionDetailView(
-            action: AppConfigurationStore.shared.actions.first!,
-            configurationStore: AppConfigurationStore.shared
-        )
-        .preferredColorScheme(.dark)
-    }
-}

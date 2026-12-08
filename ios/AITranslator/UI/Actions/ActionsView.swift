@@ -683,8 +683,3 @@ private extension ActionsView {
         }
     }
 }
-
-#Preview {
-    ActionsView()
-        .preferredColorScheme(.dark)
-}

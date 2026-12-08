@@ -45,12 +45,17 @@ struct RecognitionModelStoreTests {
         #expect(RecognitionModelStore.localModels == [.appleSpeech])
         #expect(RecognitionModelStore.descriptor(for: .appleSpeech) == .appleSpeech)
         #expect(RecognitionModelStore.experimentalModels == fluidAudioModels)
-        #expect(RecognitionModelDescriptor.parakeetEOU320.download != nil)
-        #expect(RecognitionModelDescriptor.parakeetEOU1280.download != nil)
-        #expect(RecognitionModelDescriptor.nemotronStreaming560.download != nil)
-        #expect(RecognitionModelDescriptor.nemotronStreaming1120.download != nil)
-        #expect(RecognitionModelDescriptor.nemotronStreaming2240.download != nil)
-        #expect(RecognitionModelDescriptor.nemotronMultilingual2240.download != nil)
+        let downloadable: [RecognitionModelDescriptor] = [
+            .parakeetEOU320,
+            .parakeetEOU1280,
+            .nemotronStreaming560,
+            .nemotronStreaming1120,
+            .nemotronStreaming2240,
+            .nemotronMultilingual2240,
+        ]
+        for model in downloadable {
+            #expect(model.download != nil, "\(model.id)")
+        }
         #expect(
             RecognitionModelStore.isSelectable(.nemotronStreaming1120) ==
                 RecognitionModelStore.isFluidAudioRuntimeAvailable
@@ -63,15 +68,11 @@ struct RecognitionModelStoreTests {
         #expect(makeDirectModel(supportedLanguageIDs: ["pt"]).supports(sourceLanguage: .portugueseBrazil))
     }
 
-    @Test("Rejects unsupported source languages")
+    @Test("Rejects unsupported source languages but does not narrow system model languages")
     func rejectsUnsupportedSourceLanguages() {
         #expect(!RecognitionModelDescriptor.parakeetEOU320.supports(sourceLanguage: .simplifiedChinese))
         #expect(!RecognitionModelDescriptor.nemotronStreaming560.supports(sourceLanguage: .simplifiedChinese))
         #expect(RecognitionModelDescriptor.nemotronMultilingual2240.supports(sourceLanguage: .simplifiedChinese))
-    }
-
-    @Test("Does not narrow system model languages")
-    func doesNotNarrowSystemModelLanguages() {
         #expect(RecognitionModelDescriptor.appleSpeech.supports(sourceLanguage: .japanese))
     }
 
@@ -83,158 +84,153 @@ struct RecognitionModelStoreTests {
 
     @Test("Treats built-in models as cached")
     func treatsBuiltInModelsAsCached() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
-
-        #expect(await store.isModelCached(.appleSpeech))
-        #expect(await store.cachedModels(from: [.appleSpeech, .nemotronStreaming1120]) == [.appleSpeech])
-
-        do {
-            _ = try await store.downloadModel(.appleSpeech)
-            Issue.record("Expected built-in model download to fail")
-        } catch let error as RecognitionModelStoreError {
-            #expect(error == .missingDownload("apple-speech"))
-        } catch {
-            Issue.record("Unexpected error: \(error)")
+        try await withStore { store in
+            #expect(await store.isModelCached(.appleSpeech))
+            #expect(await store.cachedModels(from: [.appleSpeech, .nemotronStreaming1120]) == [.appleSpeech])
+            await #expect(throws: RecognitionModelStoreError.missingDownload("apple-speech")) {
+                _ = try await store.downloadModel(.appleSpeech)
+            }
         }
-        try? FileManager.default.removeItem(at: cacheURL)
     }
 
     @Test("Deletes cached downloadable artifacts")
     func deletesCachedDownloadableArtifacts() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
-        let model = makeDirectModel()
-        let modelDirectory = await store.cachedModelURL(for: model)
-        try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
-        let artifactURL = modelDirectory.appendingPathComponent("artifact")
-        try Data("model".utf8).write(to: artifactURL)
+        try await withStore { store in
+            let model = makeDirectModel()
+            let modelDirectory = await store.cachedModelURL(for: model)
+            try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
+            try Data("model".utf8).write(to: modelDirectory.appendingPathComponent("artifact"))
 
-        #expect(await store.isModelCached(model))
-        #expect(await store.cachedModels(from: [model]) == [model])
-        try await store.deleteModel(model)
-        #expect(!(await store.isModelCached(model)))
-        #expect(await store.cachedModels(from: [model]).isEmpty)
-
-        try? FileManager.default.removeItem(at: cacheURL)
+            #expect(await store.isModelCached(model))
+            #expect(await store.cachedModels(from: [model]) == [model])
+            try await store.deleteModel(model)
+            #expect(!(await store.isModelCached(model)))
+            #expect(await store.cachedModels(from: [model]).isEmpty)
+        }
     }
 
     @Test("Ignores direct artifacts for FluidAudio models")
     func ignoresDirectArtifactsForFluidAudioModels() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
-        let model = RecognitionModelDescriptor.nemotronStreaming1120
-        let modelDirectory = await store.cachedModelURL(for: model)
-        try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
-        try Data("nemo".utf8).write(to: modelDirectory.appendingPathComponent("artifact"))
+        try await withStore { store in
+            let model = RecognitionModelDescriptor.nemotronStreaming1120
+            let modelDirectory = await store.cachedModelURL(for: model)
+            try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
+            try Data("nemo".utf8).write(to: modelDirectory.appendingPathComponent("artifact"))
 
-        #expect(!(await store.isModelCached(model)))
-
-        try? FileManager.default.removeItem(at: cacheURL)
+            #expect(!(await store.isModelCached(model)))
+        }
     }
 
     @Test("Rejects incomplete compiled FluidAudio models")
     func rejectsIncompleteCompiledFluidAudioModels() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
-        let modelDirectory = await store.cachedModelURL(for: .nemotronStreaming1120)
-            .appendingPathComponent("nemotron-streaming/1120ms", isDirectory: true)
-        let artifacts = [
-            "preprocessor.mlmodelc",
-            "encoder/encoder_int8.mlmodelc",
-            "decoder.mlmodelc",
-            "joint.mlmodelc",
-            "decoder_joint.mlmodelc",
-        ]
-        for artifact in artifacts {
-            let artifactDirectory = modelDirectory.appendingPathComponent(artifact, isDirectory: true)
-            try writeCompiledModel(at: artifactDirectory)
+        try await withStore { store in
+            let modelDirectory = await store.cachedModelURL(for: .nemotronStreaming1120)
+                .appendingPathComponent("nemotron-streaming/1120ms", isDirectory: true)
+            try writeCompiledModels(
+                [
+                    "preprocessor.mlmodelc",
+                    "encoder/encoder_int8.mlmodelc",
+                    "decoder.mlmodelc",
+                    "joint.mlmodelc",
+                    "decoder_joint.mlmodelc",
+                ],
+                in: modelDirectory
+            )
+
+            #expect(await store.isModelCached(.nemotronStreaming1120))
+            let weightURL = modelDirectory.appendingPathComponent("decoder_joint.mlmodelc/weights/weight.bin")
+            let partialURL = weightURL.appendingPathExtension("partial")
+            try FileManager.default.moveItem(at: weightURL, to: partialURL)
+            #expect(!(await store.isModelCached(.nemotronStreaming1120)))
+            try FileManager.default.removeItem(at: partialURL)
+            #expect(!(await store.isModelCached(.nemotronStreaming1120)))
         }
-        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("tokenizer.json"))
-        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("metadata.json"))
-
-        #expect(await store.isModelCached(.nemotronStreaming1120))
-        let weightURL = modelDirectory.appendingPathComponent("decoder_joint.mlmodelc/weights/weight.bin")
-        let partialURL = weightURL.appendingPathExtension("partial")
-        try FileManager.default.moveItem(at: weightURL, to: partialURL)
-        #expect(!(await store.isModelCached(.nemotronStreaming1120)))
-        try FileManager.default.removeItem(at: partialURL)
-        #expect(!(await store.isModelCached(.nemotronStreaming1120)))
-
-        try? FileManager.default.removeItem(at: cacheURL)
     }
 
     @Test("Detects cached multilingual Nemotron variant")
     func detectsCachedMultilingualNemotronVariant() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
-        let model = RecognitionModelDescriptor.nemotronMultilingual2240
-        let modelDirectory = await store.cachedModelURL(for: model)
-            .appendingPathComponent("nemotron-multilingual/multilingual/2240ms", isDirectory: true)
-        for artifact in ["preprocessor", "encoder", "decoder", "joint"] {
-            let artifactDirectory = modelDirectory.appendingPathComponent("\(artifact).mlmodelc", isDirectory: true)
-            try writeCompiledModel(at: artifactDirectory)
+        try await withStore { store in
+            let model = RecognitionModelDescriptor.nemotronMultilingual2240
+            let modelDirectory = await store.cachedModelURL(for: model)
+                .appendingPathComponent("nemotron-multilingual/multilingual/2240ms", isDirectory: true)
+            try writeCompiledModels(
+                ["preprocessor", "encoder", "decoder", "joint"].map { "\($0).mlmodelc" },
+                in: modelDirectory
+            )
+
+            #expect(await store.isModelCached(model))
         }
-        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("tokenizer.json"))
-        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("metadata.json"))
-
-        #expect(await store.isModelCached(model))
-
-        try? FileManager.default.removeItem(at: cacheURL)
     }
 
     @Test("Rejects direct downloads with checksum mismatch")
     func rejectsDirectDownloadsWithChecksumMismatch() async throws {
-        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let sourceURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try Data("model".utf8).write(to: sourceURL)
-        let model = makeDirectModel(sourceURL: sourceURL, sha256: String(repeating: "0", count: 64))
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
+        try await withStore { store in
+            let sourceURL = try writeSource()
+            defer { try? FileManager.default.removeItem(at: sourceURL) }
+            let model = makeDirectModel(sourceURL: sourceURL, sha256: String(repeating: "0", count: 64))
 
-        do {
-            _ = try await store.downloadModel(model)
-            Issue.record("Expected checksum mismatch")
-        } catch let error as RecognitionModelStoreError {
-            if case .checksumMismatch = error {
-                #expect(true)
-            } else {
-                Issue.record("Unexpected store error: \(error)")
+            do {
+                _ = try await store.downloadModel(model)
+                Issue.record("Expected checksum mismatch")
+            } catch let error as RecognitionModelStoreError {
+                if case .checksumMismatch = error {
+                    #expect(true)
+                } else {
+                    Issue.record("Unexpected store error: \(error)")
+                }
+            } catch {
+                Issue.record("Unexpected error: \(error)")
             }
-        } catch {
-            Issue.record("Unexpected error: \(error)")
+
+            let status = await store.downloadStatus(for: model)
+            #expect(status?.phase == .failed)
+            #expect(status?.errorMessage?.isEmpty == false)
+            #expect(await store.downloadProgress(for: model) == nil)
         }
-
-        let status = await store.downloadStatus(for: model)
-        #expect(status?.phase == .failed)
-        #expect(status?.errorMessage?.isEmpty == false)
-        #expect(await store.downloadProgress(for: model) == nil)
-
-        try? FileManager.default.removeItem(at: cacheURL)
-        try? FileManager.default.removeItem(at: sourceURL)
     }
 
     @Test("Shares concurrent downloads for one model")
     func sharesConcurrentDownloadsForOneModel() async throws {
+        try await withStore { store in
+            let sourceURL = try writeSource()
+            defer { try? FileManager.default.removeItem(at: sourceURL) }
+            let model = makeDirectModel(
+                sourceURL: sourceURL,
+                sha256: "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+            )
+
+            async let first = store.downloadModel(model)
+            async let second = store.downloadModel(model)
+            let urls = try await [first, second]
+
+            #expect(urls[0] == urls[1])
+            #expect(await store.isModelCached(model))
+            #expect(await store.downloadStatus(for: model)?.phase == .completed)
+            #expect(await store.downloadProgress(for: model) == nil)
+        }
+    }
+
+    /// Runs `body` with a store over a throwaway cache directory.
+    private func withStore(_ body: (RecognitionModelStore) async throws -> Void) async throws {
         let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: cacheURL) }
+        try await body(RecognitionModelStore(cacheDirectory: cacheURL))
+    }
+
+    /// Writes a temporary source file holding `model`, the bytes the direct download fixtures hash.
+    private func writeSource() throws -> URL {
         let sourceURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Data("model".utf8).write(to: sourceURL)
-        let model = makeDirectModel(
-            sourceURL: sourceURL,
-            sha256: "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
-        )
-        let store = RecognitionModelStore(cacheDirectory: cacheURL)
+        return sourceURL
+    }
 
-        async let first = store.downloadModel(model)
-        async let second = store.downloadModel(model)
-        let urls = try await [first, second]
-
-        #expect(urls[0] == urls[1])
-        #expect(await store.isModelCached(model))
-        #expect(await store.downloadStatus(for: model)?.phase == .completed)
-        #expect(await store.downloadProgress(for: model) == nil)
-
-        try? FileManager.default.removeItem(at: cacheURL)
-        try? FileManager.default.removeItem(at: sourceURL)
+    /// Writes compiled model bundles plus tokenizer and metadata files into `modelDirectory`.
+    private func writeCompiledModels(_ artifacts: [String], in modelDirectory: URL) throws {
+        for artifact in artifacts {
+            try writeCompiledModel(at: modelDirectory.appendingPathComponent(artifact, isDirectory: true))
+        }
+        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("tokenizer.json"))
+        try Data("{}".utf8).write(to: modelDirectory.appendingPathComponent("metadata.json"))
     }
 
     private func writeCompiledModel(at directory: URL) throws {

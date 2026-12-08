@@ -349,6 +349,61 @@
                 )
         }
 
+        private var cardDivider: some View {
+            Rectangle()
+                .fill(colors.divider)
+                .frame(height: 1)
+                .padding(.horizontal, 16)
+        }
+
+        private func isGranted(microphone: Bool) -> Bool {
+            microphone ? microphoneAuthorization == .authorized : speechAuthorization == .authorized
+        }
+
+        /// The microphone and/or speech recognition rows in use, with a divider between them.
+        private func permissionCard<Row: View>(_ row: (_ microphone: Bool) -> Row) -> some View {
+            VStack(spacing: 0) {
+                if usesMicrophone {
+                    row(true)
+                }
+                if usesMicrophone, usesSpeechRecognition {
+                    cardDivider
+                }
+                if usesSpeechRecognition {
+                    row(false)
+                }
+            }
+            .onboardingCardBackground(colors: colors)
+        }
+
+        private func statusBadge(
+            _ symbol: String,
+            size: CGFloat,
+            weight: Font.Weight,
+            tint: Color,
+            fill: Double
+        ) -> some View {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: weight))
+                .foregroundStyle(tint)
+                .frame(width: 96, height: 96)
+                .background(Circle().fill(tint.opacity(fill)))
+                .overlay(Circle().stroke(tint.opacity(0.3), lineWidth: 1))
+        }
+
+        private func centeredHeader(_ title: Text, _ subtitle: Text) -> some View {
+            VStack(spacing: 8) {
+                title
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(colors.textPrimary)
+                subtitle
+                    .font(.system(size: 15))
+                    .foregroundStyle(colors.textSecondary)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
         // MARK: Intro
 
         private var introPage: some View {
@@ -445,10 +500,7 @@
                         identifier: "onboarding_realtime_source_language"
                     ) { isSourcePickerPresented = true }
 
-                    Rectangle()
-                        .fill(colors.divider)
-                        .frame(height: 1)
-                        .padding(.horizontal, 16)
+                    cardDivider
 
                     languageRow(
                         label: "Target language:",
@@ -470,10 +522,7 @@
                 .accessibilityLabel(Text("Swap languages"))
                 .accessibilityIdentifier("onboarding_realtime_swap_languages")
             }
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(colors.cardBackground)
-            )
+            .onboardingCardBackground(colors: colors)
         }
 
         private func languageRow(
@@ -506,10 +555,11 @@
         }
 
         private var packStatusRow: some View {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: packStatusIcon)
+            let symbol = packStatusSymbol
+            return HStack(alignment: .top, spacing: 12) {
+                Image(systemName: symbol.name)
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(packStatusIconColor)
+                    .foregroundStyle(symbol.color)
                     .frame(width: 36, height: 36)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -528,18 +578,13 @@
             .padding(.horizontal, 4)
         }
 
-        private var packStatusIcon: String {
+        private var packStatusSymbol: (name: String, color: Color) {
             if isSameLanguage || packState == .unsupported {
-                return "exclamationmark.triangle"
+                return ("exclamationmark.triangle", colors.error)
             }
-            return packState == .ready ? "checkmark.circle.fill" : "arrow.down.circle"
-        }
-
-        private var packStatusIconColor: Color {
-            if isSameLanguage || packState == .unsupported {
-                return colors.error
-            }
-            return packState == .ready ? colors.success : colors.accent
+            return packState == .ready
+                ? ("checkmark.circle.fill", colors.success)
+                : ("arrow.down.circle", colors.accent)
         }
 
         private var packStatusTitle: Text {
@@ -653,34 +698,14 @@
                         : Text("Realtime needs this permission to turn speech into captions. iOS asks for it.")
                 )
 
-                VStack(spacing: 0) {
-                    if usesMicrophone {
-                        permissionRow(
-                            icon: "mic.fill",
-                            title: "Microphone",
-                            detail: "Picks up the speech around you.",
-                            isGranted: microphoneAuthorization == .authorized
-                        )
-                    }
-                    if usesMicrophone, usesSpeechRecognition {
-                        Rectangle()
-                            .fill(colors.divider)
-                            .frame(height: 1)
-                            .padding(.horizontal, 16)
-                    }
-                    if usesSpeechRecognition {
-                        permissionRow(
-                            icon: "waveform",
-                            title: "Speech Recognition",
-                            detail: "Turns what it hears into text.",
-                            isGranted: speechAuthorization == .authorized
-                        )
-                    }
+                permissionCard { microphone in
+                    permissionRow(
+                        icon: microphone ? "mic.fill" : "waveform",
+                        title: microphone ? "Microphone" : "Speech Recognition",
+                        detail: microphone ? "Picks up the speech around you." : "Turns what it hears into text.",
+                        isGranted: isGranted(microphone: microphone)
+                    )
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(colors.cardBackground)
-                )
 
                 Text("You can change these later in Settings.")
                     .font(.system(size: 13))
@@ -719,42 +744,19 @@
 
         private var deniedPage: some View {
             VStack(spacing: 24) {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 40, weight: .regular))
-                    .foregroundStyle(colors.error)
-                    .frame(width: 96, height: 96)
-                    .background(Circle().fill(colors.error.opacity(0.10)))
-                    .overlay(Circle().stroke(colors.error.opacity(0.3), lineWidth: 1))
+                statusBadge("exclamationmark.triangle", size: 40, weight: .regular, tint: colors.error, fill: 0.10)
 
-                VStack(spacing: 8) {
-                    (deniedMicrophone ? Text("Microphone access is off") : Text("Speech Recognition access is off"))
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(colors.textPrimary)
+                centeredHeader(
+                    deniedMicrophone ? Text("Microphone access is off") : Text("Speech Recognition access is off"),
                     Text("Realtime cannot hear anything until you turn it on for TLingo in Settings.")
-                        .font(.system(size: 15))
-                        .foregroundStyle(colors.textSecondary)
-                }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-                VStack(spacing: 0) {
-                    if usesMicrophone {
-                        deniedStatusRow(title: "Microphone", isOn: microphoneAuthorization == .authorized)
-                    }
-                    if usesMicrophone, usesSpeechRecognition {
-                        Rectangle()
-                            .fill(colors.divider)
-                            .frame(height: 1)
-                            .padding(.horizontal, 16)
-                    }
-                    if usesSpeechRecognition {
-                        deniedStatusRow(title: "Speech Recognition", isOn: speechAuthorization == .authorized)
-                    }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(colors.cardBackground)
                 )
+
+                permissionCard { microphone in
+                    deniedStatusRow(
+                        title: microphone ? "Microphone" : "Speech Recognition",
+                        isOn: isGranted(microphone: microphone)
+                    )
+                }
             }
         }
 
@@ -1090,39 +1092,22 @@
 
         private var donePage: some View {
             VStack(spacing: 24) {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundStyle(colors.success)
-                    .frame(width: 96, height: 96)
-                    .background(Circle().fill(colors.success.opacity(0.14)))
-                    .overlay(Circle().stroke(colors.success.opacity(0.3), lineWidth: 1))
+                statusBadge("checkmark.seal.fill", size: 48, weight: .bold, tint: colors.success, fill: 0.14)
                     .accessibilityHidden(true)
 
-                VStack(spacing: 8) {
-                    Text("Realtime is ready")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(colors.textPrimary)
-                    Text("Open the Realtime tab any time to start captions.")
-                        .font(.system(size: 15))
-                        .foregroundStyle(colors.textSecondary)
-                }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                centeredHeader(Text("Realtime is ready"), Text("Open the Realtime tab any time to start captions."))
 
                 VStack(spacing: 0) {
                     summaryRow(
                         title: "Languages",
                         value: "\(sourceLanguage.primaryLabel) → \(targetLanguage.primaryLabel)"
                     )
-                    Rectangle().fill(colors.divider).frame(height: 1).padding(.horizontal, 16)
+                    cardDivider
                     summaryRow(title: "Input", value: inputsSummary)
-                    Rectangle().fill(colors.divider).frame(height: 1).padding(.horizontal, 16)
+                    cardDivider
                     summaryRow(title: "Translation", value: String(localized: "Apple Translate"))
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(colors.cardBackground)
-                )
+                .onboardingCardBackground(colors: colors)
             }
         }
 
@@ -1458,25 +1443,22 @@
         }
 
         private func continueFromTryStep() {
-            Task {
-                await stopSessionIfNeeded()
-                if inputIndex + 1 < inputs.count {
-                    inputIndex += 1
-                    beginTryStep()
-                } else {
-                    goTo(.done)
-                }
-            }
+            moveTryStep(by: 1, otherwise: .done)
         }
 
         private func backFromTryStep() {
+            moveTryStep(by: -1, otherwise: .permissions)
+        }
+
+        /// Moves to the neighbouring input's try step, or leaves the try step when there is none.
+        private func moveTryStep(by offset: Int, otherwise fallback: Step) {
             Task {
                 await stopSessionIfNeeded()
-                if inputIndex > 0 {
-                    inputIndex -= 1
+                if inputs.indices.contains(inputIndex + offset) {
+                    inputIndex += offset
                     beginTryStep()
                 } else {
-                    goTo(.permissions)
+                    goTo(fallback)
                 }
             }
         }

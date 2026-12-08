@@ -20,15 +20,16 @@ struct ModelsServiceTests {
     @Test("Rejects duplicate and reserved model IDs")
     func rejectsInvalidCatalogIDs() {
         let duplicate = ModelConfig(id: "gpt-test", displayName: "Duplicate")
+        let catalogs: [[ModelConfig]] = [
+            [duplicate, duplicate],
+            [.appleTranslate],
+            [ModelConfig(id: " ", displayName: "Blank")],
+        ]
 
-        #expect(throws: ModelsServiceError.self) {
-            try ModelsService.validatedModels([duplicate, duplicate])
-        }
-        #expect(throws: ModelsServiceError.self) {
-            try ModelsService.validatedModels([.appleTranslate])
-        }
-        #expect(throws: ModelsServiceError.self) {
-            try ModelsService.validatedModels([ModelConfig(id: " ", displayName: "Blank")])
+        for models in catalogs {
+            #expect(throws: ModelsServiceError.self, "\(models.map(\.id))") {
+                try ModelsService.validatedModels(models)
+            }
         }
     }
 
@@ -40,7 +41,7 @@ struct ModelsServiceTests {
     }
 }
 
-private final class ModelsURLProtocol: URLProtocol {
+private final class ModelsURLProtocol: StubURLProtocol {
     private static let lock = OSAllocatedUnfairLock(initialState: 0)
 
     static var requestCount: Int {
@@ -51,36 +52,10 @@ private final class ModelsURLProtocol: URLProtocol {
         lock.withLock { $0 = 0 }
     }
 
-    static var configuration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [ModelsURLProtocol.self]
-        return configuration
-    }
-
-    override class func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
-    }
-
     override func startLoading() {
         Self.lock.withLock { $0 += 1 }
-        let response = HTTPURLResponse(
-            url: request.url!,
-            statusCode: 200,
-            httpVersion: nil,
-            headerFields: ["Content-Type": "application/json"]
-        )!
-        let body = Data(
-            #"{"models":[{"id":"gpt-test","displayName":"GPT Test","isDefault":true,"isPremium":false}]}"#
-                .utf8
-        )
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
+        respond(body: Data(
+            #"{"models":[{"id":"gpt-test","displayName":"GPT Test","isDefault":true,"isPremium":false}]}"#.utf8
+        ))
     }
-
-    override func stopLoading() {}
 }

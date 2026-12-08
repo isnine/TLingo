@@ -14,7 +14,6 @@
 
     /// A compact view for iOS Translation Extension, mirroring the Mac MenuBarPopoverView style
     public struct ExtensionCompactView: View {
-        @Environment(\.colorScheme) private var colorScheme
         @Environment(\.openURL) private var openURL
         @StateObject private var viewModel: HomeViewModel
         @ObservedObject private var preferences = AppPreferences.shared

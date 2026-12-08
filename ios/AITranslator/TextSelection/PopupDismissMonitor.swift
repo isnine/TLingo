@@ -13,7 +13,6 @@
         private let panel: NSPanel
         private let onDismiss: () -> Void
         private var globalClickMonitor: Any?
-        private var globalKeyMonitor: Any?
         private var localClickMonitor: Any?
         private var localKeyMonitor: Any?
 
@@ -23,20 +22,15 @@
         }
 
         func start() {
-            globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+            globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
                 Task { @MainActor in
                     self?.onDismiss()
                 }
             }
 
-            localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [
-                .leftMouseDown,
-                .rightMouseDown,
-            ]) { [weak self] event in
-                guard let self else {
-                    return event
-                }
-                if self.isPopupWindow(event.window) {
+            localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+                guard let self, !isPopupWindow(event.window) else {
                     return event
                 }
                 Task { @MainActor in
@@ -46,34 +40,22 @@
             }
 
             localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self else {
+                // Escape
+                guard let self, event.keyCode == 53, event.window?.sheetParent !== panel else {
                     return event
                 }
-                if event.keyCode == 53, event.window?.sheetParent !== self.panel { // Escape
-                    Task { @MainActor in
-                        self.onDismiss()
-                    }
-                    return nil
+                Task { @MainActor in
+                    self.onDismiss()
                 }
-                return event
+                return nil
             }
         }
 
         func stop() {
-            if let monitor = globalClickMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = globalKeyMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = localClickMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = localKeyMonitor {
+            for monitor in [globalClickMonitor, localClickMonitor, localKeyMonitor].compactMap({ $0 }) {
                 NSEvent.removeMonitor(monitor)
             }
             globalClickMonitor = nil
-            globalKeyMonitor = nil
             localClickMonitor = nil
             localKeyMonitor = nil
         }

@@ -77,18 +77,17 @@ public enum SourceLanguageDetector {
             with: " ",
             options: .regularExpression
         )
-        let recognizer = NLLanguageRecognizer()
-        recognizer.languageConstraints = supportedNLLanguages
-        recognizer.languageHints = languageHints
-        recognizer.processString(cleaned)
-        let hypotheses = recognizer.languageHypotheses(withMaximum: maxHypotheses)
+        let hypotheses = Self.hypotheses(for: cleaned)
         let topConfidence = hypotheses.values.max() ?? 0
         var suggestions: [SourceLanguageOption] = []
+        func isSuggested(_ code: String) -> Bool {
+            suggestions.contains { detectionLanguagesAreEquivalent($0.rawValue, code) }
+        }
         for (language, confidence) in hypotheses.sorted(by: { $0.value > $1.value }) {
-            guard confidence >= 0.15, confidence >= topConfidence * 0.3 else { continue }
-            let corrected = correctChineseScript(language, text: cleaned)
-            guard let option = SourceLanguageOption(rawValue: corrected.rawValue),
-                  !suggestions.contains(where: { detectionLanguagesAreEquivalent($0.rawValue, option.rawValue) })
+            guard confidence >= 0.15,
+                  confidence >= topConfidence * 0.3,
+                  let option = SourceLanguageOption(rawValue: correctChineseScript(language, text: cleaned).rawValue),
+                  !isSuggested(option.rawValue)
             else { continue }
             suggestions.append(option)
         }
@@ -98,13 +97,11 @@ public enum SourceLanguageDetector {
         ) != nil
         if hasEnglishPhrase, hanScalarCount(in: cleaned) >= scriptFallbackMinimumHanScalars {
             let chinese = correctChineseScript(.simplifiedChinese, text: cleaned)
-            if let option = SourceLanguageOption(rawValue: chinese.rawValue),
-               !suggestions.contains(where: { detectionLanguagesAreEquivalent($0.rawValue, option.rawValue) })
-            {
+            if let option = SourceLanguageOption(rawValue: chinese.rawValue), !isSuggested(option.rawValue) {
                 if suggestions.count >= 3 { suggestions.removeLast() }
                 suggestions.append(option)
             }
-            if !suggestions.contains(where: { detectionLanguagesAreEquivalent($0.rawValue, "en") }) {
+            if !isSuggested("en") {
                 if suggestions.count >= 3 {
                     suggestions.removeAll {
                         !detectionLanguagesAreEquivalent($0.rawValue, chinese.rawValue)
@@ -118,55 +115,34 @@ public enum SourceLanguageDetector {
 
     /// Full detection with confidence scoring.
     public static func detectWithConfidence(of text: String) -> LanguageDetectionResult {
-        let recognizer = NLLanguageRecognizer()
-        recognizer.languageConstraints = supportedNLLanguages
-        recognizer.languageHints = languageHints
-        recognizer.processString(text)
-
-        let hypotheses = recognizer.languageHypotheses(withMaximum: maxHypotheses)
-        let best = hypotheses.max(by: { $0.value < $1.value })
-
-        guard let best else {
+        guard let best = hypotheses(for: text).max(by: { $0.value < $1.value }) else {
             logger.debug("detect characters=\(text.count, privacy: .public) → no hypotheses")
             return LanguageDetectionResult(language: nil, confidence: 0, isReliable: false)
         }
-
         let isShort = isShortText(text)
-        let effectiveThreshold = isShort ? shortTextThreshold : defaultThreshold
-        let isReliable = best.value >= effectiveThreshold
-
-        if isReliable {
-            let corrected = correctChineseScript(best.key, text: text)
-            logger
-                .debug(
-                    """
-                    detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) \
-                    lang=\(corrected.rawValue, privacy: .public) confidence=\(best.value, privacy: .public)
-                    """
-                )
-            return LanguageDetectionResult(
-                language: corrected,
-                confidence: best.value,
-                isReliable: true
+        guard best.value >= (isShort ? shortTextThreshold : defaultThreshold) else {
+            logger.debug(
+                """
+                detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) \
+                confidence=\(best.value, privacy: .public)
+                """
             )
+            return LanguageDetectionResult(language: nil, confidence: best.value, isReliable: false)
         }
-
-        logger
-            .debug(
-                "detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) confidence=\(best.value, privacy: .public)"
-            )
-        return LanguageDetectionResult(
-            language: nil,
-            confidence: best.value,
-            isReliable: false
+        let corrected = correctChineseScript(best.key, text: text)
+        logger.debug(
+            """
+            detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) \
+            lang=\(corrected.rawValue, privacy: .public) confidence=\(best.value, privacy: .public)
+            """
         )
+        return LanguageDetectionResult(language: corrected, confidence: best.value, isReliable: true)
     }
 
     /// Detects the source language and returns it as a `Locale.Language`.
     /// Useful when callers need a `Locale.Language` without importing NaturalLanguage.
     public static func detectLocaleLanguage(of text: String) -> Locale.Language? {
-        guard let detected = detectLanguage(of: text) else { return nil }
-        return Locale.Language(identifier: detected.rawValue)
+        detectLanguage(of: text).map { Locale.Language(identifier: $0.rawValue) }
     }
 
     /// Picks the best target from `candidates` that differs from `sourceCode`.
@@ -175,15 +151,10 @@ public enum SourceLanguageDetector {
         sourceCode: String?,
         candidates: [TargetLanguageOption]
     ) -> TargetLanguageOption {
-        guard let sourceCode, !candidates.isEmpty else {
-            return candidates.first ?? .english
+        let match = sourceCode.flatMap { code in
+            candidates.first { !translationLanguagesAreSame(code, $0.rawValue) }
         }
-        for candidate in candidates {
-            if !translationLanguagesAreSame(sourceCode, candidate.rawValue) {
-                return candidate
-            }
-        }
-        return candidates.first ?? .english
+        return match ?? candidates.first ?? .english
     }
 
     ///
@@ -202,39 +173,26 @@ public enum SourceLanguageDetector {
         targetCode: String?,
         preferredLanguages: [String] = Locale.preferredLanguages
     ) -> String? {
-        guard let targetCode, !targetCode.isEmpty else {
-            guard let detected = detectLanguage(of: text) else { return nil }
-            let corrected = correctChineseScript(detected, text: text, preferredLanguages: preferredLanguages)
-            return corrected.rawValue
+        func corrected(_ language: NLLanguage) -> String {
+            correctChineseScript(language, text: text, preferredLanguages: preferredLanguages).rawValue
         }
+        guard let targetCode, !targetCode.isEmpty else {
+            return detectLanguage(of: text).map(corrected)
+        }
+        let sorted = hypotheses(for: text).sorted { $0.value > $1.value }
+        guard !sorted.isEmpty else { return nil }
 
-        let recognizer = NLLanguageRecognizer()
-        recognizer.languageConstraints = supportedNLLanguages
-        recognizer.languageHints = languageHints
-        recognizer.processString(text)
-
-        let hypotheses = recognizer.languageHypotheses(withMaximum: maxHypotheses)
-        guard !hypotheses.isEmpty else { return nil }
-
-        let isShort = isShortText(text)
-        let threshold = isShort ? shortTextThreshold : defaultThreshold
         let minimumExclusionConfidence = 0.15
         let excludedTopRelativeRatio = 0.3
-
-        let sorted = hypotheses.sorted { $0.value > $1.value }
         let excludedTopConfidence = sorted.first {
             detectionLanguagesAreEquivalent($0.key.rawValue, targetCode)
         }?.value ?? 0
         let relativeFloor = excludedTopConfidence * excludedTopRelativeRatio
 
-        for (lang, confidence) in sorted {
-            if detectionLanguagesAreEquivalent(lang.rawValue, targetCode) { continue }
-            if confidence < minimumExclusionConfidence { break }
-            if confidence < relativeFloor { break }
-            let corrected = correctChineseScript(lang, text: text, preferredLanguages: preferredLanguages)
-            return corrected.rawValue
+        for (lang, confidence) in sorted where !detectionLanguagesAreEquivalent(lang.rawValue, targetCode) {
+            if confidence < minimumExclusionConfidence || confidence < relativeFloor { break }
+            return corrected(lang)
         }
-
         if let scriptSourceCode = scriptBasedNonTargetSourceCode(
             in: text,
             excludingTargetCode: targetCode,
@@ -242,12 +200,8 @@ public enum SourceLanguageDetector {
         ) {
             return scriptSourceCode
         }
-
-        if let top = sorted.first, top.value >= threshold {
-            let corrected = correctChineseScript(top.key, text: text, preferredLanguages: preferredLanguages)
-            return corrected.rawValue
-        }
-        return nil
+        let threshold = isShortText(text) ? shortTextThreshold : defaultThreshold
+        return sorted[0].value >= threshold ? corrected(sorted[0].key) : nil
     }
 
     /// Like `detectLocaleLanguage(of:)`, but skips any hypothesis whose base language
@@ -274,12 +228,8 @@ public enum SourceLanguageDetector {
             return Locale.Language(identifier: preference.rawValue)
         }
         for identifier in Locale.preferredLanguages {
-            let components = Locale.Language.Components(identifier: identifier)
-            guard let langCode = components.languageCode else { continue }
-            var candidate = langCode.identifier
-            if let script = components.script {
-                candidate += "-" + script.identifier
-            }
+            guard let langCode = Locale.Language.Components(identifier: identifier).languageCode else { continue }
+            let candidate = baseLanguage(identifier)
             if SourceLanguageOption(rawValue: candidate) != nil
                 || SourceLanguageOption(rawValue: langCode.identifier) != nil
             {
@@ -295,6 +245,14 @@ public enum SourceLanguageDetector {
     }
 
     // MARK: - Private Helpers
+
+    private static func hypotheses(for text: String) -> [NLLanguage: Double] {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = supportedNLLanguages
+        recognizer.languageHints = languageHints
+        recognizer.processString(text)
+        return recognizer.languageHypotheses(withMaximum: maxHypotheses)
+    }
 
     /// Preserves unambiguous Chinese character forms before consulting
     /// `preferredLanguages` for text whose script cannot be distinguished.
@@ -314,17 +272,12 @@ public enum SourceLanguageDetector {
         if traditional == text, let simplified, simplified != text {
             return .traditionalChinese
         }
-        var hasHans = false
-        var hasHant = false
-        for identifier in preferredLanguages {
+        let chineseScripts = Set(preferredLanguages.compactMap { identifier -> String? in
             let components = Locale.Language.Components(identifier: identifier)
-            guard components.languageCode?.identifier == "zh" else { continue }
-            switch components.script?.identifier {
-            case "Hans": hasHans = true
-            case "Hant": hasHant = true
-            default: break
-            }
-        }
+            return components.languageCode?.identifier == "zh" ? components.script?.identifier : nil
+        })
+        let hasHans = chineseScripts.contains("Hans")
+        let hasHant = chineseScripts.contains("Hant")
         if detected == .traditionalChinese, !hasHant, hasHans {
             return .simplifiedChinese
         }
@@ -345,9 +298,7 @@ public enum SourceLanguageDetector {
             options: [.byWords, .localized]
         ) { _, _, _, stop in
             wordCount += 1
-            if wordCount > shortTextMaxWords {
-                stop = true
-            }
+            stop = wordCount > shortTextMaxWords
         }
         return wordCount <= shortTextMaxWords
     }
@@ -367,13 +318,8 @@ public enum SourceLanguageDetector {
         guard !containsKana else {
             return nil
         }
-
-        let corrected = correctChineseScript(.simplifiedChinese, text: text, preferredLanguages: preferredLanguages)
-        let code = corrected.rawValue
-        guard !detectionLanguagesAreEquivalent(code, targetCode) else {
-            return nil
-        }
-        return code
+        let code = correctChineseScript(.simplifiedChinese, text: text, preferredLanguages: preferredLanguages).rawValue
+        return detectionLanguagesAreEquivalent(code, targetCode) ? nil : code
     }
 
     private static func hanScalarCount(in text: String) -> Int {
@@ -408,22 +354,14 @@ public enum SourceLanguageDetector {
         if translationLanguagesAreSame(firstCode, secondCode) {
             return true
         }
-
         let firstComponents = Locale.Language.Components(identifier: firstCode)
         let secondComponents = Locale.Language.Components(identifier: secondCode)
-        guard firstComponents.languageCode == secondComponents.languageCode else {
-            return false
-        }
-
-        return firstComponents.script != nil && secondComponents.script != nil
+        return firstComponents.languageCode == secondComponents.languageCode
+            && firstComponents.script != nil && secondComponents.script != nil
     }
 
     private static func translationLanguagesAreSame(_ firstCode: String, _ secondCode: String) -> Bool {
-        if firstCode == secondCode { return true }
-
-        let firstBase = baseLanguage(firstCode)
-        let secondBase = baseLanguage(secondCode)
-        if firstBase == secondBase { return true }
+        if firstCode == secondCode || baseLanguage(firstCode) == baseLanguage(secondCode) { return true }
 
         let firstComponents = Locale.Language.Components(identifier: firstCode)
         let secondComponents = Locale.Language.Components(identifier: secondCode)
@@ -433,7 +371,6 @@ public enum SourceLanguageDetector {
         else {
             return false
         }
-
         let firstScript = effectiveTranslationScript(
             components: firstComponents,
             languageCode: firstLanguage
@@ -442,11 +379,7 @@ public enum SourceLanguageDetector {
             components: secondComponents,
             languageCode: secondLanguage
         )
-        if firstScript != nil || secondScript != nil {
-            return firstScript == secondScript
-        }
-
-        return true
+        return firstScript == nil && secondScript == nil || firstScript == secondScript
     }
 
     private static func effectiveTranslationScript(
@@ -457,14 +390,7 @@ public enum SourceLanguageDetector {
             return script
         }
         if languageCode == "zh" {
-            switch components.region?.identifier {
-            case "TW", "HK", "MO":
-                return "Hant"
-            case "CN", "SG":
-                return "Hans"
-            default:
-                return "Hans"
-            }
+            return ["TW", "HK", "MO"].contains(components.region?.identifier) ? "Hant" : "Hans"
         }
         return defaultScript(forLanguageCode: languageCode)
     }
@@ -498,10 +424,6 @@ public enum SourceLanguageDetector {
     private static func baseLanguage(_ identifier: String) -> String {
         let components = Locale.Language.Components(identifier: identifier)
         guard let langCode = components.languageCode else { return identifier }
-        var base = langCode.identifier
-        if let script = components.script {
-            base += "-" + script.identifier
-        }
-        return base
+        return components.script.map { "\(langCode.identifier)-\($0.identifier)" } ?? langCode.identifier
     }
 }

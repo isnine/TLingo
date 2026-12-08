@@ -61,25 +61,19 @@
                 if let index = arguments.firstIndex(of: flag), index + 1 < arguments.count {
                     return arguments[index + 1]
                 }
-                if let envValue = environment[envKey], !envValue.isEmpty {
-                    return envValue
-                }
-                return nil
+                return environment[envKey].flatMap { $0.isEmpty ? nil : $0 }
             }
 
             let rawActions = value(flag: "-TLingoDebugActions", envKey: "TLINGO_DEBUG_ACTIONS")
                 ?? value(flag: "-TLingoDebugAction", envKey: "TLINGO_DEBUG_ACTION")
             guard let rawActions else { return nil }
 
-            let parsedActions: [String]
-            if rawActions.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "all" {
-                parsedActions = allActionIDs
-            } else {
-                parsedActions = rawActions
+            let parsedActions = rawActions.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "all"
+                ? allActionIDs
+                : rawActions
                     .split(separator: ",")
                     .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .filter { !$0.isEmpty }
-            }
             guard !parsedActions.isEmpty else { return nil }
 
             let modelFilter = value(flag: "-TLingoDebugModels", envKey: "TLINGO_DEBUG_MODELS") ?? "all"
@@ -291,14 +285,8 @@
             case .serial:
                 var records: [RunRecord] = []
                 for model in spec.models {
-                    let singleSpec = BatchSpec(
-                        requestedActionID: spec.requestedActionID,
-                        effectiveAction: spec.effectiveAction,
-                        models: [model],
-                        inputText: spec.inputText,
-                        preset: spec.preset,
-                        repetition: spec.repetition
-                    )
+                    var singleSpec = spec
+                    singleSpec.models = [model]
                     let batch = try await runSingleBatch(spec: singleSpec, executionMode: .serial, context: context)
                     records.append(contentsOf: batch)
                     try await Task.sleep(for: .milliseconds(250))
@@ -350,10 +338,8 @@
                 let diffDeadline = ContinuousClock.now.advanced(by: .milliseconds(600))
                 while ContinuousClock.now < diffDeadline {
                     let pendingDiff = viewModel.modelRuns.contains { run in
-                        if case let .success(result) = run.status {
-                            return result.diff == nil && result.copyText != spec.inputText
-                        }
-                        return false
+                        guard case let .success(result) = run.status else { return false }
+                        return result.diff == nil && result.copyText != spec.inputText
                     }
                     if !pendingDiff {
                         break
@@ -384,75 +370,31 @@
             executionMode: DebugLaunchTestConfig.ExecutionMode,
             run: HomeViewModel.ModelRunViewState?
         ) -> RunRecord {
-            let snapshot = run?.timingTrace?.snapshot()
-            guard let run else {
-                return RunRecord(
-                    actionID: spec.requestedActionID,
-                    modelID: model.id,
-                    modelDisplayName: model.displayName,
-                    inputPreset: spec.preset.rawValue,
-                    inputCharacters: spec.inputText.count,
-                    repetition: spec.repetition,
-                    executionMode: executionMode.rawValue,
-                    status: "unavailable",
-                    durationSeconds: nil,
-                    outputCharacters: nil,
-                    outputPreview: nil,
-                    error: "Model run was not scheduled",
-                    timing: snapshot
-                )
-            }
-
-            switch run.status {
-            case let .success(result):
-                return RunRecord(
-                    actionID: spec.requestedActionID,
-                    modelID: model.id,
-                    modelDisplayName: run.modelDisplayName,
-                    inputPreset: spec.preset.rawValue,
-                    inputCharacters: spec.inputText.count,
-                    repetition: spec.repetition,
-                    executionMode: executionMode.rawValue,
-                    status: "success",
-                    durationSeconds: result.duration,
-                    outputCharacters: result.copyText.count,
-                    outputPreview: String(result.copyText.prefix(200)),
-                    error: nil,
-                    timing: snapshot
-                )
-            case let .failure(message, duration, _, _):
-                return RunRecord(
-                    actionID: spec.requestedActionID,
-                    modelID: model.id,
-                    modelDisplayName: run.modelDisplayName,
-                    inputPreset: spec.preset.rawValue,
-                    inputCharacters: spec.inputText.count,
-                    repetition: spec.repetition,
-                    executionMode: executionMode.rawValue,
-                    status: "failure",
-                    durationSeconds: duration,
-                    outputCharacters: nil,
-                    outputPreview: nil,
-                    error: message,
-                    timing: snapshot
-                )
+            let outcome: (status: String, duration: Double?, output: String?, error: String?) = switch run?.status {
+            case nil:
+                ("unavailable", nil, nil, "Model run was not scheduled")
+            case let .success(result)?:
+                ("success", result.duration, result.copyText, nil)
+            case let .failure(message, duration, _, _)?:
+                ("failure", duration, nil, message)
             default:
-                return RunRecord(
-                    actionID: spec.requestedActionID,
-                    modelID: model.id,
-                    modelDisplayName: run.modelDisplayName,
-                    inputPreset: spec.preset.rawValue,
-                    inputCharacters: spec.inputText.count,
-                    repetition: spec.repetition,
-                    executionMode: executionMode.rawValue,
-                    status: "timeout",
-                    durationSeconds: nil,
-                    outputCharacters: nil,
-                    outputPreview: nil,
-                    error: "Timed out waiting for completion",
-                    timing: snapshot
-                )
+                ("timeout", nil, nil, "Timed out waiting for completion")
             }
+            return RunRecord(
+                actionID: spec.requestedActionID,
+                modelID: model.id,
+                modelDisplayName: run?.modelDisplayName ?? model.displayName,
+                inputPreset: spec.preset.rawValue,
+                inputCharacters: spec.inputText.count,
+                repetition: spec.repetition,
+                executionMode: executionMode.rawValue,
+                status: outcome.status,
+                durationSeconds: outcome.duration,
+                outputCharacters: outcome.output?.count,
+                outputPreview: outcome.output.map { String($0.prefix(200)) },
+                error: outcome.error,
+                timing: run?.timingTrace?.snapshot()
+            )
         }
 
         private func logRecord(_ record: RunRecord) {
@@ -522,7 +464,7 @@
     private struct BatchSpec {
         let requestedActionID: String
         let effectiveAction: ActionConfig
-        let models: [ModelConfig]
+        var models: [ModelConfig]
         let inputText: String
         let preset: DebugLaunchTestConfig.InputPreset
         let repetition: Int
@@ -585,12 +527,11 @@
                 let median = sorted.count.isMultiple(of: 2)
                     ? (sorted[mid - 1] + sorted[mid]) / 2
                     : sorted[mid]
-                let sum = sorted.reduce(0, +)
                 return MetricStats(
                     count: sorted.count,
                     minMs: sorted[0],
                     medianMs: median,
-                    avgMs: sum / Double(sorted.count),
+                    avgMs: sorted.reduce(0, +) / Double(sorted.count),
                     maxMs: sorted[sorted.count - 1]
                 )
             }
@@ -720,28 +661,22 @@
             }
 
             public func updateUIView(_ view: ProbeView, context _: Context) {
-                let hasContent: Bool
-                let isFinal: Bool
-                let hasDiff: Bool
-                switch run.status {
+                let state: (hasContent: Bool, isFinal: Bool, hasDiff: Bool) = switch run.status {
                 case let .streaming(text, _):
-                    hasContent = !text.isEmpty
-                    isFinal = false
-                    hasDiff = false
+                    (!text.isEmpty, false, false)
                 case let .streamingSentencePairs(pairs, _):
-                    hasContent = !pairs.isEmpty
-                    isFinal = false
-                    hasDiff = false
+                    (!pairs.isEmpty, false, false)
                 case let .success(result):
-                    hasContent = true
-                    isFinal = true
-                    hasDiff = result.diff != nil
+                    (true, true, result.diff != nil)
                 default:
-                    hasContent = false
-                    isFinal = false
-                    hasDiff = false
+                    (false, false, false)
                 }
-                view.observe(trace: run.timingTrace, hasContent: hasContent, isFinal: isFinal, hasDiff: hasDiff)
+                view.observe(
+                    trace: run.timingTrace,
+                    hasContent: state.hasContent,
+                    isFinal: state.isFinal,
+                    hasDiff: state.hasDiff
+                )
             }
 
             public final class ProbeView: UIView {

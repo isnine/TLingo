@@ -22,29 +22,21 @@
         }
 
         var body: some View {
-            popupGlassContainer
-                .sheet(isPresented: $showDataConsent) {
-                    DataConsentView {
-                        AppPreferences.shared.setHasAcceptedDataSharing(true)
-                        viewModel.performSelectedAction(
-                            refreshEntitlement: false,
-                            allowModelFallback: true
-                        )
-                    }
-                    .interactiveDismissDisabled()
-                }
-                .onChange(of: viewModel.showDataConsentRequest) { _, requested in
-                    if requested {
-                        showDataConsent = true
-                        viewModel.showDataConsentRequest = false
-                    }
-                }
-        }
-
-        @ViewBuilder
-        private var popupGlassContainer: some View {
             GlassEffectContainer(spacing: 10) {
                 popupContent
+            }
+            .sheet(isPresented: $showDataConsent) {
+                DataConsentView {
+                    AppPreferences.shared.setHasAcceptedDataSharing(true)
+                    performSelectedAction()
+                }
+                .interactiveDismissDisabled()
+            }
+            .onChange(of: viewModel.showDataConsentRequest) { _, requested in
+                if requested {
+                    showDataConsent = true
+                    viewModel.showDataConsentRequest = false
+                }
             }
         }
 
@@ -137,12 +129,7 @@
                 onAlternativeTarget: { viewModel.selectAlternativeTarget($0) },
                 hasTemporaryTarget: viewModel.hasCurrentTextTarget,
                 onSourceChanged: { viewModel.clearDetectedSourceLanguage() },
-                onSelectionChanged: {
-                    viewModel.performSelectedAction(
-                        refreshEntitlement: false,
-                        allowModelFallback: true
-                    )
-                }
+                onSelectionChanged: { performSelectedAction() }
             )
         }
 
@@ -162,10 +149,7 @@
                 verticalPadding: 6
             ) { action in
                 if viewModel.selectAction(action) {
-                    viewModel.performSelectedAction(
-                        refreshEntitlement: false,
-                        allowModelFallback: true
-                    )
+                    performSelectedAction()
                 }
             }
         }
@@ -179,6 +163,10 @@
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.primary.opacity(0.06))
             }
+        }
+
+        private func performSelectedAction() {
+            viewModel.performSelectedAction(refreshEntitlement: false, allowModelFallback: true)
         }
     }
 #endif

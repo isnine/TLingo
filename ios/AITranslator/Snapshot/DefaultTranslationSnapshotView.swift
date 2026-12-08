@@ -6,13 +6,9 @@
         @Environment(\.colorScheme) private var colorScheme
         @StateObject private var viewModel = HomeViewModel()
 
-        private var snapshotLocale: SnapshotLocaleConfiguration {
-            SnapshotLocaleCatalog.current()
-        }
-
         private var displayLocale: SnapshotLocaleConfiguration {
             guard let id = SnapshotLaunchArguments.value(after: "-SNAPSHOT_DISPLAY_LOCALE") else {
-                return snapshotLocale
+                return SnapshotLocaleCatalog.current()
             }
             return SnapshotLocaleCatalog.configuration(for: id)
         }

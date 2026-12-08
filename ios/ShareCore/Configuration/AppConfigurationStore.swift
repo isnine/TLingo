@@ -36,8 +36,8 @@ public final class AppConfigurationStore: ObservableObject {
         BuiltInActionCatalog.displayName(forActionName: name)
     }
 
-    @Published public private(set) var actions: [ActionConfig]
-    @Published public private(set) var customActions: [ActionConfig]
+    @Published public private(set) var actions: [ActionConfig] = []
+    @Published public private(set) var customActions: [ActionConfig] = []
     @Published public private(set) var currentConfigurationName: String?
 
     /// Last validation result from loading or saving
@@ -67,27 +67,14 @@ public final class AppConfigurationStore: ObservableObject {
     ) {
         self.preferences = preferences
         self.configFileManager = configFileManager
-
-        // Initialize with empty arrays first
-        actions = []
-        customActions = []
-        currentConfigurationName = nil
-        lastValidationResult = nil
-
+        preferences.refreshFromDefaults()
         if snapshot {
             // Minimal, deterministic data for screenshots. No file IO, no observers, no autosave.
-            preferences.refreshFromDefaults()
             rebuildActions()
             currentConfigurationName = "Snapshot"
             return
         }
-
-        preferences.refreshFromDefaults()
-
-        // Load from persistence or defaults
         loadConfiguration()
-
-        // Subscribe to file change events
         setupFileChangeObserver()
     }
 
@@ -141,33 +128,15 @@ public final class AppConfigurationStore: ObservableObject {
     public func updateCustomActions(
         _ actions: [ActionConfig]
     ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
-        applyActionsUpdate(actions)
-    }
-
-    public func isBuiltInAction(_ action: ActionConfig) -> Bool {
-        BuiltInActionCatalog.isBuiltInAction(action)
-    }
-
-    /// Internal method to actually apply actions update
-    private func applyActionsUpdate(
-        _ actions: [ActionConfig]
-    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
         let adjusted = Self.customActions(from: actions)
-
-        // Validate before applying
         let validationResult = ConfigurationValidator.shared.validateInMemory(
             actions: adjusted
         )
-
         lastValidationResult = validationResult
-
         // Apply changes even with warnings, but log them
-        if validationResult.hasWarnings {
-            for warning in validationResult.warnings {
-                logger.warning("Validation warning: \(warning.message, privacy: .public)")
-            }
+        for warning in validationResult.warnings {
+            logger.warning("Validation warning: \(warning.message, privacy: .public)")
         }
-
         guard !validationResult.hasErrors else {
             return .failure(.validationFailed(validationResult))
         }
@@ -184,21 +153,20 @@ public final class AppConfigurationStore: ObservableObject {
         return .success(validationResult.issues.isEmpty ? nil : validationResult)
     }
 
+    public func isBuiltInAction(_ action: ActionConfig) -> Bool {
+        BuiltInActionCatalog.isBuiltInAction(action)
+    }
+
     public func setCurrentConfigurationName(_ name: String?) {
         let previousName = currentConfigurationName
         guard previousName != name else { return }
-
-        // Update file monitoring for the old config
         if let previousName {
             configFileManager.stopMonitoring(configurationNamed: previousName)
         }
-
         currentConfigurationName = name
         preferences.setCurrentConfigName(name)
-
-        // Start monitoring the new config
-        if let newName = name {
-            configFileManager.startMonitoring(configurationNamed: newName)
+        if let name {
+            configFileManager.startMonitoring(configurationNamed: name)
         }
     }
 
@@ -219,8 +187,7 @@ public final class AppConfigurationStore: ObservableObject {
         defer { isSaveSuspended = false }
 
         if tryLoadConfiguration(named: name) {
-            let actionCount = actions.count
-            logger.info("Reloaded '\(name, privacy: .public)' — \(actionCount, privacy: .public) actions")
+            logger.info("Reloaded '\(name, privacy: .public)' — \(self.actions.count, privacy: .public) actions")
         } else {
             logger.error("Failed to reload '\(name, privacy: .public)'")
         }
@@ -271,8 +238,6 @@ public final class AppConfigurationStore: ObservableObject {
     private func tryLoadConfiguration(named name: String) -> Bool {
         do {
             let config = try configFileManager.loadConfiguration(named: name)
-
-            // Validate the loaded configuration
             let validationResult = ConfigurationValidator.shared.validate(config)
             lastValidationResult = validationResult
 
@@ -295,10 +260,7 @@ public final class AppConfigurationStore: ObservableObject {
             applyLoadedConfiguration(config)
             currentConfigurationName = name
             preferences.setCurrentConfigName(name)
-
-            // Start monitoring the configuration
             configFileManager.startMonitoring(configurationNamed: name)
-
             return true
         } catch {
             logger.error("Failed to load config '\(name, privacy: .public)': \(error, privacy: .public)")
@@ -311,19 +273,11 @@ public final class AppConfigurationStore: ObservableObject {
         rebuildActions()
         currentConfigurationName = "New Configuration"
         preferences.setCurrentConfigName("New Configuration")
-
-        // Save the empty configuration
         _ = saveConfiguration()
     }
 
     private func applyLoadedConfiguration(_ config: AppConfiguration) {
-        // Build actions (actions is now an array, order is preserved)
-        var loadedActions: [ActionConfig] = []
-        for entry in config.actions {
-            let action = entry.toActionConfig()
-            loadedActions.append(action)
-        }
-
+        let loadedActions = config.actions.map { $0.toActionConfig() }
         logger.debug("Total loaded actions: \(loadedActions.count, privacy: .public)")
 
         customActions = Self.customActions(from: loadedActions)
@@ -354,7 +308,10 @@ public final class AppConfigurationStore: ObservableObject {
             }
         }
 
-        let config = buildCurrentConfiguration()
+        let config = AppConfiguration(
+            version: AppConfiguration.currentVersion,
+            actions: customActions.map(AppConfiguration.ActionEntry.from)
+        )
 
         do {
             try configFileManager.saveConfiguration(config, name: configName)
@@ -365,18 +322,6 @@ public final class AppConfigurationStore: ObservableObject {
             logger.error("Failed to save configuration: \(error, privacy: .public)")
             return .failure(.fileWriteFailed(error))
         }
-    }
-
-    private func buildCurrentConfiguration() -> AppConfiguration {
-        // Build action entries (as array to preserve order)
-        let actionEntries = customActions.map { action in
-            AppConfiguration.ActionEntry.from(action)
-        }
-
-        return AppConfiguration(
-            version: AppConfiguration.currentVersion,
-            actions: actionEntries
-        )
     }
 
     private func rebuildActions() {

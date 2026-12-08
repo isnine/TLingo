@@ -21,7 +21,6 @@ public struct ModelSelectionList: View {
         let message: String
     }
 
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var preferences = AppPreferences.shared
     @ObservedObject private var entitlement = Entitlement.shared
 
@@ -57,27 +56,24 @@ public struct ModelSelectionList: View {
 
     private var isSingleSelection: Bool {
         if case .single = mode {
-            return true
-        }
-        return false
-    }
-
-    private func effectiveEnabledIDs(forSelectableModels models: [ModelConfig]) -> Set<String> {
-        switch mode {
-        case .enabledModels:
-            // Without Pro, show what actually runs; locked premium selections stay in storage.
-            return ModelSelectionPolicy.effectiveEnabledIDs(
-                enabledIDs: preferences.enabledModelIDs,
-                availableModels: models,
-                isPro: entitlement.isPro
-            )
-        case let .single(selection, _, _):
-            return [selection.wrappedValue.id]
+            true
+        } else {
+            false
         }
     }
 
     private var enabledIDs: Set<String> {
-        effectiveEnabledIDs(forSelectableModels: selectableModels)
+        switch mode {
+        case .enabledModels:
+            // Without Pro, show what actually runs; locked premium selections stay in storage.
+            ModelSelectionPolicy.effectiveEnabledIDs(
+                enabledIDs: preferences.enabledModelIDs,
+                availableModels: selectableModels,
+                isPro: entitlement.isPro
+            )
+        case let .single(selection, _, _):
+            [selection.wrappedValue.id]
+        }
     }
 
     // MARK: - Displayed Models
@@ -116,10 +112,7 @@ public struct ModelSelectionList: View {
 
     public var body: some View {
         let currentCloudModels = displayedCloudModels
-        let currentSelectableModels = ModelConfig.translationServices
-            + ModelConfig.appleIntelligenceModels
-            + currentCloudModels
-        let currentEnabledIDs = effectiveEnabledIDs(forSelectableModels: currentSelectableModels)
+        let currentEnabledIDs = enabledIDs
 
         return VStack(alignment: .leading, spacing: 24) {
             if !isSingleSelection, showsReorderButton {
@@ -196,24 +189,14 @@ public struct ModelSelectionList: View {
         enabledIDs: Set<String>,
         displayedCloudModels: [ModelConfig]
     ) -> some View {
+        let row = { (model: ModelConfig) in
+            self.row(for: model, isSelected: enabledIDs.contains(model.id))
+        }
         switch section {
-        case .translation:
-            if !translationServices.isEmpty {
-                sectionCard(
-                    title: section.title,
-                    icon: section.icon,
-                    models: translationServices,
-                    enabledIDs: enabledIDs
-                )
-            }
-        case .appleIntelligence:
-            if !appleIntelligenceModels.isEmpty {
-                sectionCard(
-                    title: section.title,
-                    icon: section.icon,
-                    models: appleIntelligenceModels,
-                    enabledIDs: enabledIDs
-                )
+        case .translation, .appleIntelligence:
+            let models = section == .translation ? translationServices : appleIntelligenceModels
+            if !models.isEmpty {
+                ModelSectionCard(title: section.title, icon: section.icon, models: models, row: row)
             }
         case .ai:
             let aiSections = ModelListSections(
@@ -229,11 +212,8 @@ public struct ModelSelectionList: View {
                     models: aiSections.visibleModels,
                     collapsedModels: aiSections.collapsedModels,
                     isExpanded: $showCollapsedModels,
-                    dividerLeadingPadding: Self.dividerLeadingPadding,
-                    cornerRadius: Self.cornerRadius
-                ) { model in
-                    row(for: model, isSelected: enabledIDs.contains(model.id))
-                } headerAccessory: {
+                    row: row
+                ) {
                     if !entitlement.isPro, onRequiresPro != nil {
                         Spacer()
                         upgradeButton
@@ -242,15 +222,7 @@ public struct ModelSelectionList: View {
             }
         case .customEndpoint:
             if !isSingleSelection || !customEndpointModels.isEmpty {
-                ModelSectionCard(
-                    title: section.title,
-                    icon: section.icon,
-                    models: customEndpointModels,
-                    dividerLeadingPadding: Self.dividerLeadingPadding,
-                    cornerRadius: Self.cornerRadius
-                ) { model in
-                    row(for: model, isSelected: enabledIDs.contains(model.id))
-                } headerAccessory: {
+                ModelSectionCard(title: section.title, icon: section.icon, models: customEndpointModels, row: row) {
                     if !isSingleSelection {
                         Spacer()
                         Button(customEndpointModels.isEmpty ? "Add" : "Edit") {
@@ -266,28 +238,6 @@ public struct ModelSelectionList: View {
     }
 
     private static let dividerLeadingPadding: CGFloat = 52
-    private static let cornerRadius: CGFloat = 16
-
-    private func sectionCard(
-        title: LocalizedStringKey,
-        icon: String,
-        models: [ModelConfig],
-        collapsedModels: [ModelConfig] = [],
-        isExpanded: Binding<Bool>? = nil,
-        enabledIDs: Set<String>
-    ) -> some View {
-        ModelSectionCard(
-            title: title,
-            icon: icon,
-            models: models,
-            collapsedModels: collapsedModels,
-            isExpanded: isExpanded,
-            dividerLeadingPadding: Self.dividerLeadingPadding,
-            cornerRadius: Self.cornerRadius
-        ) { model in
-            row(for: model, isSelected: enabledIDs.contains(model.id))
-        }
-    }
 
     // MARK: - Rows
 
@@ -320,11 +270,10 @@ public struct ModelSelectionList: View {
             }
         } else if model.isFoundationModel {
             let availability = FoundationModelService.availability(for: model)
-            let isAvailable = availability.isAvailable
             SelectableModelRow(
                 model: model,
                 isSelected: isSelected,
-                isDimmed: !isAvailable && !isSelected,
+                isDimmed: !availability.isAvailable && !isSelected,
                 subtitle: FoundationModelService.availabilityDescription(for: model, availability: availability),
                 additionalBadges: [
                     SelectableModelRow.Badge(
@@ -339,11 +288,10 @@ public struct ModelSelectionList: View {
                 select(model)
             }
         } else {
-            let isLocked = model.isPremium && !entitlement.isPro
             SelectableModelRow(
                 model: model,
                 isSelected: isSelected,
-                isLocked: isLocked,
+                isLocked: model.isPremium && !entitlement.isPro,
                 subtitle: model.upstreamID
             ) {
                 select(model)
@@ -669,7 +617,6 @@ struct ModelListOrderList: View {
         }
     }
 
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var preferences = AppPreferences.shared
     @ObservedObject private var entitlement = Entitlement.shared
     @ThemeColors private var colors: AppColorPalette
@@ -684,10 +631,8 @@ struct ModelListOrderList: View {
 
     private var rows: [Row] {
         order.orderedSections.flatMap { section in
-            [Row.group(section)] + order.models(in: section, cloudModels: cloudModels, isPro: entitlement.isPro).map { Row.model(
-                $0,
-                in: section
-            ) }
+            [Row.group(section)] + order.models(in: section, cloudModels: cloudModels, isPro: entitlement.isPro)
+                .map { Row.model($0, in: section) }
         }
     }
 
@@ -726,7 +671,7 @@ struct ModelListOrderList: View {
         HStack(spacing: Self.iconSpacing) {
             Image(systemName: section.icon)
                 .font(.body)
-                .foregroundStyle(AppColors.palette(for: colorScheme).accent)
+                .foregroundStyle(colors.accent)
                 .frame(width: Self.iconSize)
                 .accessibilityHidden(true)
             Text(section.name)

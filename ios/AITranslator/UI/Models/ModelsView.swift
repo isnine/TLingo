@@ -110,8 +110,3 @@ struct ModelsView: View {
         .padding(.top, 8)
     }
 }
-
-#Preview {
-    ModelsView()
-        .preferredColorScheme(.dark)
-}

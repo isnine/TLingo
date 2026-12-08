@@ -29,16 +29,14 @@ struct TLingoHelperApp: App {
 
 @MainActor
 private enum HelperMenuBarIcon {
-    private static let ready = makeImage(badge: HelperModel.State.ready.symbol)
-    private static let paused = makeImage(badge: HelperModel.State.paused.symbol)
-    private static let needsAccessibility = makeImage(badge: HelperModel.State.needsAccessibility.symbol)
+    private static let images = Dictionary(
+        uniqueKeysWithValues: [HelperModel.State.ready, .paused, .needsAccessibility].map {
+            ($0, makeImage(badge: $0.symbol))
+        }
+    )
 
     static func image(for state: HelperModel.State) -> NSImage {
-        switch state {
-        case .ready: ready
-        case .paused: paused
-        case .needsAccessibility: needsAccessibility
-        }
+        images[state]!
     }
 
     private static func makeImage(badge symbol: String) -> NSImage {

@@ -3,7 +3,6 @@ import SwiftUI
 
 /// Bottom input bar shared by all conversation surfaces.
 public struct ConversationInputBar: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var text: String
     @Binding var selectedModel: ModelConfig
     let isStreaming: Bool
@@ -58,15 +57,14 @@ public struct ConversationInputBar: View {
     }
 
     public var body: some View {
+        inputSurface
         #if os(macOS)
-            inputSurface
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
         #else
-            inputSurface
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
         #endif
     }
 
@@ -84,13 +82,8 @@ public struct ConversationInputBar: View {
     private var inputSurfaceContent: some View {
         VStack(spacing: 8) {
             if !images.isEmpty {
-                ImageAttachmentPreview(
-                    images: images,
-                    onRemove: { id in
-                        onRemoveImage?(id)
-                    }
-                )
-                .padding(.horizontal, 44)
+                ImageAttachmentPreview(images: images, onRemove: { onRemoveImage?($0) })
+                    .padding(.horizontal, 44)
             }
 
             HStack(alignment: .bottom, spacing: 8) {
@@ -236,9 +229,7 @@ public struct ConversationInputBar: View {
     private var imageMenuItem: some View {
         if onAddImages != nil {
             #if os(macOS)
-                Button("Paste Image", systemImage: "photo.on.rectangle.angled") {
-                    pasteImageFromClipboard()
-                }
+                Button("Paste Image", systemImage: "photo.on.rectangle.angled", action: pasteImageFromClipboard)
             #else
                 Button("Add Image", systemImage: "photo.on.rectangle.angled") {
                     isPhotoPickerPresented = true

@@ -24,98 +24,15 @@
         category: "DefaultTranslationOnboarding"
     )
 
-    private enum Constants {
-        enum Layout {
-            static let wideWidthThreshold: CGFloat = 430
-            static let horizontalPaddingWide: CGFloat = 28
-            static let horizontalPaddingNarrow: CGFloat = 20
-            static let mediaWidthMax: CGFloat = 380
-            static let safeAreaPaddingFloor: CGFloat = 16
-            static let topPaddingExtra: CGFloat = 12
-            static let footerBottomPaddingExtra: CGFloat = 8
-            static let compactHeightThreshold: CGFloat = 780
-            static let contentTopSpacingCompact: CGFloat = 18
-            static let contentTopSpacingRegular: CGFloat = 24
-
-            static let footerBottomPadding: CGFloat = 14
-            static let footerTopSpacing: CGFloat = 20
-            static let scrollBottomInset: CGFloat = 110
-            static let scrollFooterTopPadding: CGFloat = 20
-            static let footerControlsSpacing: CGFloat = 10
-            static let legalTopPadding: CGFloat = 12
-            static let legalLinkSpacing: CGFloat = 6
-
-            static let introSpacing: CGFloat = 26
-            static let introTextReservedHeight: CGFloat = 176
-            static let textBlockSpacing: CGFloat = 8
-            static let bodyLineSpacing: CGFloat = 2
-
-            static let primaryButtonHeight: CGFloat = 50
-            static let secondaryButtonHeight: CGFloat = 42
-
-            static let dotsBottomSpacing: CGFloat = 10
-            static let receiptTitleSpacing: CGFloat = 28
-            static let reminderTopSpacing: CGFloat = 22
-            static let trialTitleTopSpacing: CGFloat = 24
-            static let trialFeaturesTopSpacing: CGFloat = 16
-            static let trialFeatureSpacing: CGFloat = 12
-
-            static let dotSpacing: CGFloat = 8
-            static let dotActiveWidth: CGFloat = 20
-            static let dotSize: CGFloat = 7
-            static let dotTouchHeight: CGFloat = dotSize + 16
-        }
-
-        enum Media {
-            static let tryItGifSize = CGSize(width: 150, height: 200)
-        }
-
-        enum Receipt {
-            static let settingsWidth: CGFloat = 310
-            static let tryItWidth: CGFloat = 290
-            static let modelsWidth: CGFloat = 290
-            static let tryPremiumWidth: CGFloat = 300
-            static let trialWidth: CGFloat = 320
-            static let reminderWidth: CGFloat = 320
-        }
-
-        enum FontSize {
-            static let pageTitle: CGFloat = 28
-            static let body: CGFloat = 15
-            static let caption: CGFloat = 14
-            static let legalLink: CGFloat = 11
-            static let primaryButton: CGFloat = 17
-            static let secondaryButton: CGFloat = 15
-        }
-
-        enum Radius {
-            static let receiptMedia: CGFloat = 10
-            static let receiptGif: CGFloat = 8
-        }
-
-        enum Stroke {
-            static let hairline: CGFloat = 1
-        }
-
-        enum Animation {
-            static let stepTransition: Double = 0.2
-            static let celebrationIn: Double = 0.25
-        }
-
-        enum Timing {
-            static let skipRevealSecond = 2
-            static let celebrationVisibleMs = 1400
-        }
-
-        enum GIF {
-            static let defaultFrameDuration: TimeInterval = 0.08
-            static let minimumFrameDuration: TimeInterval = 0.02
-        }
-
-        enum Premium {
-            static let loadingVerticalPadding: CGFloat = 20
-            static let monogramSize: CGFloat = 30
-        }
+    private enum DTLayout {
+        static let footerTopSpacing: CGFloat = 20
+        static let primaryButtonHeight: CGFloat = 50
+        static let introSpacing: CGFloat = 26
+        static let dotsBottomSpacing: CGFloat = 10
+        static let dotSize: CGFloat = 7
+        static let modelsWidth: CGFloat = 290
+        static let trialWidth: CGFloat = 320
+        static let gifFrameDuration: TimeInterval = 0.08
     }
 
     struct DefaultTranslationOnboardingView: View {
@@ -188,54 +105,35 @@
             let message: String
         }
 
-        private var selectablePremiumModels: [ModelConfig] {
-            premiumModels.filter { $0.isPremium && (!$0.hidden || selectedPremiumIDs.contains($0.id)) }
-        }
-
         private var trialModels: [ModelConfig] {
-            selectablePremiumModels.filter { selectedPremiumIDs.contains($0.id) }
+            premiumModels.filter { $0.isPremium && selectedPremiumIDs.contains($0.id) }
         }
 
         private struct LayoutMetrics {
             let horizontalPadding: CGFloat
             let mediaWidth: CGFloat
             let topPadding: CGFloat
-            let contentTopSpacing: CGFloat
             let footerBottomPadding: CGFloat
             let fixedContentHeight: CGFloat
 
             init(size: CGSize, safeAreaInsets: EdgeInsets) {
-                horizontalPadding = size.width >= Constants.Layout.wideWidthThreshold
-                    ? Constants.Layout.horizontalPaddingWide
-                    : Constants.Layout.horizontalPaddingNarrow
-                mediaWidth = min(size.width - horizontalPadding * 2, Constants.Layout.mediaWidthMax)
+                horizontalPadding = size.width >= 430 ? 28 : 20
+                mediaWidth = min(size.width - horizontalPadding * 2, 380)
                 // The GeometryReader already sits inside the safe area, so only pad
                 // by the full floor where the device has no inset of its own.
-                topPadding = safeAreaInsets.top > 0 ? Constants.Layout.topPaddingExtra : Constants.Layout.safeAreaPaddingFloor
-                contentTopSpacing = size.height < Constants.Layout.compactHeightThreshold
-                    ? Constants.Layout.contentTopSpacingCompact
-                    : Constants.Layout.contentTopSpacingRegular
-                footerBottomPadding = safeAreaInsets.bottom > 0
-                    ? Constants.Layout.footerBottomPaddingExtra
-                    : Constants.Layout.safeAreaPaddingFloor
-
-                let fixedFooterHeight = Constants.Layout.footerTopSpacing
-                    + Constants.Layout.primaryButtonHeight
-                    + Constants.Layout.footerBottomPadding
-                    + Constants.Layout.dotTouchHeight
+                topPadding = safeAreaInsets.top > 0 ? 12 : 16
+                footerBottomPadding = safeAreaInsets.bottom > 0 ? 8 : 16
+                let fixedFooterHeight = DTLayout.footerTopSpacing
+                    + DTLayout.primaryButtonHeight
+                    + 14
+                    + (DTLayout.dotSize + 16)
                     + footerBottomPadding
                 fixedContentHeight = max(0, size.height - topPadding - fixedFooterHeight)
             }
 
-            func mediaHeight(aspectRatio: CGFloat, maxHeight: CGFloat) -> CGFloat {
-                min(mediaWidth / aspectRatio, maxHeight)
-            }
-
             func heroScale() -> CGFloat {
                 let hero = TypewriterHero.size
-                let availableHeight = fixedContentHeight
-                    - Constants.Layout.introSpacing
-                    - Constants.Layout.introTextReservedHeight
+                let availableHeight = fixedContentHeight - DTLayout.introSpacing - 176
                 return max(0, min(1, mediaWidth / hero.width, availableHeight / hero.height))
             }
         }
@@ -266,7 +164,9 @@
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            dismissKeyboard()
+                            UIApplication.shared.sendAction(
+                                #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+                            )
                         }
 
                     ViewThatFits(in: .vertical) {
@@ -275,63 +175,18 @@
                     }
 
                     if step == .success, premiumStage == .trialOffer {
-                        VStack {
-                            HStack {
-                                Text(verbatim: "IPHONE · IPAD · MAC")
-                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(paper.subtitle)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        Capsule().fill(
-                                            colorScheme == .dark
-                                                ? Color.white.opacity(0.07)
-                                                : paper.paper.opacity(0.85)
-                                        )
-                                    )
-                                    .overlay(
-                                        Capsule().stroke(
-                                            OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.25 : 0.45),
-                                            lineWidth: 1
-                                        )
-                                    )
-                                    .allowsHitTesting(false)
-                                Spacer(minLength: 0)
-                                Button {
-                                    onFinished(.dismissed)
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(paper.subtitle)
-                                        .frame(width: 28, height: 28)
-                                        .background(
-                                            Circle().fill(
-                                                colorScheme == .dark
-                                                    ? Color.white.opacity(0.08)
-                                                    : paper.paper.opacity(0.85)
-                                            )
-                                        )
-                                        .overlay(
-                                            Circle().stroke(
-                                                OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.25 : 0.45),
-                                                lineWidth: 1
-                                            )
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Close")
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.top, metrics.topPadding)
-                        .padding(.horizontal, metrics.horizontalPadding)
+                        trialOfferChrome
+                            .padding(.top, metrics.topPadding)
+                            .padding(.horizontal, metrics.horizontalPadding)
                     }
 
                     if showCelebration {
                         CelebrationOverlay(
                             colors: colors,
-                            title: celebrationTitle,
-                            subtitle: celebrationSubtitle,
+                            title: didUnlockPremiumInFlow ? "Thank You for Subscribing!" : "TLingo is ready",
+                            subtitle: didUnlockPremiumInFlow
+                                ? "Premium features are now unlocked."
+                                : "Selected text translation is working.",
                             toastTopInset: nil
                         )
                         .transition(.opacity)
@@ -344,47 +199,38 @@
             .onAppear {
                 #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-TLingoOnboardingTrialOffer") {
-                        step = .success
-                        premiumStage = .trialOffer
-                        Task { await loadTrialProducts() }
-                        Task { trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? [] }
+                        applyDebugPage("trialOffer")
                     }
                     if let page = UserDefaults.standard.string(forKey: "TLingoOnboardingPage") {
                         applyDebugPage(page)
                     }
                 #endif
                 preferences.refreshFromDefaults()
-                if premiumModels.isEmpty, freeModels.isEmpty {
-                    Task { await loadPremiumModels() }
-                }
+                loadModelsIfNeeded()
             }
             .onChange(of: scenePhase) { _, phase in
-                handleScenePhaseChange(phase)
+                if phase == .background, isOpeningSettings {
+                    isOpeningSettings = false
+                    didLeaveForSettings = true
+                }
+                if phase == .active {
+                    preferences.refreshFromDefaults()
+                }
             }
             .onChange(of: step) { _, newStep in
-                switch newStep {
-                case .tryIt:
+                if newStep == .tryIt {
                     showSkipOption = false
-                    if premiumModels.isEmpty, freeModels.isEmpty {
-                        Task { await loadPremiumModels() }
-                    }
-                case .provider, .settings:
-                    if premiumModels.isEmpty, freeModels.isEmpty {
-                        Task { await loadPremiumModels() }
-                    }
-                default:
-                    break
+                }
+                if newStep != .intro, newStep != .success {
+                    loadModelsIfNeeded()
                 }
             }
             .task(id: step) {
-                guard step == .tryIt, !hasCompletedTranslationDemo else { return }
-                do {
-                    try await Task.sleep(for: .seconds(Constants.Timing.skipRevealSecond))
-                } catch {
-                    return
-                }
-                guard !hasCompletedTranslationDemo else { return }
-                withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                guard step == .tryIt, !hasCompletedTranslationDemo,
+                      (try? await Task.sleep(for: .seconds(2))) != nil,
+                      !hasCompletedTranslationDemo
+                else { return }
+                animateStep {
                     showSkipOption = true
                 }
             }
@@ -431,11 +277,56 @@
             }
         }
 
-        private func dismissKeyboard() {
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        private var trialOfferChrome: some View {
+            VStack {
+                HStack {
+                    DeviceFamilyChip()
+                        .allowsHitTesting(false)
+                    Spacer(minLength: 0)
+                    Button {
+                        onFinished(.dismissed)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(paper.subtitle)
+                            .frame(width: 28, height: 28)
+                            .background(
+                                Circle().fill(
+                                    colorScheme == .dark
+                                        ? Color.white.opacity(0.08)
+                                        : paper.paper.opacity(0.85)
+                                )
+                            )
+                            .overlay(
+                                Circle().stroke(
+                                    OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.25 : 0.45),
+                                    lineWidth: 1
+                                )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                }
+                Spacer(minLength: 0)
+            }
         }
 
-        @ViewBuilder
+        private func animateStep(_ change: () -> Void) {
+            withAnimation(.easeInOut(duration: 0.2), change)
+        }
+
+        private func goTo(_ newStep: Step) {
+            animateStep {
+                step = newStep
+            }
+        }
+
+        private func loadModelsIfNeeded() {
+            if premiumModels.isEmpty, freeModels.isEmpty {
+                Task { await loadPremiumModels() }
+            }
+        }
+
         private func fixedLayout(metrics: LayoutMetrics) -> some View {
             VStack(spacing: 0) {
                 pageContent(metrics: metrics, fill: true)
@@ -444,12 +335,12 @@
 
                 if premiumStage != .trialReminder {
                     progressDots
-                        .padding(.top, Constants.Layout.footerTopSpacing)
-                        .padding(.bottom, Constants.Layout.dotsBottomSpacing)
+                        .padding(.top, DTLayout.footerTopSpacing)
+                        .padding(.bottom, DTLayout.dotsBottomSpacing)
                 }
 
                 footerControls
-                    .padding(.top, premiumStage == .trialReminder ? Constants.Layout.footerTopSpacing : 0)
+                    .padding(.top, premiumStage == .trialReminder ? DTLayout.footerTopSpacing : 0)
                     .padding(.bottom, metrics.footerBottomPadding)
             }
             .padding(.horizontal, metrics.horizontalPadding)
@@ -461,12 +352,12 @@
                 VStack(spacing: 0) {
                     pageContent(metrics: metrics, fill: false)
                         .padding(.top, metrics.topPadding)
-                        .padding(.bottom, Constants.Layout.scrollBottomInset)
+                        .padding(.bottom, 110)
                 }
                 .padding(.horizontal, metrics.horizontalPadding)
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: Constants.Layout.dotsBottomSpacing) {
+                VStack(spacing: DTLayout.dotsBottomSpacing) {
                     if premiumStage != .trialReminder {
                         progressDots
                     }
@@ -474,7 +365,7 @@
                 }
                 .padding(.horizontal, metrics.horizontalPadding)
                 .padding(.bottom, metrics.footerBottomPadding)
-                .padding(.top, Constants.Layout.scrollFooterTopPadding)
+                .padding(.top, 20)
                 .background(paper.solidBackground)
             }
         }
@@ -530,10 +421,7 @@
         }
 
         private var progressIndex: Int {
-            if let premiumStage {
-                return premiumBaseIndex + premiumStage.rawValue
-            }
-            return step.rawValue
+            premiumStage.map { premiumBaseIndex + $0.rawValue } ?? step.rawValue
         }
 
         private var progressDots: some View {
@@ -543,17 +431,12 @@
                         goToPage(index)
                     } label: {
                         Capsule()
-                            .fill(
-                                index == progressIndex ? paper.dotActive : paper.dotInactive
-                            )
-                            .frame(
-                                width: index == progressIndex ? Constants.Layout.dotActiveWidth : Constants.Layout.dotSize,
-                                height: Constants.Layout.dotSize
-                            )
-                            .padding(.horizontal, Constants.Layout.dotSpacing / 2)
+                            .fill(index == progressIndex ? paper.dotActive : paper.dotInactive)
+                            .frame(width: index == progressIndex ? 20 : DTLayout.dotSize, height: DTLayout.dotSize)
+                            .padding(.horizontal, 4)
                             .padding(.vertical, 8)
                             .contentShape(Rectangle())
-                            .animation(.easeInOut(duration: Constants.Animation.stepTransition), value: progressIndex)
+                            .animation(.easeInOut(duration: 0.2), value: progressIndex)
                     }
                     .buttonStyle(.plain)
                     .allowsHitTesting(index < progressIndex)
@@ -567,14 +450,13 @@
         /// skipped.
         private func goToPage(_ index: Int) {
             guard index < progressIndex else { return }
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                let baseStepCount = premiumBaseIndex
-                if index < baseStepCount {
+            animateStep {
+                if index < premiumBaseIndex {
                     premiumStage = nil
                     step = Step(rawValue: index) ?? step
                 } else {
                     step = .success
-                    premiumStage = PremiumStage(rawValue: index - baseStepCount)
+                    premiumStage = PremiumStage(rawValue: index - premiumBaseIndex)
                 }
             }
         }
@@ -582,7 +464,7 @@
         private func introPage(metrics: LayoutMetrics) -> some View {
             let scale = metrics.heroScale()
 
-            return VStack(spacing: Constants.Layout.introSpacing) {
+            return VStack(spacing: DTLayout.introSpacing) {
                 TypewriterHero()
                     .scaleEffect(scale, anchor: .top)
                     .frame(width: TypewriterHero.size.width * scale, height: TypewriterHero.size.height * scale)
@@ -593,7 +475,7 @@
 
         private func pageTitle(_ title: LocalizedStringKey) -> some View {
             Text(title)
-                .font(.system(size: Constants.FontSize.pageTitle, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(paper.title)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -603,20 +485,20 @@
             _ title: LocalizedStringKey,
             @ViewBuilder receipt: () -> some View
         ) -> some View {
-            VStack(spacing: Constants.Layout.receiptTitleSpacing) {
+            VStack(spacing: 28) {
                 receipt()
                 pageTitle(title)
             }
             .frame(maxWidth: .infinity)
         }
 
+        private var modelsReceiptInsets: EdgeInsets {
+            EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
+        }
+
         private var providerPage: some View {
             receiptPage("The latest models") {
-                ReceiptPaper(
-                    width: Constants.Receipt.modelsWidth,
-                    spacing: 2,
-                    insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
-                ) {
+                ReceiptPaper(width: DTLayout.modelsWidth, spacing: 2, insets: modelsReceiptInsets) {
                     ReceiptHeader(number: 4) {
                         Text(verbatim: "MODELS")
                     }
@@ -625,66 +507,69 @@
                     if premiumModels.isEmpty, freeModels.isEmpty, isLoadingPremiumModels {
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, Constants.Premium.loadingVerticalPadding)
+                            .padding(.vertical, 20)
                     } else {
                         ForEach(premiumModels, id: \.id) { model in
-                            catalogModelRow(model, tag: "PRO", isPro: true)
+                            modelRow(model, tag: "PRO", isPro: true)
                         }
                         if !premiumModels.isEmpty, !freeModels.isEmpty {
                             ReceiptRule()
                                 .padding(.vertical, 4)
                         }
                         ForEach(freeModels, id: \.id) { model in
-                            catalogModelRow(model, tag: "FREE", isPro: false)
+                            modelRow(model, tag: "FREE", isPro: false)
                         }
                     }
                 }
             }
         }
 
-        private func catalogModelRow(_ model: ModelConfig, tag: String, isPro: Bool) -> some View {
+        /// A monogram + name row; catalog rows add a PRO/FREE tag, member rows have none.
+        private func modelRow(_ model: ModelConfig, tag: String? = nil, isPro: Bool = false) -> some View {
             HStack(spacing: 12) {
                 Text(verbatim: String(model.displayName.prefix(1)).uppercased())
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: Constants.Premium.monogramSize, height: Constants.Premium.monogramSize)
+                    .frame(width: 30, height: 30)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(OnboardingPaperPalette.ink)
                     )
                     .accessibilityHidden(true)
                 Text(model.displayName)
-                    .font(.system(size: Constants.FontSize.body, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(OnboardingPaperPalette.ink)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Text(verbatim: tag)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(isPro ? .white : OnboardingPaperPalette.inkSecondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(isPro ? OnboardingPaperPalette.accent : OnboardingPaperPalette.ink.opacity(0.08)))
+                if let tag {
+                    Text(verbatim: tag)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(isPro ? .white : OnboardingPaperPalette.inkSecondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(isPro ? OnboardingPaperPalette.accent : OnboardingPaperPalette.ink.opacity(0.08))
+                        )
+                }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, tag == nil ? 10 : 6)
             .padding(.horizontal, 2)
         }
 
         private var settingsPage: some View {
             receiptPage("Use TLingo in every app") {
-                ReceiptPaper(width: Constants.Receipt.settingsWidth) {
+                ReceiptPaper(width: 310) {
                     ReceiptHeader(number: 3)
                     ReceiptRule()
                     Text("Settings › Apps › Default Apps")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                     Image("DefaultTranslationSettings")
                         .resizable()
                         .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: Constants.Radius.receiptMedia, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: Constants.Radius.receiptMedia, style: .continuous)
-                                .stroke(.black.opacity(0.06), lineWidth: Constants.Stroke.hairline)
-                        )
+                        .clipShape(shape)
+                        .overlay(shape.stroke(.black.opacity(0.06), lineWidth: 1))
                         .accessibilityLabel(Text("Translation set to TLingo in Default Apps"))
                 }
             }
@@ -692,18 +577,16 @@
 
         private var tryItPage: some View {
             receiptPage(hasCompletedTranslationDemo ? "Ready" : "Try it now") {
-                ReceiptPaper(width: Constants.Receipt.tryItWidth) {
+                ReceiptPaper(width: 290) {
                     ReceiptHeader(number: 2, leading: { EmptyView() }, trailing: {
                         TrialWaitingDot(isDone: hasCompletedTranslationDemo)
                     })
                     ReceiptRule()
+                    let gifShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
                     AnimatedGIFView(assetName: "DefaultTranslationHeroAnimation")
-                        .frame(width: Constants.Media.tryItGifSize.width, height: Constants.Media.tryItGifSize.height)
-                        .clipShape(RoundedRectangle(cornerRadius: Constants.Radius.receiptGif, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: Constants.Radius.receiptGif, style: .continuous)
-                                .stroke(.black.opacity(0.08), lineWidth: Constants.Stroke.hairline)
-                        )
+                        .frame(width: 150, height: 200)
+                        .clipShape(gifShape)
+                        .overlay(gifShape.stroke(.black.opacity(0.08), lineWidth: 1))
                         .shadow(color: paper.shadow, radius: 3, x: 0, y: 2)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
@@ -751,11 +634,7 @@
 
         private var memberPage: some View {
             receiptPage("You're a TLingo Pro member") {
-                ReceiptPaper(
-                    width: Constants.Receipt.modelsWidth,
-                    spacing: 6,
-                    insets: EdgeInsets(top: 14, leading: 18, bottom: 12, trailing: 18)
-                ) {
+                ReceiptPaper(width: DTLayout.modelsWidth, spacing: 6, insets: modelsReceiptInsets) {
                     ReceiptHeader(number: 5) {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 13))
@@ -765,24 +644,7 @@
                     ReceiptRule()
                         .padding(.bottom, 4)
                     ForEach(premiumModels.filter { $0.isPremium && !$0.hidden }, id: \.id) { model in
-                        HStack(spacing: 12) {
-                            Text(verbatim: String(model.displayName.prefix(1)).uppercased())
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: Constants.Premium.monogramSize, height: Constants.Premium.monogramSize)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(OnboardingPaperPalette.ink)
-                                )
-                                .accessibilityHidden(true)
-                            Text(model.displayName)
-                                .font(.system(size: Constants.FontSize.body, weight: .semibold))
-                                .foregroundStyle(OnboardingPaperPalette.ink)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 2)
+                        modelRow(model)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -794,7 +656,7 @@
 
         private var tryPremiumPage: some View {
             receiptPage("Try Grammar Check") {
-                ReceiptPaper(width: Constants.Receipt.tryPremiumWidth) {
+                ReceiptPaper(width: 300) {
                     ReceiptHeader(number: 5) {
                         Image(systemName: "pencil")
                             .font(.system(size: 13, weight: .semibold))
@@ -820,8 +682,7 @@
         }
 
         private func composeFeedbackEmail() {
-            let draft = FeedbackMail.makeDraft(isPremium: entitlement.isPro)
-            feedbackDraft = draft
+            feedbackDraft = FeedbackMail.makeDraft(isPremium: entitlement.isPro)
         }
 
         private func presentTranslationTrialSheet(inputText: String) async {
@@ -871,128 +732,140 @@
         }
 
         private func isEligibleForFreeTrial(_ product: Product?) -> Bool {
-            guard let product else { return false }
-            return eligibleTrialProductIDs.contains(product.id)
+            product.map { eligibleTrialProductIDs.contains($0.id) } ?? false
+        }
+
+        /// Shared frame of the two Pro pages: headline, a "PRO" receipt and what sits below it.
+        private func proReceiptPage(
+            _ title: LocalizedStringKey,
+            number: Int,
+            @ViewBuilder receipt: () -> some View,
+            @ViewBuilder below: () -> some View
+        ) -> some View {
+            VStack(spacing: 0) {
+                pageTitle(title)
+                    .padding(.top, 28)
+                    .padding(.bottom, 16)
+
+                ReceiptPaper(
+                    width: DTLayout.trialWidth,
+                    spacing: 10,
+                    insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
+                ) {
+                    ReceiptHeader(number: number) {
+                        Text(verbatim: "PRO")
+                    }
+                    receipt()
+                }
+
+                below()
+            }
+            .frame(maxWidth: .infinity)
         }
 
         private var trialOfferPage: some View {
-            VStack(spacing: 0) {
-                pageTitle(trialOfferHeadline)
-                    .padding(.top, 28)
-                    .padding(.bottom, 16)
-
-                ReceiptPaper(
-                    width: Constants.Receipt.trialWidth,
-                    spacing: 10,
-                    insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
-                ) {
-                    ReceiptHeader(number: 6) {
-                        Text(verbatim: "PRO")
-                    }
-                    if !trialFeatures.isEmpty {
-                        ReceiptRule()
-                        trialFeatureList
-                            .padding(.top, 2)
-                    }
+            proReceiptPage(trialOfferHeadline, number: 6) {
+                if !trialFeatures.isEmpty {
+                    ReceiptRule()
+                    trialFeatureList
+                        .padding(.top, 2)
                 }
-
+            } below: {
                 trialPlansSection
                     .padding(.top, 16)
             }
-            .frame(maxWidth: .infinity)
         }
 
         private var trialReminderPage: some View {
-            VStack(spacing: 0) {
-                pageTitle("Thank You for Subscribing!")
-                    .padding(.top, 28)
-                    .padding(.bottom, 16)
-
-                ReceiptPaper(
-                    width: Constants.Receipt.trialWidth,
-                    spacing: 10,
-                    insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
-                ) {
-                    ReceiptHeader(number: 7) {
-                        Text(verbatim: "PRO")
-                    }
-                    if let product = activeTrialProduct, let trialEnd = trialEndDate(for: product) {
-                        ReceiptRule()
-                        TrialTimeline(
-                            startDate: Self.timelineDateFormatter.string(from: Date()).uppercased(),
-                            reminderDate: selectedReminderDate.map { Self.timelineDateFormatter.string(from: $0).uppercased() },
-                            renewDate: Self.timelineDateFormatter.string(from: trialEnd).uppercased(),
-                            renewPrice: trialRenewPriceLabel(for: product)
-                        )
-                        .padding(.vertical, 6)
-                    }
+            proReceiptPage("Thank You for Subscribing!", number: 7) {
+                if let product = activeTrialProduct, let trialEnd = trialEndDate(for: product) {
                     ReceiptRule()
-                    Group {
-                        if let reminderDate = selectedReminderDate {
-                            Text("We'll remind you on \(Self.timelineDateFormatter.string(from: reminderDate)).")
-                        } else {
-                            Text("We'll remind you before your trial ends, so you can cancel in time.")
-                        }
-                    }
-                    .font(.system(size: 13))
-                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 2)
+                    TrialTimeline(
+                        startDate: Self.timelineDateFormatter.string(from: Date()).uppercased(),
+                        reminderDate: selectedReminderDate.map { Self.timelineDateFormatter.string(from: $0).uppercased() },
+                        renewDate: Self.timelineDateFormatter.string(from: trialEnd).uppercased(),
+                        renewPrice: trialRenewPriceLabel(for: product)
+                    )
+                    .padding(.vertical, 6)
                 }
-
+                ReceiptRule()
+                Group {
+                    if let reminderDate = selectedReminderDate {
+                        Text("We'll remind you on \(Self.timelineDateFormatter.string(from: reminderDate)).")
+                    } else {
+                        Text("We'll remind you before your trial ends, so you can cancel in time.")
+                    }
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 2)
+            } below: {
                 if !reminderOptions.isEmpty {
                     reminderPicker
-                        .frame(width: Constants.Receipt.reminderWidth)
-                        .padding(.top, Constants.Layout.reminderTopSpacing)
+                        .frame(width: 320)
+                        .padding(.top, 22)
                 }
             }
-            .frame(maxWidth: .infinity)
-        }
-
-        private var planCardSurface: Color {
-            colorScheme == .dark ? Color(rgb: 0xF3ECE3).opacity(0.06) : paper.paper
-        }
-
-        private var planCardUnselectedBorder: Color {
-            OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.35 : 0.65)
         }
 
         private var trialPlansSection: some View {
-            let annual = storeManager.annualProduct
-            let lifetime = storeManager.lifetimeProduct
-            let monthly = storeManager.monthlyProduct
-
-            return VStack(spacing: 8) {
-                if let annual {
+            VStack(spacing: 8) {
+                if let annual = storeManager.annualProduct {
                     annualPlanCard(product: annual)
                 }
 
+                let lifetime = storeManager.lifetimeProduct
+                let monthly = storeManager.monthlyProduct
                 if lifetime != nil || monthly != nil {
                     HStack(spacing: 8) {
                         if let lifetime {
-                            compactLifetimePlanCard(product: lifetime)
+                            compactPlanCard(lifetime, title: "Lifetime", detail: "One-time purchase", identifier: "lifetime")
                         }
                         if let monthly {
-                            compactMonthlyPlanCard(product: monthly)
+                            compactPlanCard(monthly, title: "Monthly", detail: "Billed monthly", identifier: "monthly")
                         }
                     }
                 }
             }
         }
 
-        private func annualPlanCard(product: Product) -> some View {
-            let isSelected = activePlanProduct?.id == product.id
-            let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
-            let badge = annualBadge(annual: product, monthly: storeManager.monthlyProduct)
-            let trialText = trialDurationText(for: product)
+        private func isPlanSelected(_ product: Product) -> Bool {
+            activePlanProduct?.id == product.id
+        }
 
+        /// Selectable plan card chrome shared by the annual and compact plans.
+        private func planButton(
+            _ product: Product,
+            radius: CGFloat,
+            identifier: String,
+            @ViewBuilder label: () -> some View
+        ) -> some View {
+            let isSelected = isPlanSelected(product)
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            let unselectedBorder = OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.35 : 0.65)
             return Button {
                 withAnimation(.easeInOut(duration: 0.18)) { selectedPlanProduct = product }
             } label: {
+                label()
+                    .background(shape.fill(colorScheme == .dark ? Color(rgb: 0xF3ECE3).opacity(0.06) : paper.paper))
+                    .overlay(shape.stroke(isSelected ? paper.buttonFill : unselectedBorder, lineWidth: isSelected ? 2 : 1))
+                    .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("onboarding_plan_\(identifier)")
+        }
+
+        private func annualPlanCard(product: Product) -> some View {
+            let isSelected = isPlanSelected(product)
+            let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
+            let unselectedBorder = OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.35 : 0.65)
+
+            return planButton(product, radius: 14, identifier: "annual") {
                 HStack(spacing: 12) {
                     Circle()
-                        .stroke(isSelected ? paper.buttonFill : planCardUnselectedBorder, lineWidth: isSelected ? 6 : 1.5)
+                        .stroke(isSelected ? paper.buttonFill : unselectedBorder, lineWidth: isSelected ? 6 : 1.5)
                         .frame(width: 20, height: 20)
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -1000,14 +873,14 @@
                             Text("Annual")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(paper.title)
-                            Text(badge)
+                            Text(annualBadge(annual: product, monthly: storeManager.monthlyProduct))
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(paper.buttonText)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(paper.buttonFill))
                         }
-                        if let trialText {
+                        if let trialText = trialDurationText(for: product) {
                             Text("Includes \(trialText) free trial")
                                 .font(.system(size: 12))
                                 .foregroundStyle(paper.subtitle)
@@ -1034,28 +907,19 @@
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(planCardSurface))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(isSelected ? paper.buttonFill : planCardUnselectedBorder, lineWidth: isSelected ? 2 : 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("onboarding_plan_annual")
         }
 
-        private func compactLifetimePlanCard(product: Product) -> some View {
-            let isSelected = activePlanProduct?.id == product.id
-
-            return Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    selectedPlanProduct = product
-                }
-            } label: {
+        private func compactPlanCard(
+            _ product: Product,
+            title: LocalizedStringKey,
+            detail: LocalizedStringKey,
+            identifier: String
+        ) -> some View {
+            planButton(product, radius: 12, identifier: identifier) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("Lifetime")
+                        Text(title)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(paper.title)
                             .lineLimit(1)
@@ -1068,7 +932,7 @@
                             .foregroundStyle(paper.title)
                     }
 
-                    Text("One-time purchase")
+                    Text(detail)
                         .font(.system(size: 11))
                         .foregroundStyle(paper.subtitle)
                         .lineLimit(1)
@@ -1076,63 +940,7 @@
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(planCardSurface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(isSelected ? paper.buttonFill : planCardUnselectedBorder, lineWidth: isSelected ? 2 : 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("onboarding_plan_lifetime")
-        }
-
-        private func compactMonthlyPlanCard(product: Product) -> some View {
-            let isSelected = activePlanProduct?.id == product.id
-
-            return Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    selectedPlanProduct = product
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("Monthly")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(paper.title)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 4)
-
-                        Text(product.displayPrice)
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(paper.title)
-                    }
-
-                    Text("Billed monthly")
-                        .font(.system(size: 11))
-                        .foregroundStyle(paper.subtitle)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(planCardSurface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(isSelected ? paper.buttonFill : planCardUnselectedBorder, lineWidth: isSelected ? 2 : 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("onboarding_plan_monthly")
         }
 
         private func annualBadge(annual: Product, monthly: Product?) -> LocalizedStringKey {
@@ -1145,40 +953,13 @@
         private var trialFeatureList: some View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(trialFeatures) { feature in
-                    if let (title, symbol) = Self.trialFeatureLabel(feature.id) {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: symbol)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(OnboardingPaperPalette.accent)
-                                .frame(width: 20, alignment: .center)
-                                .padding(.top, 1)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(title)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(OnboardingPaperPalette.ink)
-                                if !feature.models.isEmpty {
-                                    Text(verbatim: feature.models.joined(separator: " · "))
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                    if let (title, symbol) = proFeatureLabel(feature.id) {
+                        ProFeatureRow(symbol: symbol, title: title, models: feature.models)
+                            .accessibilityElement(children: .combine)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-
-        private static func trialFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
-            switch id {
-            case "live_speech": ("Live speech translation", "mic")
-            case "unlimited_translations": ("Unlimited translations", "text.alignleft")
-            case "premium_models": ("Premium AI models", "sparkles")
-            default: nil
-            }
         }
 
         private var trialOfferHeadline: LocalizedStringKey {
@@ -1192,20 +973,16 @@
             if LifetimeProduct.allIdentifiers.contains(product.id) {
                 return String(localized: "One-time payment of \(product.displayPrice). No recurring charges.")
             }
+            guard isEligibleForFreeTrial(product) else { return trialRenewPriceLabel(for: product) }
             let isAnnual = product.id == SubscriptionProduct.annual.rawValue
-            if isEligibleForFreeTrial(product) {
-                if let duration = trialDurationText(for: product) {
-                    return isAnnual
-                        ? String(localized: "Free today, \(product.displayPrice)/yr after \(duration)")
-                        : String(localized: "Free today, \(product.displayPrice)/mo after \(duration)")
-                }
+            if let duration = trialDurationText(for: product) {
                 return isAnnual
-                    ? String(localized: "Free today, then \(product.displayPrice)/yr")
-                    : String(localized: "Free today, then \(product.displayPrice)/mo")
+                    ? String(localized: "Free today, \(product.displayPrice)/yr after \(duration)")
+                    : String(localized: "Free today, \(product.displayPrice)/mo after \(duration)")
             }
             return isAnnual
-                ? String(localized: "\(product.displayPrice)/yr")
-                : String(localized: "\(product.displayPrice)/mo")
+                ? String(localized: "Free today, then \(product.displayPrice)/yr")
+                : String(localized: "Free today, then \(product.displayPrice)/mo")
         }
 
         private func trialRenewPriceLabel(for product: Product) -> String {
@@ -1237,16 +1014,17 @@
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .onChange(of: selectedReminderDaysBefore) { _, newValue in
-                    if newValue != nil { requestNotificationPermission() }
+                    // Surface the notification permission prompt in context the moment the
+                    // user opts into a reminder, rather than deferring it to schedule time.
+                    if newValue != nil {
+                        Task { await requestNotificationAuthorization() }
+                    }
                 }
             }
         }
 
         private var trialPrimaryTitle: LocalizedStringKey {
-            guard let product = activePlanProduct else {
-                return storeManager.isPurchasing ? "Subscribing…" : "Continue"
-            }
-            if isEligibleForFreeTrial(product) {
+            if let product = activePlanProduct, isEligibleForFreeTrial(product) {
                 if storeManager.isPurchasing {
                     return "Starting…"
                 }
@@ -1255,40 +1033,25 @@
                 }
                 return "Start free trial"
             }
-            if LifetimeProduct.allIdentifiers.contains(product.id) {
-                return storeManager.isPurchasing ? "Subscribing…" : "Unlock Lifetime"
+            if storeManager.isPurchasing {
+                return "Subscribing…"
             }
-            return storeManager.isPurchasing ? "Subscribing…" : "Continue"
+            let isLifetime = activePlanProduct.map { LifetimeProduct.allIdentifiers.contains($0.id) } ?? false
+            return isLifetime ? "Unlock Lifetime" : "Continue"
         }
 
-        /// Maps a free-trial introductory offer's period to `DateComponents`,
-        /// shared by the duration label and the trial-end date math so the two
-        /// stay in sync. `.week` uses `weekOfMonth` (== `day * 7` for arithmetic)
-        /// so the formatter can render "1 week" rather than "7 days".
-        private func trialPeriodComponents(_ period: Product.SubscriptionPeriod) -> DateComponents? {
-            var components = DateComponents()
-            switch period.unit {
-            case .day: components.day = period.value
-            case .week: components.weekOfMonth = period.value
-            case .month: components.month = period.value
-            case .year: components.year = period.value
-            @unknown default: return nil
-            }
-            return components
-        }
-
-        private func trialDurationText(for product: Product?) -> String? {
+        /// The eligible free-trial introductory offer's period; nil when the product carries none.
+        private func freeTrialPeriod(for product: Product?) -> Product.SubscriptionPeriod? {
             guard let product,
                   isEligibleForFreeTrial(product),
                   let offer = product.subscription?.introductoryOffer,
-                  offer.paymentMode == .freeTrial,
-                  let components = trialPeriodComponents(offer.period)
+                  offer.paymentMode == .freeTrial
             else { return nil }
-            let formatter = DateComponentsFormatter()
-            formatter.unitsStyle = .full
-            formatter.allowedUnits = [.day, .weekOfMonth, .month, .year]
-            formatter.maximumUnitCount = 1
-            return formatter.string(from: components)
+            return offer.period
+        }
+
+        private func trialDurationText(for product: Product?) -> String? {
+            freeTrialPeriod(for: product)?.tlingoDurationText
         }
 
         private struct ReminderOption {
@@ -1305,12 +1068,7 @@
         /// When the free trial would end, relative to now. nil when the
         /// resolved product carries no free-trial introductory offer.
         private func trialEndDate(for product: Product?) -> Date? {
-            guard let product,
-                  isEligibleForFreeTrial(product),
-                  let offer = product.subscription?.introductoryOffer,
-                  offer.paymentMode == .freeTrial,
-                  let components = trialPeriodComponents(offer.period)
-            else { return nil }
+            guard let components = freeTrialPeriod(for: product)?.tlingoDateComponents else { return nil }
             return Calendar.current.date(byAdding: components, to: Date())
         }
 
@@ -1348,12 +1106,6 @@
             (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         }
 
-        /// Surface the notification permission prompt in context the moment the
-        /// user opts into a reminder, rather than deferring it to schedule time.
-        private func requestNotificationPermission() {
-            Task { await requestNotificationAuthorization() }
-        }
-
         private func scheduleSelectedReminders() {
             guard let days = selectedReminderDaysBefore,
                   let trialEnd = trialEndDate(for: activeTrialProduct),
@@ -1363,7 +1115,6 @@
 
             Task {
                 guard await requestNotificationAuthorization() else { return }
-                let center = UNUserNotificationCenter.current()
                 let content = UNMutableNotificationContent()
                 content.title = String(localized: "Your TLingo trial is ending")
                 content.body = days == 1
@@ -1381,32 +1132,22 @@
                     content: content,
                     trigger: trigger
                 )
-                try? await center.add(request)
+                try? await UNUserNotificationCenter.current().add(request)
             }
         }
 
         private func loadPremiumModels() async {
-            let cached = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.hidden }
-            if !cached.isEmpty {
-                applyCatalogModels(cached)
-                return
+            var models = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.hidden }
+            if models.isEmpty {
+                isLoadingPremiumModels = true
+                defer { isLoadingPremiumModels = false }
+                models = ((try? await ModelsService.shared.fetchModels()) ?? []).filter { !$0.hidden }
             }
-            isLoadingPremiumModels = true
-            defer { isLoadingPremiumModels = false }
-            let fetched = (try? await ModelsService.shared.fetchModels()) ?? []
-            applyCatalogModels(fetched.filter { !$0.hidden })
-        }
-
-        private func applyCatalogModels(_ models: [ModelConfig]) {
             freeModels = models.filter { !$0.isPremium }
-            applyPremiumModels(models.filter(\.isPremium))
-        }
-
-        private func applyPremiumModels(_ models: [ModelConfig]) {
             // The picker showcases "power" models, so exclude nano-tier models.
             // Matched by naming convention (id contains "nano") since the model
             // list is fetched dynamically and carries no explicit tier field.
-            let powerModels = models.filter { !$0.id.lowercased().contains("nano") }
+            let powerModels = models.filter { $0.isPremium && !$0.id.lowercased().contains("nano") }
             premiumModels = powerModels
             if selectedPremiumIDs.isEmpty {
                 selectedPremiumIDs = Set(powerModels.prefix(4).map(\.id))
@@ -1439,7 +1180,7 @@
 
         private func advanceFromTryPremium() {
             if isMember {
-                withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                animateStep {
                     premiumStage = nil
                 }
                 return
@@ -1448,7 +1189,7 @@
                 if !hasLoadedTrialEligibility {
                     await loadTrialProducts()
                 }
-                withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                animateStep {
                     premiumStage = .trialOffer
                 }
             }
@@ -1502,7 +1243,7 @@
                 trialEndDate(for: product) != nil && !reminderOptions(for: product).isEmpty
             } ?? false
             if shouldShowReminder {
-                withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                animateStep {
                     premiumStage = .trialReminder
                 }
                 return
@@ -1513,26 +1254,26 @@
 
         @ViewBuilder
         private var footerControls: some View {
-            VStack(spacing: Constants.Layout.footerControlsSpacing) {
+            VStack(spacing: 10) {
                 switch step {
                 case .intro:
-                    primaryButton("Continue", action: advanceToTryIt)
+                    primaryButton("Continue") { goTo(.tryIt) }
                 case .tryIt:
                     if !hasCompletedTranslationDemo, showSkipOption {
-                        Button("Skip for now", action: advanceToSettings)
-                            .font(.system(size: Constants.FontSize.caption, weight: .semibold))
+                        Button("Skip for now") { goTo(.settings) }
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(OnboardingPaperPalette.accentDeep)
                             .buttonStyle(.plain)
                             .transition(.opacity)
                     }
-                    primaryButton("Continue", isDisabled: !hasCompletedTranslationDemo, action: advanceToSettings)
+                    primaryButton("Continue", isDisabled: !hasCompletedTranslationDemo) { goTo(.settings) }
                 case .settings:
                     if didLeaveForSettings {
-                        primaryButton("Continue", action: advanceToProvider)
+                        primaryButton("Continue") { goTo(.provider) }
                         secondaryButton("Open Settings", action: openDefaultTranslationSettings)
                     } else {
                         primaryButton("Open Settings", action: openDefaultTranslationSettings)
-                        secondaryButton("Skip for now", action: advanceToProvider)
+                        secondaryButton("Skip for now") { goTo(.provider) }
                     }
                 case .provider:
                     primaryButton("Use TLingo models", action: advanceFromProvider)
@@ -1545,26 +1286,8 @@
             }
         }
 
-        private func advanceToTryIt() {
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                step = .tryIt
-            }
-        }
-
-        private func advanceToSettings() {
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                step = .settings
-            }
-        }
-
-        private func advanceToProvider() {
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
-                step = .provider
-            }
-        }
-
         private func advanceFromProvider() {
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+            animateStep {
                 step = .success
                 if !isMember {
                     premiumStage = .tryPremium
@@ -1580,11 +1303,9 @@
                     Task { await celebrateThenFinish() }
                 }
             case .tryPremium:
-                primaryButton("Continue") {
-                    advanceFromTryPremium()
-                }
+                primaryButton("Continue", action: advanceFromTryPremium)
                 secondaryButton("Back") {
-                    withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+                    animateStep {
                         premiumStage = nil
                         step = .provider
                     }
@@ -1614,14 +1335,14 @@
         )!
 
         private var trialLegalFooter: some View {
-            HStack(spacing: Constants.Layout.legalLinkSpacing) {
+            HStack(spacing: 6) {
                 Button("Restore") {
                     Task {
                         await storeManager.restorePurchases()
                         await entitlement.refresh()
                     }
                 }
-                .font(.system(size: Constants.FontSize.legalLink, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(paper.title)
                 .buttonStyle(.plain)
                 .disabled(storeManager.isPurchasing)
@@ -1631,9 +1352,9 @@
                 Text(verbatim: "·")
                 Link("Privacy Policy", destination: Self.privacyPolicyURL)
             }
-            .font(.system(size: Constants.FontSize.legalLink, weight: .medium))
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(paper.subtitle)
-            .padding(.top, Constants.Layout.legalTopPadding)
+            .padding(.top, 12)
         }
 
         private func primaryButton(
@@ -1645,7 +1366,7 @@
             Button(action: action) {
                 VStack(spacing: 2) {
                     Text(title)
-                        .font(.system(size: Constants.FontSize.primaryButton, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                     if let subtitle {
                         Text(subtitle)
                             .font(.system(size: 12, weight: .medium))
@@ -1654,7 +1375,7 @@
                 }
                 .foregroundStyle(paper.buttonText)
                 .frame(maxWidth: .infinity)
-                .frame(height: subtitle == nil ? Constants.Layout.primaryButtonHeight : 56)
+                .frame(height: subtitle == nil ? DTLayout.primaryButtonHeight : 56)
                 .background(Capsule().fill(isDisabled ? paper.disabledButtonFill : paper.buttonFill))
             }
             .buttonStyle(.plain)
@@ -1664,10 +1385,10 @@
         private func secondaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Text(title)
-                    .font(.system(size: Constants.FontSize.secondaryButton, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(paper.secondaryText)
                     .frame(maxWidth: .infinity)
-                    .frame(height: Constants.Layout.secondaryButtonHeight)
+                    .frame(height: 42)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1686,26 +1407,14 @@
             UIApplication.shared.open(settingsURL)
         }
 
-        private func handleScenePhaseChange(_ phase: ScenePhase) {
-            if phase == .background, isOpeningSettings {
-                isOpeningSettings = false
-                didLeaveForSettings = true
-            }
-            guard phase == .active else { return }
-            preferences.refreshFromDefaults()
-        }
-
         #if DEBUG
             private func applyDebugPage(_ page: String) {
                 switch page {
-                case "provider":
-                    step = .provider
+                case "provider", "tryIt":
+                    step = page == "provider" ? .provider : .tryIt
                     Task { await loadPremiumModels() }
                 case "settings":
                     step = .settings
-                case "tryIt":
-                    step = .tryIt
-                    Task { await loadPremiumModels() }
                 case "models":
                     step = .success
                 case "tryPremium":
@@ -1733,24 +1442,14 @@
             }
         #endif
 
-        private var celebrationTitle: LocalizedStringKey {
-            didUnlockPremiumInFlow ? "Thank You for Subscribing!" : "TLingo is ready"
-        }
-
-        private var celebrationSubtitle: LocalizedStringKey {
-            didUnlockPremiumInFlow
-                ? "Premium features are now unlocked."
-                : "Selected text translation is working."
-        }
-
         private func celebrateThenFinish() async {
             guard !didTriggerSuccessEffects else { return }
             didTriggerSuccessEffects = true
-            withAnimation(.easeOut(duration: Constants.Animation.celebrationIn)) {
+            withAnimation(.easeOut(duration: 0.25)) {
                 showCelebration = true
             }
-            try? await Task.sleep(for: .milliseconds(Constants.Timing.celebrationVisibleMs))
-            withAnimation(.easeInOut(duration: Constants.Animation.stepTransition)) {
+            try? await Task.sleep(for: .milliseconds(1400))
+            animateStep {
                 showCelebration = false
             }
             onFinished(.dismissed)
@@ -1863,11 +1562,9 @@
                   let source = CGImageSourceCreateWithData(data as CFData, nil)
             else { return nil }
 
-            let frameCount = CGImageSourceGetCount(source)
             var frames: [UIImage] = []
             var duration = 0.0
-
-            for index in 0 ..< frameCount {
+            for index in 0 ..< CGImageSourceGetCount(source) {
                 guard let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
                 frames.append(UIImage(cgImage: cgImage))
                 duration += frameDuration(at: index, source: source)
@@ -1878,18 +1575,12 @@
         }
 
         private func frameDuration(at index: Int, source: CGImageSource) -> TimeInterval {
-            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
-                  let gifProperties = properties[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-            else { return Constants.GIF.defaultFrameDuration }
-
-            let unclampedDelay = gifProperties[kCGImagePropertyGIFUnclampedDelayTime] as? TimeInterval
-            let delay = gifProperties[kCGImagePropertyGIFDelayTime] as? TimeInterval
-            let duration = unclampedDelay ?? delay ?? Constants.GIF.defaultFrameDuration
-            return duration < Constants.GIF.minimumFrameDuration ? Constants.GIF.defaultFrameDuration : duration
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+            let duration = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? TimeInterval
+                ?? gif?[kCGImagePropertyGIFDelayTime] as? TimeInterval
+                ?? DTLayout.gifFrameDuration
+            return duration < 0.02 ? DTLayout.gifFrameDuration : duration
         }
-    }
-
-    #Preview {
-        DefaultTranslationOnboardingView { _ in }
     }
 #endif

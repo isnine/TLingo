@@ -42,10 +42,8 @@
                 ZStack {
                     // Diagonal grip lines, subtle.
                     Path { path in
-                        path.move(to: CGPoint(x: 12, y: 2))
-                        path.addLine(to: CGPoint(x: 2, y: 12))
-                        path.move(to: CGPoint(x: 12, y: 7))
-                        path.addLine(to: CGPoint(x: 7, y: 12))
+                        path.addLines([CGPoint(x: 12, y: 2), CGPoint(x: 2, y: 12)])
+                        path.addLines([CGPoint(x: 12, y: 7), CGPoint(x: 7, y: 12)])
                     }
                     .stroke(
                         Color.secondary.opacity(isHovering || isDragging ? 0.7 : 0.4),

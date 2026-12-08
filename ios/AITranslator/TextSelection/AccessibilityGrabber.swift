@@ -96,13 +96,11 @@
 
             var settable: DarwinBoolean = false
             AXUIElementIsAttributeSettable(focusedElement, kAXSelectedTextAttribute as CFString, &settable)
-            let target: ReplacementTarget?
-            if settable.boolValue, let range = selectionRange(of: focusedElement) {
-                target = ReplacementTarget(
-                    element: focusedElement, text: text, range: range, processIdentifier: frontApp.processIdentifier
+            let range = settable.boolValue ? selectionRange(of: focusedElement) : nil
+            let target = range.map {
+                ReplacementTarget(
+                    element: focusedElement, text: text, range: $0, processIdentifier: frontApp.processIdentifier
                 )
-            } else {
-                target = nil
             }
             return .text(text, target)
         }

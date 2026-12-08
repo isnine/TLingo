@@ -6,11 +6,6 @@
 import SwiftUI
 
 public struct SelectableModelRow<TrailingAccessory: View>: View {
-    public enum Style {
-        case regular
-        case compact
-    }
-
     public struct Badge {
         let title: String
         let color: Color
@@ -21,50 +16,23 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
         }
     }
 
-    @Environment(\.colorScheme) private var colorScheme
+    private static var verticalPadding: CGFloat {
+        14
+    }
 
-    private let model: ModelConfig
-    private let isSelected: Bool
-    private let isLocked: Bool
-    private let isDimmed: Bool
-    private let subtitle: String?
-    private let style: Style
-    private let additionalBadges: [Badge]
-    private let showsDefaultBadge: Bool
-    private let showsPremiumCrown: Bool
-    private let showsModelTags: Bool
-    private let action: () -> Void
-    private let trailingAccessory: () -> TrailingAccessory
+    let model: ModelConfig
+    let isSelected: Bool
+    var isLocked = false
+    var isDimmed = false
+    var subtitle: String?
+    var additionalBadges: [Badge] = []
+    var showsDefaultBadge = true
+    var showsPremiumCrown = true
+    var showsModelTags = true
+    let action: () -> Void
+    @ViewBuilder let trailingAccessory: () -> TrailingAccessory
 
     @ThemeColors private var colors: AppColorPalette
-
-    public init(
-        model: ModelConfig,
-        isSelected: Bool,
-        isLocked: Bool = false,
-        isDimmed: Bool = false,
-        subtitle: String? = nil,
-        style: Style = .regular,
-        additionalBadges: [Badge] = [],
-        showsDefaultBadge: Bool = true,
-        showsPremiumCrown: Bool = true,
-        showsModelTags: Bool = true,
-        action: @escaping () -> Void,
-        @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
-    ) {
-        self.model = model
-        self.isSelected = isSelected
-        self.isLocked = isLocked
-        self.isDimmed = isDimmed
-        self.subtitle = subtitle
-        self.style = style
-        self.additionalBadges = additionalBadges
-        self.showsDefaultBadge = showsDefaultBadge
-        self.showsPremiumCrown = showsPremiumCrown
-        self.showsModelTags = showsModelTags
-        self.action = action
-        self.trailingAccessory = trailingAccessory
-    }
 
     public var body: some View {
         if TrailingAccessory.self == EmptyView.self {
@@ -74,7 +42,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, verticalPadding)
+                .padding(.vertical, Self.verticalPadding)
                 .contentShape(Rectangle())
                 .opacity(isDimmed ? 0.4 : 1)
             }
@@ -84,7 +52,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
                 Button(action: action) {
                     rowContent
                         .padding(.leading, 16)
-                        .padding(.vertical, verticalPadding)
+                        .padding(.vertical, Self.verticalPadding)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -110,7 +78,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
                 titleLine
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: subtitleFontSize))
+                        .font(.system(size: 13))
                         .foregroundStyle(colors.textSecondary)
                         .lineLimit(1)
                 }
@@ -125,9 +93,9 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
     }
 
     private var titleLine: some View {
-        ModelTagFlowLayout(spacing: titleSpacing) {
+        ModelTagFlowLayout(spacing: 8) {
             Text(model.displayName)
-                .font(.system(size: titleFontSize, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(titleColor)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -169,22 +137,6 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
         isLocked || isDimmed ? colors.textSecondary : colors.textPrimary
     }
 
-    private var titleFontSize: CGFloat {
-        style == .compact ? 14 : 15
-    }
-
-    private var subtitleFontSize: CGFloat {
-        style == .compact ? 12 : 13
-    }
-
-    private var titleSpacing: CGFloat {
-        style == .compact ? 6 : 8
-    }
-
-    private var verticalPadding: CGFloat {
-        style == .compact ? 13 : 14
-    }
-
     private func tagColor(_ hex: String?) -> Color? {
         guard let hex, hex.hasPrefix("#"), hex.count == 7,
               let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
@@ -199,7 +151,7 @@ public struct SelectableModelRow<TrailingAccessory: View>: View {
 
     private func tag(_ title: String, color: Color, background: Color? = nil) -> some View {
         Text(title)
-            .font(.system(size: style == .compact ? 10 : 11, weight: style == .compact ? .semibold : .medium))
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 6)
@@ -216,7 +168,6 @@ public extension SelectableModelRow where TrailingAccessory == EmptyView {
         isLocked: Bool = false,
         isDimmed: Bool = false,
         subtitle: String? = nil,
-        style: Style = .regular,
         additionalBadges: [Badge] = [],
         showsDefaultBadge: Bool = true,
         showsPremiumCrown: Bool = true,
@@ -229,7 +180,6 @@ public extension SelectableModelRow where TrailingAccessory == EmptyView {
             isLocked: isLocked,
             isDimmed: isDimmed,
             subtitle: subtitle,
-            style: style,
             additionalBadges: additionalBadges,
             showsDefaultBadge: showsDefaultBadge,
             showsPremiumCrown: showsPremiumCrown,
@@ -281,31 +231,4 @@ private struct ModelTagFlowLayout: Layout {
         }
         return (CGSize(width: usedWidth, height: offsetY + rowHeight), frames)
     }
-}
-
-#Preview("Model tags - narrow") {
-    VStack(spacing: 0) {
-        SelectableModelRow(
-            model: ModelConfig(
-                id: "gemini",
-                displayName: "Gemini 3.8 Flash",
-                isPremium: true,
-                tags: ["Latest - Sep 2", "Recommended"],
-                tagStyles: ["Recommended": ModelTagStyle(textColor: "#166534", backgroundColor: "#DCFCE7")]
-            ),
-            isSelected: true
-        ) {}
-        SelectableModelRow(
-            model: ModelConfig(
-                id: "sample-model",
-                displayName: "Sample Model",
-                isPremium: true,
-                tags: ["Experimental", "Unstable", "A much longer tag that wraps within the available width"],
-                tagStyles: ["Unstable": ModelTagStyle(textColor: "#991B1B", backgroundColor: "#FEE2E2")]
-            ),
-            isSelected: false, style: .compact
-        ) {}
-    }
-    .frame(width: 280)
-    .padding(.vertical)
 }
