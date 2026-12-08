@@ -262,6 +262,7 @@ struct AITranslatorApp: App {
 
         @MainActor
         func translateScreenshot() {
+            guard ImageTranslation.isEnabled else { return }
             Task { @MainActor in
                 guard let text = await ScreenshotOCR.captureAndRecognize() else { return }
                 selectionTranslationCoordinator.translate(text: text)
@@ -281,10 +282,12 @@ struct AITranslatorApp: App {
         @MainActor
         func translateClipboard() {
             Task { @MainActor in
-                let text = NSPasteboard.general.string(forType: .string)
+                let pasteboard = NSPasteboard.general
+                guard ImageTranslation.isEnabled || !pasteboard.containsImage else { return }
+                let text = pasteboard.string(forType: .string)
                 if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     selectionTranslationCoordinator.translate(text: text)
-                } else if let text = await ScreenshotOCR.recognizeClipboardImage() {
+                } else if ImageTranslation.isEnabled, let text = await ScreenshotOCR.recognizeClipboardImage() {
                     selectionTranslationCoordinator.translate(text: text)
                 }
             }

@@ -525,6 +525,9 @@ extension HomeView {
         } : nil
 
         return VStack(alignment: .leading, spacing: 0) {
+            if !viewModel.attachedImages.isEmpty {
+                ImageAttachmentPreview(images: viewModel.attachedImages, onRemove: viewModel.removeImage)
+            }
             ZStack(alignment: .topLeading) {
                 #if !os(macOS)
                     if viewModel.inputText.isEmpty {
@@ -542,7 +545,6 @@ extension HomeView {
                         onPaste: { pastedText in
                             applyPastedTextIfNeeded(pastedText)
                         },
-                        onImagePaste: { _ in },
                         onContentHeightChange: contentHeightChangeHandler,
                         onSubmit: performInputActionIfPossible,
                         onSwapLanguages: { viewModel.swapInputLanguages() }
@@ -556,7 +558,6 @@ extension HomeView {
                         onPaste: { pastedText in
                             applyPastedTextIfNeeded(pastedText)
                         },
-                        onImagePaste: { _ in },
                         onContentHeightChange: contentHeightChangeHandler,
                         onSubmit: performInputActionIfPossible,
                         onSwapLanguages: { viewModel.swapInputLanguages() }

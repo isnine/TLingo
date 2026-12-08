@@ -43,7 +43,7 @@
             .buttonBorderShape(.circle)
             .tint(tint)
             .disabled(isRecognizing)
-            .accessibilityLabel("Translate Image Text")
+            .accessibilityLabel("Extract Text from Image")
             .accessibilityIdentifier("home_image_text_button")
             .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhoto, matching: .images)
             .fullScreenCover(isPresented: $showsCamera) {

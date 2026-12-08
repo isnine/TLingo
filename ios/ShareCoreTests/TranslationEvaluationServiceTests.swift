@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import os
 @testable import ShareCore
@@ -144,6 +145,68 @@ struct TranslationEvaluationServiceTests {
         try await Task.sleep(for: .milliseconds(30))
         #expect(viewModel.modelRuns.allSatisfy { $0.evaluation == nil })
         #expect(viewModel.displayedModelRuns.map(\.id) == [modelB.id, modelA.id])
+    }
+
+    @MainActor
+    @Test("Ranking waits for all models and sends only the first twelve candidates")
+    func boundedCandidatesWaitForCompletion() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let viewModel = harness.makeViewModel().viewModel
+        let models = (1 ... 13).map { ModelConfig(id: "m-\($0)", displayName: "Model \($0)") }
+        let context = try harness.seedPendingRun(on: viewModel, models: models).context
+        let counter = EvaluationCallCounter()
+        viewModel.translationEvaluator = { _, _, _, candidates in
+            counter.increment()
+            #expect(candidates.map(\.id) == models.prefix(12).map(\.id))
+            // An incomplete response must leave all thirteen displayed results untouched.
+            let item = TranslationCandidateEvaluation(
+                id: "m-12", score: 1, accuracy: 1, naturalness: 1, choiceProbability: 1, defectProbability: 0, isDefective: false
+            )
+            return TranslationEvaluationResponse(recommendedId: item.id, confidence: 1, results: [item])
+        }
+        for (index, model) in models.enumerated() {
+            let token = UUID()
+            viewModel.requestGenerationTracker.retry(runID: model.id, token: token)
+            viewModel.apply(
+                result: ModelExecutionResult(modelID: model.id, duration: 1, response: .success(model.displayName)),
+                context: context, runToken: token, allowDiff: false
+            )
+            if index == 11 {
+                #expect(viewModel.evaluationTask == nil)
+            }
+        }
+        await viewModel.evaluationTask?.value
+        #expect(counter.calls == 1)
+        #expect(viewModel.displayedModelRuns.map(\.id) == models.map(\.id))
+        #expect(viewModel.modelRuns.allSatisfy { $0.evaluation == nil })
+    }
+
+    @MainActor
+    @Test("Translation submission rejects an attached image even when text is present")
+    func translationRejectsMixedInput() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let setup = harness.makeViewModel()
+        let viewModel = setup.viewModel
+        let image = ImageAttachment(imageData: Data(), originalSize: .zero)
+        viewModel.inputText = "Translate this sentence."
+        #expect(viewModel.canSend)
+        viewModel.addImage(image)
+        #expect(!viewModel.canSend)
+        viewModel.performSelectedAction(refreshEntitlement: false)
+        await viewModel.currentRequestTask?.value
+        #expect(!viewModel.modelRuns.isEmpty)
+        for run in viewModel.modelRuns {
+            guard case let .failure(message, _, _, _) = run.status else {
+                Issue.record("Expected image translation to be rejected")
+                continue
+            }
+            #expect(message == LLMServiceError.imageTranslationDisabled.localizedDescription)
+        }
+        #expect(viewModel.attachedImages.count == 1)
+        viewModel.removeImage(id: image.id)
+        #expect(viewModel.canSend)
     }
 
     private static let sampleEvaluationJSON = Data(

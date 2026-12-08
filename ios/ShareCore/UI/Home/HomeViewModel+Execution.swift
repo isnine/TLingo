@@ -62,6 +62,17 @@ extension HomeViewModel {
         }
         guard !Task.isCancelled else { return }
 
+        if !context.images.isEmpty, !context.action.allowsImageInput {
+            for model in models {
+                guard let token = runTokens[model.id] else { continue }
+                let result = ModelExecutionResult(
+                    modelID: model.id, duration: 0, response: .failure(LLMServiceError.imageTranslationDisabled)
+                )
+                apply(result: result, context: context, runToken: token, allowDiff: false)
+            }
+            return
+        }
+
         // Separate direct translation services from cloud LLM models.
         let cloudModels = models.filter { !$0.isDirectTranslation }
         let hasAppleTranslate = models.contains { $0.id == ModelConfig.appleTranslateID }
@@ -799,7 +810,7 @@ extension HomeViewModel {
         evaluationTask = Task { @MainActor [weak self] in
             do {
                 let response = try await evaluator(sourceText, sourceLanguage, targetLanguage, candidates)
-                self?.applyEvaluationResponse(response, for: context, signature: signature)
+                self?.applyEvaluationResponse(response, for: context, signature: signature, candidates: candidates)
             } catch {
                 logger.debug("Translation evaluation skipped: \(error.localizedDescription, privacy: .public)")
             }
@@ -812,11 +823,8 @@ extension HomeViewModel {
             switch run.status {
             case let .success(result):
                 let trimmed = result.copyText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
+                if candidates.count < 12, !trimmed.isEmpty {
                     candidates.append(TranslationEvaluationCandidate(id: run.id, text: trimmed))
-                    if candidates.count == 12 {
-                        break
-                    }
                 }
             case .failure:
                 break
@@ -831,14 +839,23 @@ extension HomeViewModel {
     private func applyEvaluationResponse(
         _ response: TranslationEvaluationResponse,
         for context: RequestContext,
-        signature: String
+        signature: String,
+        candidates: [TranslationEvaluationCandidate]
     ) {
         guard !Task.isCancelled,
               activeRequestContext?.generation == context.generation,
               lastEvaluatedSignature == signature
         else { return }
 
-        let byID = Dictionary(uniqueKeysWithValues: response.results.map { ($0.id, $0) })
+        let candidateIDs = Set(candidates.map(\.id))
+        guard response.results.count == candidateIDs.count,
+              response.recommendedId.map(candidateIDs.contains) ?? true
+        else { return }
+
+        var byID: [String: TranslationCandidateEvaluation] = [:]
+        for item in response.results {
+            guard candidateIDs.contains(item.id), byID.updateValue(item, forKey: item.id) == nil else { return }
+        }
         for index in modelRuns.indices {
             let runID = modelRuns[index].id
             guard let item = byID[runID] else {

@@ -748,11 +748,10 @@ public final class HomeViewModel: ObservableObject {
     }
 
     public var canSend: Bool {
-        guard selectedAction != nil else {
+        guard let selectedAction, attachedImages.isEmpty || selectedAction.allowsImageInput else {
             return false
         }
-        // Models need not be loaded yet (pendingAutoAction queues the request);
-        // only an empty input is unsendable.
+        // pendingAutoAction queues text while the model catalog loads.
         return !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachedImages.isEmpty
     }
 

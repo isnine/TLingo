@@ -20,6 +20,16 @@ import os
 
 private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ImageAttachment")
 
+public enum ImageTranslation {
+    public static let isEnabled = false
+}
+
+extension ActionConfig {
+    var allowsImageInput: Bool {
+        category != .translation || ImageTranslation.isEnabled
+    }
+}
+
 /// Represents an image attached to a translation request for multimodal LLM input.
 public struct ImageAttachment: Identifiable, Sendable {
     public let id: UUID
