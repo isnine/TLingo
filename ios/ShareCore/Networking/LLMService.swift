@@ -143,6 +143,17 @@ public final class LLMService {
         completionHandler: (@MainActor @Sendable (ModelExecutionResult) -> Void)? = nil
     ) async -> [ModelExecutionResult] {
         let hasImages = !images.isEmpty
+        if hasImages, !action.allowsImageInput {
+            let results = models.map {
+                ModelExecutionResult(modelID: $0.id, duration: 0, response: .failure(LLMServiceError.imageTranslationDisabled))
+            }
+            if let completionHandler {
+                for result in results {
+                    await completionHandler(result)
+                }
+            }
+            return results
+        }
         let resolvedIsPremium = onboardingTrial
             ? false
             : await hasPremiumEntitlement(

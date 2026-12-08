@@ -24,7 +24,7 @@
         case quit
 
         static var availableCases: [Self] {
-            allCases.filter { $0 != .selectionTranslate }
+            allCases.filter { $0 != .selectionTranslate && ($0 != .screenshotTranslate || ImageTranslation.isEnabled) }
         }
 
         var title: String {

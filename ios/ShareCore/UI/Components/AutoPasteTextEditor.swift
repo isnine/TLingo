@@ -292,13 +292,16 @@ private let languageShortcutLogger = os.Logger(
 
         override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
             if sender.draggingPasteboard.containsImage {
-                return .copy
+                return onImagePaste == nil ? [] : .copy
             }
             return super.draggingEntered(sender)
         }
 
         override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
             let pb = sender.draggingPasteboard
+            if pb.containsImage, onImagePaste == nil {
+                return false
+            }
 
             let images = pb.imagesFromFileURLs()
             if !images.isEmpty {

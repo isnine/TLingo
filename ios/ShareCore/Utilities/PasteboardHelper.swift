@@ -34,7 +34,7 @@ extension NSPasteboard {
         .urlReadingContentsConformToTypes: [UTType.image.identifier],
     ]
 
-    var containsImage: Bool {
+    public var containsImage: Bool {
         canReadObject(forClasses: [NSURL.self], options: Self.imageURLOptions)
             || availableType(from: Self.imageDataTypes) != nil
     }

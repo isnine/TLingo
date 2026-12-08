@@ -55,6 +55,9 @@ public final class ConversationViewModel: ObservableObject {
             ?? session.model
         annotationContext = session.annotationContext
         self.llmService = llmService
+        if hasBlockedImages {
+            errorMessage = LLMServiceError.imageTranslationDisabled.localizedDescription
+        }
 
         // If the session has a pending follow-up, pre-fill input and auto-send
         if let pending = session.pendingInput, !pending.isEmpty {
@@ -69,8 +72,13 @@ public final class ConversationViewModel: ObservableObject {
         streamingTask?.cancel()
     }
 
+    private var hasBlockedImages: Bool {
+        !action.allowsImageInput && (!attachedImages.isEmpty || messages.contains { !$0.images.isEmpty })
+    }
+
     public var canSend: Bool {
-        (!inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachedImages.isEmpty) && !isStreaming
+        guard !hasBlockedImages else { return false }
+        return (!inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachedImages.isEmpty) && !isStreaming
     }
 
     public func canUseSelectedModel(isPro: Bool) -> Bool {
@@ -109,7 +117,7 @@ public final class ConversationViewModel: ObservableObject {
     public func send() {
         let rawInput = inputText
         let text = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty || !attachedImages.isEmpty, !isStreaming else { return }
+        guard canSend else { return }
         inputText = ""
         streamingTask?.cancel()
         requiresPremiumAccess = false
@@ -135,6 +143,11 @@ public final class ConversationViewModel: ObservableObject {
     }
 
     private func send(text: String) {
+        guard !hasBlockedImages else {
+            inputText = text
+            errorMessage = LLMServiceError.imageTranslationDisabled.localizedDescription
+            return
+        }
         let currentImages = attachedImages
         let startDate = Date()
         beginStreaming(text: text, images: currentImages, startedAt: startDate)

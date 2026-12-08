@@ -47,9 +47,12 @@
         case clipboardTranslate = 6
         case quickPanel = 7
 
-        /// Screenshot OCR is a menu bar action only and has no global hotkey.
-        static var availableCases: [Self] {
+        fileprivate static var configurableCases: [Self] {
             allCases.filter { $0 != .screenshotOCR && $0 != .selectionTranslate }
+        }
+
+        static var availableCases: [Self] {
+            configurableCases.filter { $0 != .screenshotTranslate || ImageTranslation.isEnabled }
         }
 
         var displayName: String {
@@ -71,7 +74,10 @@
             case .selectionTranslate: return String(localized: "Translate the text selected in any app.")
             case .screenshotTranslate: return String(localized: "Select a screen area and translate its text.")
             case .screenshotOCR: return String(localized: "Select a screen area and copy its text.")
-            case .clipboardTranslate: return String(localized: "Translate the text or image on the clipboard.")
+            case .clipboardTranslate:
+                return ImageTranslation.isEnabled
+                    ? String(localized: "Translate the text or image on the clipboard.")
+                    : String(localized: "Translate the text on the clipboard.")
             case .quickPanel: return String(localized: "Show/hide the translation panel in the center of the screen.")
             }
         }
@@ -159,7 +165,7 @@
                 // One-time migration from the per-field App Group keys. They are left in place so other
                 // installed builds can migrate their own copy.
                 var migrated: [HotKeyType: HotKeyConfiguration] = [:]
-                for type in HotKeyType.availableCases {
+                for type in HotKeyType.configurableCases {
                     let configuration = HotKeyConfiguration.load(
                         from: AppPreferences.sharedDefaults,
                         keyCodeKey: type.legacyKeyCodeKey,

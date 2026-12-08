@@ -124,9 +124,7 @@ public struct ConversationInputBar: View {
             AutoPasteTextEditor(
                 text: $text,
                 placeholder: placeholder,
-                onImagePaste: { nsImages in
-                    onAddImages?(nsImages)
-                },
+                onImagePaste: onAddImages,
                 onContentHeightChange: updateEditorHeight,
                 onSubmit: {
                     if canSend {
@@ -155,9 +153,7 @@ public struct ConversationInputBar: View {
                     text: $text,
                     placeholder: placeholder,
                     onPaste: { _ in },
-                    onImagePaste: { uiImages in
-                        onAddImages?(uiImages)
-                    },
+                    onImagePaste: onAddImages,
                     onContentHeightChange: updateEditorHeight,
                     onSubmit: {
                         if canSend {

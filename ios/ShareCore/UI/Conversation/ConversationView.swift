@@ -164,7 +164,7 @@ public struct ConversationContentView: View {
             availableModels: viewModel.availableModels,
             images: viewModel.attachedImages,
             onRemoveImage: { id in viewModel.removeImage(id: id) },
-            onAddImages: { platformImages in
+            onAddImages: viewModel.action.allowsImageInput ? { platformImages in
                 for image in platformImages {
                     #if os(macOS)
                         if let attachment = ImageAttachment.from(nsImage: image) {
@@ -176,7 +176,7 @@ public struct ConversationContentView: View {
                         }
                     #endif
                 }
-            },
+            } : nil,
             onRequiresPro: onPremiumRequired,
             placeholder: inputPlaceholder,
             focusOnAppear: focusInputOnAppear,

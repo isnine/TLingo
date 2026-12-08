@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -82,6 +83,34 @@ struct ConversationModelSelectionTests {
 
         #expect(!viewModel.canUseSelectedModel(isPro: false))
         #expect(viewModel.canUseSelectedModel(isPro: true))
+    }
+
+    @Test("Translation follow-ups keep image-bearing drafts and history out of text requests")
+    func translationFollowUpWithImages() throws {
+        let (preferences, cleanup) = try makePreferences()
+        defer { cleanup() }
+        let image = ImageAttachment(imageData: Data(), originalSize: .zero)
+        let viewModel = ConversationViewModel(
+            session: ConversationSession(
+                model: freeModel, action: ActionConfig(name: "Translate", prompt: "", category: .translation),
+                availableModels: [freeModel], messages: []
+            ),
+            llmService: .shared, preferences: preferences, isPro: false
+        )
+        viewModel.inputText = "Translate this sentence."
+        viewModel.addImage(image)
+        #expect(!viewModel.canSend)
+        viewModel.send()
+        #expect(viewModel.messages.isEmpty)
+        #expect(viewModel.attachedImages.count == 1)
+        #expect(viewModel.inputText == "Translate this sentence.")
+        viewModel.clearImages()
+        #expect(viewModel.canSend)
+        viewModel.messages = [ChatMessage(role: "user", content: "", images: [image])]
+        #expect(!viewModel.canSend)
+        viewModel.send()
+        #expect(viewModel.messages.count == 1)
+        #expect(!viewModel.isStreaming)
     }
 
     private func makeViewModel(

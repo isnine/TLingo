@@ -11,6 +11,7 @@ public enum LLMServiceError: LocalizedError {
     case emptyContent
     case httpError(statusCode: Int, body: String)
     case visionNotSupported(modelName: String)
+    case imageTranslationDisabled
     case trialUnavailable
     case streamError(message: String)
 
@@ -31,6 +32,8 @@ public enum LLMServiceError: LocalizedError {
             default:
                 return String(localized: "HTTP error \(statusCode): \(body)")
             }
+        case .imageTranslationDisabled:
+            return String(localized: "Image translation is temporarily unavailable.")
         case .trialUnavailable:
             return Self.trialUnavailableDescription
         case let .visionNotSupported(modelName):
