@@ -742,7 +742,8 @@
             @ViewBuilder receipt: () -> some View,
             @ViewBuilder below: () -> some View
         ) -> some View {
-            VStack(spacing: 0) {
+            let receiptContent = receipt()
+            return VStack(spacing: 0) {
                 pageTitle(title)
                     .padding(.top, 28)
                     .padding(.bottom, 16)
@@ -755,7 +756,7 @@
                     ReceiptHeader(number: number) {
                         Text(verbatim: "PRO")
                     }
-                    receipt()
+                    receiptContent
                 }
 
                 below()
