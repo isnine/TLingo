@@ -672,6 +672,7 @@ struct ModelListOrderList: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var preferences = AppPreferences.shared
     @ObservedObject private var entitlement = Entitlement.shared
+    @ThemeColors private var colors: AppColorPalette
     /// Rebuilds the rows after a rejected move so the list drops the row's visual position.
     @State private var listRevision = 0
 
@@ -683,7 +684,10 @@ struct ModelListOrderList: View {
 
     private var rows: [Row] {
         order.orderedSections.flatMap { section in
-            [Row.group(section)] + order.models(in: section, cloudModels: cloudModels, isPro: entitlement.isPro).map { Row.model($0, in: section) }
+            [Row.group(section)] + order.models(in: section, cloudModels: cloudModels, isPro: entitlement.isPro).map { Row.model(
+                $0,
+                in: section
+            ) }
         }
     }
 
@@ -702,14 +706,16 @@ struct ModelListOrderList: View {
             } footer: {
                 Text("Results sorted by Model List Order follow this order.")
             }
+            .listRowBackground(colors.cardBackground)
         }
         .id(listRevision)
+        .scrollContentBackground(.hidden)
+        .background(colors.background.ignoresSafeArea())
         #if os(iOS)
             .listStyle(.insetGrouped)
             .environment(\.editMode, .constant(.active))
         #else
             .listStyle(.inset)
-            .scrollContentBackground(.hidden)
         #endif
     }
 
@@ -779,9 +785,19 @@ struct ModelListOrderList: View {
         moved.move(fromOffsets: source, toOffset: destination)
 
         var order = order
-        if source.contains(where: { if case .group = current[$0] { true } else { false } }) {
+        if source.contains(where: {
+            if case .group = current[$0] {
+                true
+            } else {
+                false
+            }
+        }) {
             order.sections = moved.compactMap { row in
-                if case let .group(section) = row { section } else { nil }
+                if case let .group(section) = row {
+                    section
+                } else {
+                    nil
+                }
             }
         } else {
             // A model belongs to the group row above it; any move that changes that is rejected.

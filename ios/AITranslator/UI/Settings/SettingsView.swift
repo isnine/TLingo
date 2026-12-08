@@ -8,17 +8,17 @@
 import os
 import ShareCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ConfigEditor")
-import UniformTypeIdentifiers
 #if os(macOS)
     import AppKit
     import Carbon
 #endif
 
 struct SettingsView: View {
-    // Child screens push value-based links, so these rows must use value-based routes too;
-    // mixing them with view-destination links reorders the navigation stack.
+    /// Child screens push value-based links, so these rows must use value-based routes too;
+    /// mixing them with view-destination links reorders the navigation stack.
     private enum Route: Hashable {
         case models
         case actions
@@ -45,7 +45,6 @@ struct SettingsView: View {
         @State private var showOnboardingReplay = false
         @State private var pendingOnboardingReplayResult: OnboardingFlowResult = .dismissed
     #endif
-    @State private var showFeedback = false
     @State private var feedbackDraft: FeedbackMailDraft?
 
     @State private var showNetworkDebug = false
@@ -76,24 +75,32 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                accountSection
-                translationSection
-                #if os(macOS)
-                    macControlsSection
-                    realtimeCaptionsSection
-                #endif
-                appearanceSection
-                if DeveloperMode.isEnabled {
-                    developerSection
+                Group {
+                    accountSection
+                    translationSection
+                    #if os(macOS)
+                        macControlsSection
+                        realtimeCaptionsSection
+                    #endif
+                    appearanceSection
+                    if DeveloperMode.isEnabled {
+                        developerSection
+                    }
+                    helpSection
+                    otherAppsSection
                 }
-                helpSection
+                #if os(iOS)
+                .listRowBackground(colors.cardBackground)
+                #endif
             }
             #if os(macOS)
-                .formStyle(CardFormStyle(colors: colors))
-                .font(.system(size: 15))
-                .background(colors.background)
+            .formStyle(CardFormStyle(colors: colors))
+            .font(.system(size: 15))
+            .background(colors.background)
             #else
-                .formStyle(.grouped)
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(colors.background.ignoresSafeArea())
             #endif
             .navigationTitle("Settings")
             .navigationDestination(for: Route.self) { route in
@@ -107,24 +114,24 @@ struct SettingsView: View {
                 }
             }
             #if os(iOS)
-                .toolbar {
-                    if let onShowSidebarTap {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(action: onShowSidebarTap) {
-                                Image(systemName: "sidebar.left")
-                            }
-                            .tint(colors.textPrimary)
-                            .accessibilityLabel("Show Sidebar")
-                            .accessibilityIdentifier("ipad_show_sidebar_button")
+            .toolbar {
+                if let onShowSidebarTap {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: onShowSidebarTap) {
+                            Image(systemName: "sidebar.left")
                         }
-                    }
-                    if showsDoneButton {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { dismiss() }
-                                .accessibilityIdentifier("settings_done_button")
-                        }
+                        .tint(colors.textPrimary)
+                        .accessibilityLabel("Show Sidebar")
+                        .accessibilityIdentifier("ipad_show_sidebar_button")
                     }
                 }
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                            .accessibilityIdentifier("settings_done_button")
+                    }
+                }
+            }
             #endif
         }
         .tint(colors.accent)
@@ -135,10 +142,6 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showPaywall) {
             PaywallView(context: .settingsUpgrade)
-        }
-        .sheet(isPresented: $showFeedback) {
-            FeedbackView()
-                .accessibilityIdentifier("feedback_form")
         }
         #if os(iOS)
         .sheet(item: $feedbackDraft) { draft in
@@ -272,19 +275,12 @@ struct SettingsView: View {
     private var helpSection: some View {
         Section {
             actionRow {
-                showFeedback = true
-            } label: {
-                settingsLabel("Feedback", systemImage: "bubble.left", subtitle: Text("Send feedback and optional screenshots directly from the app."))
-            }
-            .accessibilityIdentifier("settings_feedback_row")
-
-            actionRow {
                 composeFeedbackEmail()
             } label: {
                 settingsLabel(
                     "Email Support",
                     systemImage: "envelope",
-                    subtitle: Text("Every email gets a reply · iamzanderwang@outlook.com")
+                    subtitle: Text("Every email gets a reply · xiaozwan@outlook.com")
                 )
             }
             .accessibilityIdentifier("settings_email_support_row")
@@ -312,6 +308,22 @@ struct SettingsView: View {
             #endif
         } header: {
             Text("Help")
+        }
+    }
+
+    private var otherAppsSection: some View {
+        Section {
+            ForEach(OtherAppsCatalog.items(excluding: "6754217103")) { app in
+                Button {
+                    OtherAppStorePresenter.shared.present(app)
+                } label: {
+                    OtherAppRowContent(app: app)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("other-app-\(app.id)")
+            }
+        } header: {
+            Text(OtherAppsCatalog.sectionTitle)
         } footer: {
             versionLabel
         }
@@ -403,7 +415,7 @@ struct SettingsView: View {
         }
         .navigationLinkIndicatorVisibility(.hidden)
         #if os(macOS)
-        .buttonStyle(.plain)
+            .buttonStyle(.plain)
         #endif
     }
 
@@ -1072,10 +1084,18 @@ struct ConfigEditorItem: Identifiable {
     extension NSEvent.ModifierFlags {
         var carbonModifiers: UInt32 {
             var modifiers: UInt32 = 0
-            if contains(.control) { modifiers |= UInt32(controlKey) }
-            if contains(.option) { modifiers |= UInt32(optionKey) }
-            if contains(.shift) { modifiers |= UInt32(shiftKey) }
-            if contains(.command) { modifiers |= UInt32(cmdKey) }
+            if contains(.control) {
+                modifiers |= UInt32(controlKey)
+            }
+            if contains(.option) {
+                modifiers |= UInt32(optionKey)
+            }
+            if contains(.shift) {
+                modifiers |= UInt32(shiftKey)
+            }
+            if contains(.command) {
+                modifiers |= UInt32(cmdKey)
+            }
             return modifiers
         }
     }

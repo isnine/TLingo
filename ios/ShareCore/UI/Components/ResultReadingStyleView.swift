@@ -53,6 +53,7 @@ public struct ResultReadingStyleView: View {
         self.previewText = previewText
         self.embedsInNavigationStack = embedsInNavigationStack
     }
+
     @ThemeColors private var colors: AppColorPalette
 
     private var sampleText: String {
@@ -80,100 +81,106 @@ public struct ResultReadingStyleView: View {
     }
 
     private var content: some View {
-            VStack(spacing: 0) {
-                preview
-                Form {
-                    Section("Text Size") {
-                        HStack {
-                            Text("Text Size")
-                            Spacer()
-                            Text("\(Int(library.style.textSize)) pt")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                            Stepper("Text Size", value: $library.style.textSize, in: ResultFontLibrary.textSizeRange)
-                                .labelsHidden()
-                        }
-                        Slider(value: $library.style.textSize, in: ResultFontLibrary.textSizeRange, step: 1)
-                            .accessibilityLabel("Text Size")
-                            .accessibilityIdentifier("result_text_size_slider")
+        VStack(spacing: 0) {
+            preview
+            Form {
+                Section("Text Size") {
+                    HStack {
+                        Text("Text Size")
+                        Spacer()
+                        Text("\(Int(library.style.textSize)) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Stepper("Text Size", value: $library.style.textSize, in: ResultFontLibrary.textSizeRange)
+                            .labelsHidden()
                     }
-
-                    Section {
-                        fontRow(name: String(localized: "System Default"), postScriptName: nil)
-                        ForEach(library.fonts) { font in
-                            fontRow(name: font.displayName, postScriptName: font.postScriptName)
-                                .contextMenu {
-                                    Button("Remove Font", role: .destructive) {
-                                        remove(font)
-                                    }
-                                }
-                                .swipeActions {
-                                    Button("Remove Font", role: .destructive) {
-                                        remove(font)
-                                    }
-                                }
-                        }
-                        Button("Import Font…", systemImage: "square.and.arrow.down") {
-                            isImporting = true
-                        }
-                        .accessibilityIdentifier("result_import_font_button")
-                    } header: {
-                        Text("Fonts")
-                    } footer: {
-                        Text(
-                            "Import TTF or OTF files from Files. Fonts stay on this device. Missing characters use a fallback font."
-                        )
-                    }
-
-                    Section {
-                        ForEach(Self.onlineFonts) { item in
-                            onlineFontRow(item)
-                        }
-                    } header: {
-                        Text("Download Fonts")
-                    } footer: {
-                        Text("Open-source fonts licensed under the SIL Open Font License. Chinese fonts are about 20 MB.")
-                    }
-
-                    Section {
-                        Button("Reset Reading Style") {
-                            library.style = ResultReadingStyle()
-                        }
-                        .disabled(library.style == ResultReadingStyle())
-                    }
+                    Slider(value: $library.style.textSize, in: ResultFontLibrary.textSizeRange, step: 1)
+                        .accessibilityLabel("Text Size")
+                        .accessibilityIdentifier("result_text_size_slider")
                 }
-                .formStyle(.grouped)
+                .listRowBackground(colors.cardBackground)
+
+                Section {
+                    fontRow(name: String(localized: "System Default"), postScriptName: nil)
+                    ForEach(library.fonts) { font in
+                        fontRow(name: font.displayName, postScriptName: font.postScriptName)
+                            .contextMenu {
+                                Button("Remove Font", role: .destructive) {
+                                    remove(font)
+                                }
+                            }
+                            .swipeActions {
+                                Button("Remove Font", role: .destructive) {
+                                    remove(font)
+                                }
+                            }
+                    }
+                    Button("Import Font…", systemImage: "square.and.arrow.down") {
+                        isImporting = true
+                    }
+                    .accessibilityIdentifier("result_import_font_button")
+                } header: {
+                    Text("Fonts")
+                } footer: {
+                    Text(
+                        "Import TTF or OTF files from Files. Fonts stay on this device. Missing characters use a fallback font."
+                    )
+                }
+                .listRowBackground(colors.cardBackground)
+
+                Section {
+                    ForEach(Self.onlineFonts) { item in
+                        onlineFontRow(item)
+                    }
+                } header: {
+                    Text("Download Fonts")
+                } footer: {
+                    Text("Open-source fonts licensed under the SIL Open Font License. Chinese fonts are about 20 MB.")
+                }
+                .listRowBackground(colors.cardBackground)
+
+                Section {
+                    Button("Reset Reading Style") {
+                        library.style = ResultReadingStyle()
+                    }
+                    .disabled(library.style == ResultReadingStyle())
+                }
+                .listRowBackground(colors.cardBackground)
             }
-            .background(colors.background)
-            .navigationTitle("Reading Style")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-                .fileImporter(
-                    isPresented: $isImporting,
-                    allowedContentTypes: [
-                        UTType(filenameExtension: "ttf") ?? .font,
-                        UTType(filenameExtension: "otf") ?? .font,
-                    ]
-                ) { result in
-                    do {
-                        try library.importFont(from: result.get())
-                    } catch {
-                        errorMessage = error.localizedDescription
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .tint(colors.accent)
+        }
+        .background(colors.background)
+        .navigationTitle("Reading Style")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .fileImporter(
+                isPresented: $isImporting,
+                allowedContentTypes: [
+                    UTType(filenameExtension: "ttf") ?? .font,
+                    UTType(filenameExtension: "otf") ?? .font,
+                ]
+            ) { result in
+                do {
+                    try library.importFont(from: result.get())
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+            .alert("Fonts", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: {
+                    if !$0 {
+                        errorMessage = nil
                     }
                 }
-                .alert("Fonts", isPresented: Binding(
-                    get: { errorMessage != nil },
-                    set: {
-                        if !$0 {
-                            errorMessage = nil
-                        }
-                    }
-                )) {
-                    Button("OK", role: .cancel) { errorMessage = nil }
-                } message: {
-                    Text(errorMessage ?? "")
-                }
+            )) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
     }
 
     private var preview: some View {
@@ -197,7 +204,14 @@ public struct ResultReadingStyleView: View {
             .accessibilityIdentifier("result_font_preview")
         }
         .padding(16)
-        .background(colors.cardBackground, in: .rect(cornerRadius: 16))
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(colors.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(colors.divider, lineWidth: 1)
+                )
+        )
         .padding(16)
     }
 

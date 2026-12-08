@@ -1,7 +1,13 @@
 #if os(macOS)
     import SwiftUI
 
+    public extension EnvironmentValues {
+        /// Presents the paywall when a lane picks a Premium model.
+        @Entry var realtimePremiumRequired: () -> Void = {}
+    }
+
     struct RealtimeLaneHeader: View {
+        @Environment(\.realtimePremiumRequired) private var premiumRequired
         @ObservedObject var store: RealtimeSessionStore
         let configuration: RealtimeLaneConfiguration
         let snapshot: RealtimeLaneSnapshot?
@@ -21,18 +27,21 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
-                    RealtimeLaneModelMenu(
-                        store: store,
-                        configuration: configuration,
-                        colors: colors,
-                        sourceLanguage: sourceLanguage,
-                        isBusy: isBusy
-                    )
+                    // A speech translator recognizes on its own, so the lane has no recognition model.
+                    if !configuration.translationProvider.streamsSpeechTranslation {
+                        RealtimeLaneModelMenu(
+                            store: store,
+                            configuration: configuration,
+                            colors: colors,
+                            sourceLanguage: sourceLanguage,
+                            isBusy: isBusy
+                        )
 
-                    Image(systemName: "arrow.right")
-                        .font(.caption2.bold())
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                        Image(systemName: "arrow.right")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
 
                     providerMenu
 
@@ -131,6 +140,10 @@
             Menu {
                 ForEach(RealtimeTranslationProvider.availableCases) { provider in
                     Button {
+                        guard !provider.requiresPremium || StoreManager.shared.isPremium else {
+                            premiumRequired()
+                            return
+                        }
                         store.updateLane(
                             id: configuration.id,
                             recognitionModelID: configuration.recognitionModelID,
@@ -139,6 +152,8 @@
                     } label: {
                         if provider == configuration.translationProvider {
                             Label(provider.title, systemImage: "checkmark")
+                        } else if provider.requiresPremium {
+                            Label(provider.title, systemImage: "crown.fill")
                         } else {
                             Text(provider.title)
                         }

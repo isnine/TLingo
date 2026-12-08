@@ -5,9 +5,10 @@
 
 import SwiftUI
 
-struct CustomEndpointSheet: View {
+public struct CustomEndpointSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var preferences = AppPreferences.shared
+    @ThemeColors private var colors: AppColorPalette
 
     @State private var endpoint = CustomEndpointService.shared.configuration?.baseURL.absoluteString ?? ""
     @State private var token = CustomEndpointService.shared.token ?? ""
@@ -16,28 +17,35 @@ struct CustomEndpointSheet: View {
 
     private let isConfigured = CustomEndpointService.shared.configuration != nil
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("URL", text: $endpoint, prompt: Text(verbatim: "http://127.0.0.1:3425"))
-                        .autocorrectionDisabled()
-                    #if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                    #endif
-                    SecureField("Token (Optional)", text: $token)
-                } footer: {
-                    Text("Works with OpenAI-compatible servers. Models are discovered from /v1/models.")
-                }
-
-                if isConfigured {
+                Group {
                     Section {
-                        Button("Remove Endpoint", role: .destructive, action: remove)
+                        TextField("URL", text: $endpoint, prompt: Text(verbatim: "http://127.0.0.1:3425"))
+                            .autocorrectionDisabled()
+                        #if os(iOS)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                        #endif
+                        SecureField("Token (Optional)", text: $token)
+                    } footer: {
+                        Text("Works with OpenAI-compatible servers. Models are discovered from /v1/models.")
+                    }
+
+                    if isConfigured {
+                        Section {
+                            Button("Remove Endpoint", role: .destructive, action: remove)
+                        }
                     }
                 }
+                .listRowBackground(colors.cardBackground)
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(colors.background.ignoresSafeArea())
             .navigationTitle("Custom Endpoint")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -58,11 +66,16 @@ struct CustomEndpointSheet: View {
                     }
                 }
         }
+        .tint(colors.accent)
         .alert(
             "Could Not Load Models",
             isPresented: Binding(
                 get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
+                set: {
+                    if !$0 {
+                        errorMessage = nil
+                    }
+                }
             ),
             presenting: errorMessage
         ) { _ in

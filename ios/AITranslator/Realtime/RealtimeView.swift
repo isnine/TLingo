@@ -23,6 +23,7 @@
         @State private var audioImportError: String?
         @State private var isLatencyBubbleDismissed = false
         @State private var isCaptionAppearancePresented = false
+        @State private var isPaywallPresented = false
 
         init(store: RealtimeSessionStore) {
             self.store = store
@@ -58,6 +59,10 @@
                     controls
                 }
                 .tint(colors.accent)
+                .environment(\.realtimePremiumRequired) { isPaywallPresented = true }
+                .sheet(isPresented: $isPaywallPresented) {
+                    PaywallView(context: .featureLocked(.realtime))
+                }
                 .overlay {
                     if isRealtimeSessionStarting || store.isStopping {
                         RealtimeProgressOverlay(

@@ -4,9 +4,8 @@
 //
 
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 @Suite("DefaultConfiguration")
 struct DefaultConfigurationTests {

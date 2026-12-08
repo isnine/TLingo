@@ -220,7 +220,16 @@ extension RootTabView {
         private let realtimeStore = RealtimeSessionStore.shared
         private let homeViewModel: HomeViewModel
         @ObservedObject private var realtimeControlModel: RealtimeControlModel
-        @State private var showFeaturePaywall = false
+        @ObservedObject private var offerWindow = LifetimeOfferWindow.shared
+        @ObservedObject private var storeManager = StoreManager.shared
+        @ObservedObject private var entitlement = Entitlement.shared
+        @State private var presentedPaywallContext: PaywallPresentationContext?
+
+        private var showsGlobalOfferPill: Bool {
+            !entitlement.isPro
+                && offerWindow.isActive(isPremium: entitlement.isPro)
+                && storeManager.lifetimeExitOfferProduct != nil
+        }
 
         init(
             initialTab: RootTabView.TabItem,
@@ -252,14 +261,30 @@ extension RootTabView {
                 }, onRealtimeTap: {
                     showRealtime = true
                 }, onPremiumRequired: {
-                    showFeaturePaywall = true
+                    presentedPaywallContext = .featureLocked(.premiumModels)
                 }, viewModel: homeViewModel)
+                    .toolbar {
+                        if showsGlobalOfferPill {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                LifetimeOfferNavPill {
+                                    presentedPaywallContext = .standard
+                                }
+                            }
+                        }
+                    }
                     .navigationDestination(isPresented: $showHistory) {
                         HistoryView(
                             initialFilter: historyOpeningRequestID == nil ? .text : .realtime,
                             openingRequestID: historyOpeningRequestID
                         )
                         .toolbar {
+                            if showsGlobalOfferPill {
+                                ToolbarItem(placement: .topBarTrailing) {
+                                    LifetimeOfferNavPill {
+                                        presentedPaywallContext = .standard
+                                    }
+                                }
+                            }
                             ToolbarItem(placement: .primaryAction) {
                                 NavigationLink {
                                     VocabularyView()
@@ -311,13 +336,25 @@ extension RootTabView {
             .firstRunOnboardingPresentation {
                 showActions || showModels || showSettings || showRealtime
             }
-            .sheet(isPresented: $showFeaturePaywall) {
-                PaywallView(context: .featureLocked)
+            .sheet(item: $presentedPaywallContext) { paywallContext in
+                PaywallView(context: paywallContext)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
+            #if DEBUG
+                .task {
+                    let args = ProcessInfo.processInfo.arguments
+                    if args.contains("-TLingoDebugPaywallRealtime") {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        presentedPaywallContext = .featureLocked(.realtime)
+                    } else if args.contains("-TLingoDebugPaywall") {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        presentedPaywallContext = .standard
+                    }
+                }
+            #endif
             .whatsNewPresentation {
-                showActions || showModels || showSettings || showRealtime || showFeaturePaywall
+                showActions || showModels || showSettings || showRealtime || presentedPaywallContext != nil
             }
             .tint(colors.accent)
             .onReceive(NotificationCenter.default.publisher(for: .deepLinkRealtimeRequested)) { notification in
@@ -334,7 +371,7 @@ extension RootTabView {
                 showModels = false
                 showSettings = false
                 showRealtime = false
-                showFeaturePaywall = false
+                presentedPaywallContext = nil
             }
         }
 

@@ -8,6 +8,9 @@
 import os
 import ShareCore
 import SwiftUI
+#if os(iOS)
+    import TipKit
+#endif
 #if os(macOS)
     import UniformTypeIdentifiers
 #endif
@@ -47,19 +50,15 @@ struct AITranslatorApp: App {
         #if (DEBUG || TLINGO_LOCAL_DEVICE_BENCHMARK) && os(iOS)
             if DebugDevicePerformanceView.isEnabled { return }
         #endif
+        #if DEBUG && os(iOS)
+            if DebugRealtimeCompareView.isEnabled { return }
+        #endif
         MetricKitReporter.shared.start()
-        // Keep automatic reporting out of XCTest and screenshot/UI-test launches.
-        let environment = ProcessInfo.processInfo.environment
-        let isTestProcess = ["XCTestConfigurationFilePath", "XCTestBundlePath", "XCTestSessionIdentifier"]
-            .contains { environment[$0] != nil } || NSClassFromString("XCTestCase") != nil
-        if !isTestProcess, !Self.isAutomatedLaunch {
-            AirCrashReports.start(
-                apiKey: AirFeedbackConfiguration.appKey,
-                endpoint: AirFeedbackConfiguration.crashEndpoint,
-                teamID: AirFeedbackConfiguration.teamID
-            )
-        }
-
+        #if os(iOS)
+            if !Self.isAutomatedLaunch {
+                try? Tips.configure()
+            }
+        #endif
         // Debug: Print configuration on launch
         #if DEBUG
             logger.info("AITranslator launching...")
@@ -99,6 +98,8 @@ struct AITranslatorApp: App {
                         DebugStreamingRenderView()
                     } else if DebugDevicePerformanceView.isEnabled {
                         DebugDevicePerformanceView()
+                    } else if DebugRealtimeCompareView.isEnabled {
+                        DebugRealtimeCompareView()
                     } else if ProcessInfo.processInfo.environment["TLINGO_TEXT_BENCHMARK"] == "1" {
                         TextTranslationBenchmarkView()
                     } else {

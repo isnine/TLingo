@@ -218,15 +218,15 @@ struct RealtimeCaptionDisplayTests {
         #expect(signature == nil)
     }
 
-    @Test("Keeps pending source visible in translation-only mode until translation arrives")
-    func keepsPendingSourceVisibleInTranslationOnlyMode() {
+    @Test("Shows an ellipsis instead of pending source in translation-only mode until translation arrives")
+    func showsEllipsisForPendingSourceInTranslationOnlyMode() {
         let lines = RealtimeCaptionDisplay.lines(
             from: [],
             pendingSource: "But",
             mode: .translationOnly
         )
 
-        #expect(lines == [RealtimeCaptionLine(id: "pending-source", kind: .source, text: "But", isPending: true)])
+        #expect(lines == [RealtimeCaptionLine(id: "pending-translation", kind: .translation, text: "…", isPending: true)])
     }
 
     @Test("Aligns translated current sentence after untranslated earlier source")

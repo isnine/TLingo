@@ -17,7 +17,11 @@ struct RealtimeTranslationProviderTests {
             .appleTranslator,
             .appleTranslationRealtime,
             .transcriptionOnly,
+            .geminiLiveTranslate,
         ])
+        #expect(RealtimeTranslationProvider.geminiLiveTranslate.requiresPremium)
+        #expect(RealtimeTranslationProvider.geminiLiveTranslate.streamsSpeechTranslation)
+        #expect(!RealtimeTranslationProvider.geminiLiveTranslate.usesAppleTextTranslation)
         #expect(RealtimeTranslationProvider.appleTranslator.modelID == ModelConfig.appleTranslateID)
         #expect(!RealtimeTranslationProvider.transcriptionOnly.performsTranslation)
         #expect(!RealtimeTranslationProvider.transcriptionOnly.usesAppleTextTranslation)

@@ -74,6 +74,12 @@ public struct ModelConfig: Identifiable, Hashable, Codable, Sendable {
     /// Well-known identifier for the free GPT-5 Nano model.
     public static let nanoModelID = "gpt-5-nano"
 
+    /// Legacy free cloud model IDs merged into the unified `free-model` catalog entry.
+    public static let retiredFreeCloudModelIDs: Set<String> = [
+        "gpt-5-mini",
+        "gemini-3.8-flash",
+    ]
+
     /// Well-known identifier for the on-device Apple Foundation Model.
     public static let foundationModelID = "apple-foundation-model"
 
@@ -190,6 +196,17 @@ public struct ModelConfig: Identifiable, Hashable, Codable, Sendable {
     public static func firstFreeCloudModel(in cloudModels: [ModelConfig]) -> ModelConfig? {
         let freeModels = cloudModels.filter { $0.isCloudModel && !$0.isPremium }
         return freeModels.first(where: { !$0.hidden }) ?? freeModels.first
+    }
+
+    /// Server-controlled free cloud models for onboarding demos (`isDefault` on `/models`),
+    /// falling back to the first visible free cloud model.
+    public static func onboardingFreeCloudModels(in cloudModels: [ModelConfig]) -> [ModelConfig] {
+        let freeModels = cloudModels.filter { $0.isCloudModel && !$0.isPremium && !$0.hidden }
+        let defaults = freeModels.filter(\.isDefault)
+        if !defaults.isEmpty {
+            return defaults
+        }
+        return firstFreeCloudModel(in: cloudModels).map { [$0] } ?? []
     }
 
     /// First-run selection: Microsoft Translate plus the first free AI model.

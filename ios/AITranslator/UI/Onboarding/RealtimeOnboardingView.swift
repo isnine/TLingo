@@ -257,7 +257,7 @@
             .task(id: "\(step.rawValue)-\(inputIndex)") {
                 guard step == .tryIt else { return }
                 showSkipOption = false
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 showSkipOption = true
             }

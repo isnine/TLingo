@@ -19,7 +19,9 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
     case teal
     case indigo
 
-    public var id: String { rawValue }
+    public var id: String {
+        rawValue
+    }
 
     public var displayName: String {
         switch self {
@@ -36,7 +38,7 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
 
     public var color: Color {
         switch self {
-        case .orange: return Color(red: 232 / 255, green: 98 / 255, blue: 40 / 255)
+        case .orange: return Color(red: 218 / 255, green: 119 / 255, blue: 86 / 255)
         case .blue: return Color(red: 82 / 255, green: 121 / 255, blue: 248 / 255)
         case .purple: return Color(red: 149 / 255, green: 97 / 255, blue: 226 / 255)
         case .pink: return Color(red: 226 / 255, green: 79 / 255, blue: 120 / 255)
@@ -51,7 +53,7 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
     /// every value keeps white text at or above 4.5:1.
     public var strongColor: Color {
         switch self {
-        case .orange: return Color(red: 202 / 255, green: 76 / 255, blue: 22 / 255)
+        case .orange: return Color(red: 181 / 255, green: 80 / 255, blue: 46 / 255)
         case .blue: return Color(red: 60 / 255, green: 104 / 255, blue: 247 / 255)
         case .purple: return Color(red: 142 / 255, green: 86 / 255, blue: 224 / 255)
         case .pink: return Color(red: 220 / 255, green: 44 / 255, blue: 93 / 255)
@@ -62,53 +64,53 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public static let `default`: AccentTheme = .blue
+    public static let `default`: AccentTheme = .orange
 }
 
 public enum AppColors {
     private static let background = AdaptiveColor(
-        light: Color(red: 246 / 255, green: 246 / 255, blue: 250 / 255),
-        dark: Color(red: 17 / 255, green: 17 / 255, blue: 24 / 255)
+        light: Color(red: 245 / 255, green: 242 / 255, blue: 235 / 255),
+        dark: Color(red: 25 / 255, green: 24 / 255, blue: 22 / 255)
     )
     private static let cardBackground = AdaptiveColor(
-        light: Color.white,
-        dark: Color(red: 24 / 255, green: 24 / 255, blue: 31 / 255)
+        light: Color(red: 252 / 255, green: 251 / 255, blue: 247 / 255),
+        dark: Color(red: 35 / 255, green: 33 / 255, blue: 30 / 255)
     )
     private static let inputBackground = AdaptiveColor(
-        light: Color.white,
-        dark: Color(red: 38 / 255, green: 38 / 255, blue: 44 / 255)
+        light: Color(red: 253 / 255, green: 252 / 255, blue: 249 / 255),
+        dark: Color(red: 43 / 255, green: 41 / 255, blue: 37 / 255)
     )
     private static let textPrimary = AdaptiveColor(
-        light: Color(red: 28 / 255, green: 28 / 255, blue: 34 / 255),
-        dark: Color.white
+        light: Color(red: 38 / 255, green: 35 / 255, blue: 31 / 255),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255)
     )
     private static let textSecondary = AdaptiveColor(
-        light: Color.black.opacity(0.6),
-        dark: Color.white.opacity(0.65)
+        light: Color(red: 60 / 255, green: 52 / 255, blue: 42 / 255).opacity(0.68),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.65)
     )
     private static let chipSecondaryBackground = AdaptiveColor(
-        light: Color.black.opacity(0.05),
-        dark: Color.white.opacity(0.25)
+        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.06),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.14)
     )
     private static let chipSecondaryText = AdaptiveColor(
-        light: Color.black.opacity(0.7),
-        dark: Color.white
+        light: Color(red: 38 / 255, green: 35 / 255, blue: 31 / 255).opacity(0.82),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255)
     )
     private static let divider = AdaptiveColor(
-        light: Color.black.opacity(0.06),
-        dark: Color.white.opacity(0.08)
+        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.11),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.10)
     )
     private static let skeleton = AdaptiveColor(
-        light: Color.black.opacity(0.08),
-        dark: Color.white.opacity(0.12)
+        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.08),
+        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.11)
     )
     private static let success = AdaptiveColor(
-        light: Color(red: 42 / 255, green: 160 / 255, blue: 90 / 255),
-        dark: Color(red: 64 / 255, green: 193 / 255, blue: 129 / 255)
+        light: Color(red: 51 / 255, green: 107 / 255, blue: 66 / 255),
+        dark: Color(red: 89 / 255, green: 181 / 255, blue: 119 / 255)
     )
     private static let error = AdaptiveColor(
-        light: Color(red: 207 / 255, green: 74 / 255, blue: 74 / 255),
-        dark: Color(red: 238 / 255, green: 110 / 255, blue: 115 / 255)
+        light: Color(red: 190 / 255, green: 69 / 255, blue: 58 / 255),
+        dark: Color(red: 229 / 255, green: 117 / 255, blue: 107 / 255)
     )
 
     public static func palette(for colorScheme: ColorScheme) -> Palette {
@@ -124,25 +126,72 @@ public enum AppColors {
             self.accentTheme = accentTheme
         }
 
-        public var background: Color { AppColors.background.resolve(colorScheme) }
-        public var cardBackground: Color { AppColors.cardBackground.resolve(colorScheme) }
-        public var inputBackground: Color { AppColors.inputBackground.resolve(colorScheme) }
+        public var background: Color {
+            AppColors.background.resolve(colorScheme)
+        }
+
+        public var cardBackground: Color {
+            AppColors.cardBackground.resolve(colorScheme)
+        }
+
+        public var inputBackground: Color {
+            AppColors.inputBackground.resolve(colorScheme)
+        }
+
         /// Accent for text, icons and tints. Light mode uses the stronger variant so
         /// links and icons stay legible on white.
-        public var accent: Color { colorScheme == .dark ? accentTheme.color : accentTheme.strongColor }
+        public var accent: Color {
+            colorScheme == .dark ? accentTheme.color : accentTheme.strongColor
+        }
+
         /// Fill behind `onAccent` content: selected chips, send buttons, primary capsules.
-        public var accentFill: Color { accentTheme.strongColor }
-        public var onAccent: Color { Color.white }
-        public var textPrimary: Color { AppColors.textPrimary.resolve(colorScheme) }
-        public var textSecondary: Color { AppColors.textSecondary.resolve(colorScheme) }
-        public var chipPrimaryBackground: Color { accentFill }
-        public var chipSecondaryBackground: Color { AppColors.chipSecondaryBackground.resolve(colorScheme) }
-        public var chipPrimaryText: Color { onAccent }
-        public var chipSecondaryText: Color { AppColors.chipSecondaryText.resolve(colorScheme) }
-        public var divider: Color { AppColors.divider.resolve(colorScheme) }
-        public var skeleton: Color { AppColors.skeleton.resolve(colorScheme) }
-        public var success: Color { AppColors.success.resolve(colorScheme) }
-        public var error: Color { AppColors.error.resolve(colorScheme) }
+        public var accentFill: Color {
+            accentTheme.strongColor
+        }
+
+        public var onAccent: Color {
+            Color.white
+        }
+
+        public var textPrimary: Color {
+            AppColors.textPrimary.resolve(colorScheme)
+        }
+
+        public var textSecondary: Color {
+            AppColors.textSecondary.resolve(colorScheme)
+        }
+
+        public var chipPrimaryBackground: Color {
+            accentFill
+        }
+
+        public var chipSecondaryBackground: Color {
+            AppColors.chipSecondaryBackground.resolve(colorScheme)
+        }
+
+        public var chipPrimaryText: Color {
+            onAccent
+        }
+
+        public var chipSecondaryText: Color {
+            AppColors.chipSecondaryText.resolve(colorScheme)
+        }
+
+        public var divider: Color {
+            AppColors.divider.resolve(colorScheme)
+        }
+
+        public var skeleton: Color {
+            AppColors.skeleton.resolve(colorScheme)
+        }
+
+        public var success: Color {
+            AppColors.success.resolve(colorScheme)
+        }
+
+        public var error: Color {
+            AppColors.error.resolve(colorScheme)
+        }
     }
 
     private struct AdaptiveColor {
@@ -176,5 +225,7 @@ public struct ThemeColors: DynamicProperty {
 
     public init() {}
 
-    public var wrappedValue: AppColorPalette { AppColors.palette(for: colorScheme) }
+    public var wrappedValue: AppColorPalette {
+        AppColors.palette(for: colorScheme)
+    }
 }

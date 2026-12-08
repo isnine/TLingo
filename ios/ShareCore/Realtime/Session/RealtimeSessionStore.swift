@@ -126,6 +126,8 @@ public final class RealtimeSessionStore: ObservableObject {
         /// True once the iPhone Audio broadcast extension is recognizing app audio.
         @Published public internal(set) var isIPhoneAudioCaptureReady = false
     #endif
+    /// Set while a quiet Gemini Transcribe Live session counts down to an automatic pause.
+    @Published public internal(set) var autoPauseDeadline: Date?
 
     public var hasRequiredLanguageSelection: Bool {
         return RealtimeSetupPromptRequirement.hasRequiredLanguageSelection(
@@ -209,6 +211,8 @@ public final class RealtimeSessionStore: ObservableObject {
     var lastCaptionRevisionTime: ContinuousClock.Instant?
     var activeSessionID = UUID()
     var drainingSessionID: UUID?
+    var geminiTranscribeIdleTask: Task<Void, Never>?
+    var geminiTranscribeLastSpeechAt = Date()
     #if os(iOS)
         public static let broadcastUploadExtensionBundleIdentifier = "com.zanderwang.AITranslator.BroadcastUpload"
         nonisolated static let broadcastPickerWaitTimeout: TimeInterval = 15
@@ -226,6 +230,8 @@ public final class RealtimeSessionStore: ObservableObject {
         var hostRecognitionRelayDrainTask: Task<Void, Never>?
         var hostRecognitionRelayReader: RealtimeAudioRelayReader?
         var isDrainingHostRecognitionRelay = false
+        var geminiLiveTranscript = RealtimeGeminiLiveTranscript()
+        var geminiLiveSettleTask: Task<Void, Never>?
         nonisolated static let hostRecognitionRelayPollInterval: Duration = .milliseconds(50)
         /// Audio older than this after a stall is dropped instead of overflowing the recognizer backlog.
         nonisolated static let hostRecognitionRelayMaximumChunkDuration: TimeInterval = 10
@@ -282,6 +288,10 @@ public final class RealtimeSessionStore: ObservableObject {
             }
             realtimePipelineCoordinator.onMemoryPressureChanged = { [weak self] constrained in
                 self?.isRealtimeMemoryConstrained = constrained
+            }
+            realtimePipelineCoordinator.onRecognitionActivity = { [weak self] nodeID in
+                guard nodeID == RecognitionModelDescriptor.geminiTranscribeLive.id else { return }
+                self?.noteGeminiTranscribeSpeech()
             }
             realtimePipelineCoordinator.onLaneTerminated = { [weak self] laneID, message in
                 guard let self else { return }
@@ -378,10 +388,12 @@ public final class RealtimeSessionStore: ObservableObject {
             guard !isMemoryConstrained else {
                 return .memoryPressure
             }
-            for configuration in configurations {
+            for configuration in configurations where !configuration.translationProvider.streamsSpeechTranslation {
                 let model: RecognitionModelDescriptor
                 if configuration.recognitionModelID == RecognitionModelDescriptor.mossTranscribeDiarize.id {
                     model = .mossTranscribeDiarize
+                } else if configuration.recognitionModelID == RecognitionModelDescriptor.geminiTranscribeLive.id {
+                    model = .geminiTranscribeLive
                 } else {
                     guard let descriptor = RecognitionModelStore.descriptor(
                               forModelID: configuration.recognitionModelID
@@ -399,7 +411,9 @@ public final class RealtimeSessionStore: ObservableObject {
                     guard hasImportedAudio else {
                         return .importedAudioRequired(model.title)
                     }
-                } else if !RecognitionModelStore.isSelectable(model) {
+                } else if !RecognitionModelStore.isSelectable(model),
+                          model.runtime != .geminiTranscribeLive || !RecognitionModelStore.isRuntimeSupported(model)
+                {
                     return .unsupportedRecognitionModel(model.title)
                 }
                 guard model.supports(sourceLanguage: sourceLanguage) else {
@@ -440,10 +454,9 @@ public final class RealtimeSessionStore: ObservableObject {
         public func addDefaultLane() async throws {
             let recognitionModelID = preferences.realtimeRecognitionModelID
             guard let translationProvider = RealtimeTranslationProvider.availableCases.first(where: { provider in
-                !laneConfigurations.contains {
-                    $0.recognitionModelID == recognitionModelID &&
-                        $0.translationProvider == provider
-                }
+                let key = RealtimeLaneConfiguration(recognitionModelID: recognitionModelID, translationProvider: provider)
+                    .combinationKey
+                return !provider.requiresPremium && !laneConfigurations.contains { $0.combinationKey == key }
             }) else {
                 throw RealtimePipelineError.duplicateLane
             }
@@ -464,29 +477,31 @@ public final class RealtimeSessionStore: ObservableObject {
                 throw RealtimePipelineError.memoryPressure
             }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
-            guard model.runtime != .mossOffline || hasImportedAudio else {
-                throw RealtimeRecognizerError.unsupportedModel(model.id)
-            }
-            guard !laneConfigurations.contains(where: {
-                $0.recognitionModelID == model.id &&
-                    $0.translationProvider == translationProvider
-            }) else {
-                throw RealtimePipelineError.duplicateLane
-            }
-            guard model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else {
-                throw RealtimeRecognizerError.unsupportedModel(model.id)
-            }
-            guard await RecognitionModelStore.shared.isModelCached(model) else {
-                throw RealtimePipelineError.modelNotDownloaded(model.title)
-            }
             let configuration = RealtimeLaneConfiguration(
                 recognitionModelID: model.id,
                 translationProvider: translationProvider
             )
+            guard !laneConfigurations.contains(where: { $0.combinationKey == configuration.combinationKey }) else {
+                throw RealtimePipelineError.duplicateLane
+            }
+            if !translationProvider.streamsSpeechTranslation {
+                guard model.runtime != .mossOffline || hasImportedAudio else {
+                    throw RealtimeRecognizerError.unsupportedModel(model.id)
+                }
+                guard model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else {
+                    throw RealtimeRecognizerError.unsupportedModel(model.id)
+                }
+                guard await RecognitionModelStore.shared.isModelCached(model) else {
+                    throw RealtimePipelineError.modelNotDownloaded(model.title)
+                }
+            }
             _ = try RealtimePipelineCoordinator.validated(laneConfigurations + [configuration])
             if isRunning {
                 try await ensureAppleTranslateLanguagesInstalledIfNeeded(providers: [translationProvider])
                 try await realtimePipelineCoordinator.addLane(configuration)
+                if configuration.usesGeminiTranscribe, geminiTranscribeIdleTask == nil, importedAudioURL == nil {
+                    startGeminiTranscribeIdleWatch()
+                }
             }
             laneConfigurations.append(configuration)
             laneSnapshots.append(RealtimeLaneSnapshot(
@@ -510,6 +525,9 @@ public final class RealtimeSessionStore: ObservableObject {
             laneSnapshots.removeAll { $0.id == id }
             if isRunning {
                 await realtimePipelineCoordinator.removeLane(id: id)
+                if !laneConfigurations.contains(where: \.usesGeminiTranscribe) {
+                    stopGeminiTranscribeIdleWatch()
+                }
             }
             if primaryLaneID == id, let first = laneConfigurations.first {
                 primaryLaneID = first.id
@@ -544,12 +562,13 @@ public final class RealtimeSessionStore: ObservableObject {
                 return
             }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
-            guard model.runtime != .mossOffline || hasImportedAudio,
-                  model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else { return }
+            guard translationProvider.streamsSpeechTranslation ||
+                (model.runtime != .mossOffline || hasImportedAudio) &&
+                model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else { return }
+            let combinationKey = RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: translationProvider)
+                .combinationKey
             let duplicate = laneConfigurations.contains {
-                $0.id != id &&
-                    $0.recognitionModelID == model.id &&
-                    $0.translationProvider == translationProvider
+                $0.id != id && $0.combinationKey == combinationKey
             }
             guard !duplicate else { return }
             let previousModelID = laneConfigurations[index].recognitionModelID
@@ -677,6 +696,10 @@ public final class RealtimeSessionStore: ObservableObject {
         }
     #endif
 
+    #if os(iOS)
+        nonisolated static let startupCaptureSampleRate = 16000
+    #endif
+
     public func start() async {
         logRealtime(
             """
@@ -736,10 +759,23 @@ public final class RealtimeSessionStore: ObservableObject {
         errorMessage = nil
         startFailureAlert = nil
 
+        #if os(iOS)
+            let capturesBeforeRecognition = inputSource == .microphone
+        #endif
         do {
             #if os(macOS)
                 if importedAudioURL == nil {
                     try await startLiveCaptureBeforeRecognition()
+                }
+            #elseif os(iOS)
+                if capturesBeforeRecognition {
+                    activeRecognizer.beginStartupBuffering()
+                    startRealtimeHistorySessionIfNeeded()
+                    statusText = String(localized: "Starting \(inputSource.title)...")
+                    try await microphoneAudioCapture.start(
+                        sampleRate: Self.startupCaptureSampleRate,
+                        allowsPlayback: playsGeminiLiveSpeech
+                    )
                 }
             #endif
             let audioSampleRate = try await startRecognition(sessionID: sessionID)
@@ -748,7 +784,9 @@ public final class RealtimeSessionStore: ObservableObject {
                     startRealtimeHistorySessionIfNeeded()
                 }
             #else
-                startRealtimeHistorySessionIfNeeded()
+                if !capturesBeforeRecognition {
+                    startRealtimeHistorySessionIfNeeded()
+                }
             #endif
             guard shouldAcceptRealtimeCallback(sessionID: sessionID) else {
                 await stop()
@@ -769,10 +807,12 @@ public final class RealtimeSessionStore: ObservableObject {
                 statusText = String(localized: "Starting \(inputSource.title)...")
                 switch inputSource {
                 case .microphone:
-                    try await microphoneAudioCapture.start(
-                        sampleRate: audioSampleRate,
-                        allowsPlayback: false
-                    )
+                    if audioSampleRate != Self.startupCaptureSampleRate {
+                        try await microphoneAudioCapture.start(
+                            sampleRate: audioSampleRate,
+                            allowsPlayback: playsGeminiLiveSpeech
+                        )
+                    }
                 case .iphoneAudio:
                     throw RealtimeIPhoneAudioPreflightFailure.appleTranslateUnavailable
                 }
@@ -855,9 +895,12 @@ public final class RealtimeSessionStore: ObservableObject {
             secondaryAudioSource = nil
         #endif
         #if os(macOS)
+            stopGeminiTranscribeIdleWatch()
             await realtimePipelineCoordinator.stop()
             realtimePipelineAudioFanout.resetTimeline()
         #else
+            stopGeminiTranscribeIdleWatch()
+            activeRecognizer.endStartupBuffering()
             await activeRecognizer.stop()
         #endif
         await callbackDrain.wait()
@@ -901,7 +944,9 @@ public final class RealtimeSessionStore: ObservableObject {
     /// Starts loading the selected local recognition model so a later start does not wait for it.
     public func prewarmRecognitionModel() async {
         #if os(iOS) && arch(arm64) && canImport(FluidAudio)
-            guard !isRunning, !isStarting, inputSource == .microphone else { return }
+            guard !isRunning, !isStarting, inputSource == .microphone,
+                  !preferences.realtimeTranslationProvider.streamsSpeechTranslation
+            else { return }
             let model = RecognitionModelStore.selectableDescriptor(
                 forModelID: preferences.realtimeRecognitionModelID
             )
@@ -968,6 +1013,7 @@ public final class RealtimeSessionStore: ObservableObject {
         #if os(macOS)
             realtimePipelineCoordinator.setPaused(isPaused)
         #endif
+        noteGeminiTranscribeSpeech()
         statusText = isPaused ? String(localized: "Paused") : String(localized: "Listening to \(inputSource.title)")
         logRealtime("pause toggled paused=\(isPaused) translating=\(isTranslating) status=\(statusText)")
         if isPaused, !isTranslating {
@@ -1008,6 +1054,9 @@ public final class RealtimeSessionStore: ObservableObject {
         captionClearAnchor = .empty
         transcriptAccumulator.reset()
         translationState.reset()
+        #if os(iOS)
+            resetGeminiLiveTranscript()
+        #endif
         #if os(macOS)
             realtimePipelineCoordinator.reset()
             laneSnapshots = laneConfigurations.map {

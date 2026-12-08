@@ -363,7 +363,7 @@ extension RealtimeSessionStore {
         switch provider {
         case .appleTranslator, .appleTranslationRealtime:
             return AppleTranslationErrorFormatter.describe(error, source: source, target: target)
-        case .transcriptionOnly:
+        case .transcriptionOnly, .geminiLiveTranslate:
             return describe(error)
         }
     }
@@ -655,6 +655,37 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
     }
 }
 
+#if os(iOS)
+    extension RealtimeSessionStore: RealtimeGeminiTranscribeRecognizerDelegate {
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didRecognize result: RealtimeRecognitionResult
+        ) {
+            let callbackDrain = callbackDrain
+            callbackDrain.enter()
+            Task { @MainActor [weak self] in
+                defer { callbackDrain.leave() }
+                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+                noteGeminiTranscribeSpeech()
+                handleRecognized(result)
+            }
+        }
+
+        nonisolated func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didFail error: Error
+        ) {
+            let callbackDrain = callbackDrain
+            callbackDrain.untrackedMainActorTask { [weak self] in
+                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+                await handleRuntimeFailure(error, context: "geminiTranscribe")
+            }
+        }
+    }
+#endif
+
 #if arch(arm64) && canImport(FluidAudio)
     extension RealtimeSessionStore: RealtimeFluidAudioRecognizerDelegate {
         nonisolated func realtimeFluidAudioRecognizer(
@@ -797,13 +828,18 @@ extension RealtimeSessionStore: RealtimeMicrophoneAudioCaptureDelegate {
     nonisolated func realtimeMicrophoneAudioCapture(
         _ capture: RealtimeMicrophoneAudioCapture,
         didReceiveAudioSampleCount count: Int,
-        level: Float?
+        level: Float?,
+        rawLevel: Float?
     ) {
         #if os(macOS)
             guard capture === microphoneAudioCapture else { return }
         #endif
         Task { @MainActor [weak self] in
-            self?.updateAudioSampleCount(count, level: level)
+            guard let self, self.isRunning, !self.isPaused else { return }
+            if let rawLevel {
+                self.inputLevel.updateFaintLevel(decibels: rawLevel)
+            }
+            self.updateAudioSampleCount(count, level: level)
         }
     }
 

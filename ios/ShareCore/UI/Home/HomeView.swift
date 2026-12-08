@@ -42,7 +42,6 @@ public struct HomeView: View {
     @ObservedObject var entitlement = Entitlement.shared
     @State var hasTriggeredAutoRequest = false
     /// The waveform alone reads as voice input, so it carries a label until first use.
-    @AppStorage("home.hasUsedRealtimeButton") var hasUsedRealtimeButton = false
     @State var recentTextRecords: [HomeRecentRecord] = []
     @State var recentRecordsRefreshTask: Task<Void, Never>?
     @State var isInputExpanded: Bool
@@ -426,8 +425,10 @@ public struct HomeView: View {
                                     .accessibilityIdentifier("home_history_button")
                             }
                         }
-                        ToolbarItem(placement: .principal) {
-                            navigationBarLanguageSelector
+                        if languageSelectorPlacement == .languageBar {
+                            ToolbarItem(placement: .principal) {
+                                phoneLanguageBar
+                            }
                         }
                         ToolbarItem(placement: .topBarTrailing) {
                             phoneSettingsButton

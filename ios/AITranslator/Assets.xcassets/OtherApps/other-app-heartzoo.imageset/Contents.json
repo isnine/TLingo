@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "other-app-heartzoo.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

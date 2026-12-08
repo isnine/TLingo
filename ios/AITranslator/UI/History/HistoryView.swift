@@ -195,7 +195,7 @@ struct HistoryView: View {
                 Text("This action cannot be undone.")
             }
             .sheet(isPresented: $showFeaturePaywall) {
-                PaywallView(context: .featureLocked)
+                PaywallView(context: .featureLocked(.history))
             }
     }
 

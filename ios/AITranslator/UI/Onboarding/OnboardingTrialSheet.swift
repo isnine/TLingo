@@ -19,9 +19,29 @@
     private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "OnboardingTrial")
 
     struct OnboardingTrialSheet: View {
+        enum Mode {
+            case translation
+            case grammarCheck
+
+            var title: LocalizedStringKey {
+                switch self {
+                case .translation: "Translate"
+                case .grammarCheck: "Grammar Check"
+                }
+            }
+
+            var outputType: OutputType {
+                switch self {
+                case .translation: .translate
+                case .grammarCheck: .grammarCheck
+                }
+            }
+        }
+
         @Environment(\.colorScheme) private var colorScheme
         @Environment(\.dismiss) private var dismiss
 
+        let mode: Mode
         let inputText: String
         let trialModels: [ModelConfig]
 
@@ -30,7 +50,8 @@
 
         @ThemeColors private var colors: AppColorPalette
 
-        init(inputText: String, trialModels: [ModelConfig]) {
+        init(mode: Mode = .grammarCheck, inputText: String, trialModels: [ModelConfig]) {
+            self.mode = mode
             self.inputText = inputText
             self.trialModels = trialModels
             _viewModel = StateObject(wrappedValue: HomeViewModel(
@@ -46,7 +67,7 @@
                     onReplace: nil,
                     onConversation: nil
                 )
-                .navigationTitle("Grammar Check")
+                .navigationTitle(mode.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -78,11 +99,11 @@
                 return
             }
             viewModel.refreshConfiguration()
-            guard let grammarAction = viewModel.actions.first(where: { $0.outputType == .grammarCheck }) else {
-                logger.error("Trial sheet found no Grammar Check action; skipping auto-trigger")
+            guard let action = viewModel.actions.first(where: { $0.outputType == mode.outputType }) else {
+                logger.error("Trial sheet found no matching action for \(String(describing: mode)); skipping auto-trigger")
                 return
             }
-            viewModel.selectAction(grammarAction)
+            viewModel.selectAction(action)
             viewModel.inputText = trimmed
             viewModel.performSelectedAction()
         }

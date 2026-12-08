@@ -81,8 +81,8 @@ private struct WhatsNewPresentation: ViewModifier {
         guard let pending = WhatsNew.pendingSummary(isExistingUser: isExistingUser) else { return }
         #if os(iOS)
             // First-run onboarding and its paywall own this launch; the notes wait for the next one.
-            guard Entitlement.shared.isPro
-                || (preferences.hasSeenDefaultTranslationOnboarding && preferences.hasSeenIOSPaywallOnboarding)
+            guard preferences.hasSeenDefaultTranslationOnboarding,
+                  Entitlement.shared.isPro || preferences.hasSeenIOSPaywallOnboarding
             else { return }
         #endif
 

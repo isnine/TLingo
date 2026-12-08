@@ -258,7 +258,7 @@ public final class LLMService {
 
             let path = "/\(model.id)/chat/completions"
             CloudAuthHelper.applyAuth(to: &request, path: path)
-            if onboardingTrial {
+            if onboardingTrial, model.isPremium {
                 // The Worker spends this device's trial quota instead of checking
                 // premium. Skip premium proof so the trial path is unambiguous in logs.
                 let deviceID = try await trialDeviceID(urlSession)

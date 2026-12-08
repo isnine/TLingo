@@ -86,7 +86,9 @@
             }
         }
 
-        private static var chipRowFadeWidth: CGFloat { 28 }
+        private static var chipRowFadeWidth: CGFloat {
+            28
+        }
 
         // MARK: - Language Pill
 
@@ -202,7 +204,6 @@
 
         // MARK: - Result Section
 
-        @ViewBuilder
         private var resultSection: some View {
             ScrollView {
                 VStack(spacing: usesCompactSnapshotMetrics ? 6 : 12) {
@@ -350,7 +351,7 @@
 
         private var configurationLoadingOverlay: some View {
             LoadingOverlay(
-                backgroundColor: Color(UIColor.systemBackground).opacity(0.95),
+                backgroundColor: colors.background.opacity(0.95),
                 messageFont: .system(size: 13),
                 textColor: colors.textSecondary,
                 accentColor: colors.accent
@@ -366,7 +367,7 @@
                     .fill(colors.accent)
             } else {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
+                    .fill(colors.chipSecondaryBackground)
             }
         }
     }

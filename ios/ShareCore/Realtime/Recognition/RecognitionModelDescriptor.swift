@@ -8,6 +8,7 @@ public enum RecognitionModelRuntime: String, Equatable, Sendable {
     case mossOffline
     case mlxStreaming
     case onnx
+    case geminiTranscribeLive
 }
 
 public enum RecognitionModelPlatform: String, Equatable, Hashable, Sendable {
@@ -34,6 +35,19 @@ public enum RecognitionFluidAudioModel: String, Equatable, Sendable {
     case nemotronStreaming1120
     case nemotronStreaming2240
     case nemotronMultilingual2240
+    case parakeetUnified1120
+}
+
+public enum RecognitionModelDownloadSource: Equatable, Sendable {
+    case apple
+    case huggingFace
+
+    public var title: String {
+        switch self {
+        case .apple: String(localized: "Accelerated CDN")
+        case .huggingFace: "Hugging Face"
+        }
+    }
 }
 
 public enum RecognitionModelDownload: Equatable, Sendable {
@@ -118,6 +132,8 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
             return String(localized: "Use for low-latency English captions.")
         case Self.parakeetEOU1280.id:
             return String(localized: "Use for higher-accuracy English captions with natural EOU boundaries.")
+        case Self.parakeetUnified.id:
+            return String(localized: "Use for accurate English captions with punctuation.")
         case Self.nemotronStreaming560.id:
             return String(localized: "Use for lower-latency English streaming recognition.")
         case Self.nemotronStreaming1120.id:
@@ -148,7 +164,7 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
     public func supports(languageID: String) -> Bool {
         let supported: Set<String> = if !supportedLanguageIDs.isEmpty {
             Set(supportedLanguageIDs.map(Self.normalizedLanguageID))
-        } else if runtime == .appleSpeech {
+        } else if runtime == .appleSpeech || runtime == .geminiTranscribeLive {
             Self.commonLanguageIDs.union(Self.appleSpeechLanguageIDs)
         } else {
             // Unlisted models were validated against the common list before the full catalog existed.
@@ -195,6 +211,8 @@ public extension RecognitionModelRuntime {
             return "MLX"
         case .onnx:
             return "ONNX"
+        case .geminiTranscribeLive:
+            return "Gemini"
         }
     }
 }
@@ -246,6 +264,19 @@ public extension RecognitionModelDescriptor {
         license: nil
     )
 
+    static let geminiTranscribeLive = RecognitionModelDescriptor(
+        id: "gemini-3.5-transcribe-live",
+        title: "Gemini 3.5 Transcribe Live",
+        subtitle: "Cloud streaming speech recognition for 85+ languages.",
+        runtime: .geminiTranscribeLive,
+        supportedPlatforms: [.iOS, .macOS],
+        supportedLanguageIDs: [],
+        sampleRate: 16000,
+        sizeDisplayName: "",
+        download: nil,
+        license: nil
+    )
+
     static let parakeetEOU320 = RecognitionModelDescriptor(
         id: "parakeet-eou-320ms",
         title: "Parakeet EOU 320ms",
@@ -273,6 +304,21 @@ public extension RecognitionModelDescriptor {
         isExperimental: true,
         requiresAppleSilicon: true,
         download: .fluidAudio(.parakeetEOU1280),
+        license: "CC-BY-4.0"
+    )
+
+    static let parakeetUnified = RecognitionModelDescriptor(
+        id: "parakeet-unified-en-1120ms",
+        title: "Parakeet Unified",
+        subtitle: "Accurate English streaming ASR with punctuation, powered by FluidAudio.",
+        runtime: .fluidAudio,
+        supportedPlatforms: [.iOS, .macOS],
+        supportedLanguageIDs: ["en"],
+        sampleRate: 16000,
+        sizeDisplayName: RecognitionAssetPack.parakeetUnified.sizeDisplayName,
+        isExperimental: true,
+        requiresAppleSilicon: true,
+        download: .fluidAudio(.parakeetUnified1120),
         license: "CC-BY-4.0"
     )
 

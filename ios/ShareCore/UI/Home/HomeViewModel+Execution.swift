@@ -473,7 +473,7 @@ extension HomeViewModel {
             images: context.images,
             targetLanguageDescriptor: resolved.targetLanguageDescriptor,
             sourceLanguageDescriptor: resolved.sourceLanguageDescriptor,
-            onboardingTrial: !onboardingTrialModels.isEmpty,
+            onboardingTrial: onboardingTrialModels.contains(where: \.isPremium),
             refreshEntitlement: context.refreshEntitlement,
             cachedIsPremium: context.cachedIsPremium,
             cachedUsageSubject: context.usageSubject,
@@ -571,6 +571,9 @@ extension HomeViewModel {
     func cancelActiveRequest(clearResults: Bool, resetsLanguages: Bool = true) {
         currentRequestTask?.cancel()
         currentRequestTask = nil
+        evaluationTask?.cancel()
+        evaluationTask = nil
+        lastEvaluatedSignature = nil
         for task in perRunTasks.values {
             task.cancel()
         }
@@ -766,6 +769,92 @@ extension HomeViewModel {
         }
 
         recordTranslationOutcomeIfReady(for: context.generation)
+        evaluateTranslationResultsIfReady(for: context)
+    }
+
+    func evaluateTranslationResultsIfReady(for context: RequestContext) {
+        guard activeRequestContext?.generation == context.generation,
+              context.action.category == .translation,
+              !context.isWordLookup,
+              let candidates = collectEvaluationCandidates()
+        else { return }
+
+        let sourceText = context.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetLanguage = context.languages.targetLanguageDescriptor
+        guard !sourceText.isEmpty, sourceText.count <= 50000, !targetLanguage.isEmpty else { return }
+
+        let signature = ([context.generation.uuidString] + candidates
+            .sorted { $0.id < $1.id }
+            .map { "\($0.id)=\($0.text)" })
+            .joined(separator: "\u{1F}")
+        guard lastEvaluatedSignature != signature else { return }
+        lastEvaluatedSignature = signature
+
+        let sourceLanguage = context.languages.sourceLanguageDescriptor.isEmpty
+            ? nil
+            : context.languages.sourceLanguageDescriptor
+        let evaluator = translationEvaluator
+
+        evaluationTask?.cancel()
+        evaluationTask = Task { @MainActor [weak self] in
+            do {
+                let response = try await evaluator(sourceText, sourceLanguage, targetLanguage, candidates)
+                self?.applyEvaluationResponse(response, for: context, signature: signature)
+            } catch {
+                logger.debug("Translation evaluation skipped: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func collectEvaluationCandidates() -> [TranslationEvaluationCandidate]? {
+        var candidates: [TranslationEvaluationCandidate] = []
+        for run in modelRuns {
+            switch run.status {
+            case let .success(result):
+                let trimmed = result.copyText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    candidates.append(TranslationEvaluationCandidate(id: run.id, text: trimmed))
+                    if candidates.count == 12 {
+                        break
+                    }
+                }
+            case .failure:
+                break
+            case .idle, .running, .streaming, .streamingSentencePairs:
+                return nil
+            }
+        }
+        guard candidates.count >= 2, Set(candidates.map(\.text)).count >= 2 else { return nil }
+        return candidates
+    }
+
+    private func applyEvaluationResponse(
+        _ response: TranslationEvaluationResponse,
+        for context: RequestContext,
+        signature: String
+    ) {
+        guard !Task.isCancelled,
+              activeRequestContext?.generation == context.generation,
+              lastEvaluatedSignature == signature
+        else { return }
+
+        let byID = Dictionary(uniqueKeysWithValues: response.results.map { ($0.id, $0) })
+        for index in modelRuns.indices {
+            let runID = modelRuns[index].id
+            guard let item = byID[runID] else {
+                modelRuns[index].evaluation = nil
+                continue
+            }
+            modelRuns[index].evaluation = ModelRunEvaluation(
+                isRecommended: response.recommendedId == item.id,
+                isDefective: item.isDefective,
+                score: item.score,
+                accuracy: item.accuracy,
+                naturalness: item.naturalness,
+                choiceProbability: item.choiceProbability,
+                defectProbability: item.defectProbability
+            )
+        }
     }
 
     func refreshActions() {

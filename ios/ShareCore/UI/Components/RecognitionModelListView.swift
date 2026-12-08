@@ -5,39 +5,67 @@ public struct RecognitionModelListView: View {
     @ObservedObject private var preferences: AppPreferences
     private let models: [RecognitionModelDescriptor]
     private let isDisabled: Bool
+    private let offersGeminiLive: Bool
+    private let onPremiumRequired: (() -> Void)?
 
     @State private var cachedModelIDs: Set<String> = []
+    @State private var downloadSources: [String: RecognitionModelDownloadSource] = [:]
     @State private var downloadStatuses: [String: RecognitionModelDownloadStatus] = [:]
     @State private var downloadErrors: [String: String] = [:]
     @State private var downloadTasks: [String: Task<Void, Never>] = [:]
     @State private var pendingDownload: RecognitionModelDescriptor?
     @State private var unsupportedLanguageMessage = ""
     @State private var isUnsupportedLanguageAlertPresented = false
+    @State private var geminiTranscribeStatus = RealtimeGeminiTranscribeStatus.latest
+    @ThemeColors private var colors: AppColorPalette
 
     public init(
         preferences: AppPreferences = .shared,
         models: [RecognitionModelDescriptor],
-        isDisabled: Bool
+        isDisabled: Bool,
+        offersGeminiLive: Bool = false,
+        onPremiumRequired: (() -> Void)? = nil
     ) {
         self.preferences = preferences
         self.models = models
         self.isDisabled = isDisabled
+        self.offersGeminiLive = offersGeminiLive
+        self.onPremiumRequired = onPremiumRequired
     }
 
     public var body: some View {
         Form {
-            if isDisabled {
-                Section {
-                    Label("Stop realtime to change the recognition model.", systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
+            Group {
+                if isDisabled {
+                    Section {
+                        Label("Stop realtime to change the recognition model.", systemImage: "info.circle")
+                            .foregroundStyle(.secondary)
+                    }
                 }
-            }
 
-            modelSection("On This Device", models: models.filter { isAvailable($0) && isCached($0) })
-            modelSection("Available to Download", models: models.filter { isAvailable($0) && !isCached($0) })
-            modelSection("Unavailable", models: models.filter { !isAvailable($0) })
+                if offersGeminiLive {
+                    Section("Cloud") {
+                        geminiLiveRow
+                        if offersGeminiTranscribe {
+                            geminiTranscribeRow
+                        }
+                    }
+                }
+
+                modelSection("On This Device", models: models.filter { isAvailable($0) && isCached($0) })
+                modelSection("Available to Download", models: models.filter { isAvailable($0) && !isCached($0) })
+                modelSection("Unavailable", models: models.filter { !isAvailable($0) })
+            }
+            .listRowBackground(colors.cardBackground)
         }
+        .scrollContentBackground(.hidden)
+        .background(colors.background.ignoresSafeArea())
+        .tint(colors.accent)
         .navigationTitle("Recognition Model")
+        .task {
+            guard offersGeminiLive, RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) else { return }
+            geminiTranscribeStatus = await RealtimeGeminiTranscribeStatus.refresh()
+        }
         .task {
             await refreshModelState()
             while !Task.isCancelled {
@@ -100,6 +128,11 @@ public struct RecognitionModelListView: View {
         }
     }
 
+    private func limitsText(for model: RecognitionModelDescriptor) -> String {
+        guard let source = downloadSources[model.id] else { return model.limitsText }
+        return "\(model.limitsText) · \(source.title)"
+    }
+
     private func modelRow(_ model: RecognitionModelDescriptor) -> some View {
         Button {
             primaryAction(for: model)
@@ -114,7 +147,7 @@ public struct RecognitionModelListView: View {
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text(model.limitsText)
+                    Text(limitsText(for: model))
                         .font(.footnote)
                         .foregroundStyle(Color.secondary)
 
@@ -157,14 +190,87 @@ public struct RecognitionModelListView: View {
                 }
             }
         }
-        .accessibilityAddTraits(isSelected(model) ? .isSelected : [])
+        .accessibilityAddTraits(isSelected(model) && !usesGeminiLive ? .isSelected : [])
+    }
+
+    /// Gemini Live recognizes and translates in one cloud model, replacing the local recognizer and translator.
+    private var geminiLiveRow: some View {
+        Button {
+            selectGeminiLive()
+        } label: {
+            HStack(spacing: 6) {
+                Text(RealtimeTranslationProvider.geminiLiveTranslate.title)
+                    .foregroundStyle(Color.primary)
+                Image(systemName: "crown.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                Spacer(minLength: 8)
+                if usesGeminiLive {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .disabled(isDisabled)
+        .accessibilityAddTraits(usesGeminiLive ? .isSelected : [])
+    }
+
+    private var geminiTranscribeRow: some View {
+        let model = RecognitionModelDescriptor.geminiTranscribeLive
+        let isSelected = isSelected(model) && !usesGeminiLive
+        return Button {
+            guard StoreManager.shared.isPremium else {
+                onPremiumRequired?()
+                return
+            }
+            use(model)
+        } label: {
+            HStack(spacing: 6) {
+                Text(model.title)
+                    .foregroundStyle(Color.primary)
+                Image(systemName: "crown.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                Spacer(minLength: 8)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .disabled(isDisabled)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// The server can switch the model off; a saved selection stays visible so it can be changed.
+    private var offersGeminiTranscribe: Bool {
+        RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive)
+            && (geminiTranscribeStatus?.enabled == true || isSelected(.geminiTranscribeLive))
+    }
+
+    private var usesGeminiLive: Bool {
+        preferences.realtimeTranslationProvider.streamsSpeechTranslation
+    }
+
+    private func selectGeminiLive() {
+        let provider = RealtimeTranslationProvider.geminiLiveTranslate
+        guard !provider.requiresPremium || StoreManager.shared.isPremium else {
+            onPremiumRequired?()
+            return
+        }
+        preferences.setRealtimeTranslationProvider(provider)
+        RealtimeSessionStore.shared.languageSelectionDidChange()
     }
 
     @ViewBuilder
     private func accessory(for model: RecognitionModelDescriptor) -> some View {
         if isDownloading(model) {
             downloadProgressRing(progress: downloadStatuses[model.id]?.fractionCompleted)
-        } else if isSelected(model) {
+        } else if isSelected(model), !usesGeminiLive {
             Image(systemName: "checkmark")
                 .fontWeight(.semibold)
                 .foregroundStyle(.tint)
@@ -273,20 +379,27 @@ public struct RecognitionModelListView: View {
             return
         }
         preferences.setRealtimeRecognitionModelID(model.id)
+        if usesGeminiLive {
+            preferences.setRealtimeTranslationProvider(.default)
+            RealtimeSessionStore.shared.languageSelectionDidChange()
+        }
     }
 
     private func refreshModelState() async {
         var cachedIDs = Set<String>()
         var statuses: [String: RecognitionModelDownloadStatus] = [:]
+        var sources: [String: RecognitionModelDownloadSource] = [:]
         for model in models {
             if await RecognitionModelStore.shared.isModelCached(model) {
                 cachedIDs.insert(model.id)
             }
+            sources[model.id] = await RecognitionModelStore.shared.downloadSource(for: model)
             if let value = await RecognitionModelStore.shared.downloadStatus(for: model) {
                 statuses[model.id] = value
             }
         }
         cachedModelIDs = cachedIDs
+        downloadSources = sources
         downloadStatuses = statuses
     }
 

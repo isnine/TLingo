@@ -462,7 +462,7 @@ extension RealtimeSessionStore {
     func startRecognition(sessionID: UUID) async throws -> Int {
         recognitionAudioPosition = 0
         #if os(macOS)
-            for configuration in laneConfigurations {
+            for configuration in laneConfigurations where !configuration.translationProvider.streamsSpeechTranslation {
                 let model = configuration.recognitionModel
                 if model.runtime == .mossOffline {
                     guard importedAudioURL != nil else {
@@ -491,9 +491,16 @@ extension RealtimeSessionStore {
                 serializesMOSS: Self.shouldSerializeMOSS(configurations: laneConfigurations) ||
                     isRealtimeMemoryConstrained
             )
+            if importedAudioURL == nil, laneConfigurations.contains(where: \.usesGeminiTranscribe) {
+                startGeminiTranscribeIdleWatch()
+            }
             return 16000
         #else
             await activeRecognizer.stop()
+
+            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
+                return try await startGeminiLiveTranslation(sessionID: sessionID)
+            }
 
             switch preferences.realtimeRecognitionEngine {
             case .appleSpeech:
@@ -525,6 +532,16 @@ extension RealtimeSessionStore {
                     #else
                         throw RealtimeRecognizerError.unsupportedModel(model.id)
                     #endif
+                case .geminiTranscribeLive:
+                    guard StoreManager.shared.isPremium else {
+                        throw RealtimeGeminiLiveError.premiumRequired
+                    }
+                    statusText = String(localized: "Connecting to \(model.title)...")
+                    let recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
+                    try await recognizer.start(model: model, locale: speechLocale(), sessionID: sessionID)
+                    activeRecognizer.set(recognizer)
+                    startGeminiTranscribeIdleWatch()
+                    return recognizer.sampleRate
                 case .coreML, .mossOffline, .mlxStreaming, .onnx:
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 }
@@ -858,6 +875,12 @@ extension RealtimeSessionStore {
     }
 
     func finalizePendingRecognition() {
+        #if os(iOS)
+            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
+                settleGeminiLiveTranscript()
+                return
+            }
+        #endif
         let pending = transcriptAccumulator.pendingSentenceText
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pending.isEmpty else { return }
@@ -874,6 +897,7 @@ extension RealtimeSessionStore {
 
     func scheduleTranslation() {
         let provider = preferences.realtimeTranslationProvider
+        guard !provider.streamsSpeechTranslation else { return }
         guard provider.performsTranslation else {
             cancelTranslationWork()
             translationState.resetTranslationResults()

@@ -78,14 +78,12 @@
             .onDisappear {
                 viewModel.cancelActiveRequest(clearResults: false)
                 viewModel.stopSpeaking()
+                // Recorded on dismissal so onboarding celebrates and advances only
+                // after the user has seen the result, not while the sheet is up.
+                recordDefaultTranslationTrialIfNeeded()
             }
             .onAppear {
                 AppPreferences.shared.refreshFromDefaults()
-                // The extension being shown at all means the user picked TLingo
-                // from the system Translate UI — that's the onboarding signal
-                // we care about, regardless of whether the selected text has
-                // resolved yet.
-                recordDefaultTranslationTrialIfNeeded()
             }
             .task {
                 if !hasTriggeredAutoRequest {

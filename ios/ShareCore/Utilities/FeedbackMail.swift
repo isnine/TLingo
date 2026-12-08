@@ -52,7 +52,7 @@ public enum FeedbackMail {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
     }
 
-    public static let recipient = "iamzanderwang@outlook.com"
+    public static let recipient = "xiaozwan@outlook.com"
 
     public static func makeDraft() -> FeedbackMailDraft {
         makeDraft(isPremium: Entitlement.shared.isPro)

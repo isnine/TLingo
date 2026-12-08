@@ -69,6 +69,9 @@ public final class StoreManager: ObservableObject {
     #if DEBUG
         /// Debug builds grant local premium unless the developer toggles it off.
         @Published public private(set) var isDebugPremiumDisabled: Bool = false
+        /// Set when a sandbox purchase succeeds while the Debug premium grant is off,
+        /// so the UI can explain why premium does not unlock.
+        @Published public var debugPurchasedProductID: String?
 
         private static let debugPremiumDisabledKey = "debug_premium_disabled"
     #endif
@@ -94,6 +97,7 @@ public final class StoreManager: ObservableObject {
             #endif
             // Auto-enable premium in development builds unless user toggled it off
             isDebugPremiumDisabled = AppPreferences.sharedDefaults.bool(forKey: Self.debugPremiumDisabledKey)
+                || ProcessInfo.processInfo.arguments.contains("-TLingoDebugFreeUser")
             if isDebugPremiumDisabled {
                 isPremium = false
                 logger.debug("DEBUG build – premium disabled via override toggle")
@@ -188,6 +192,11 @@ public final class StoreManager: ObservableObject {
                 }
                 await checkSubscriptionStatus(including: (transaction, verification.jwsRepresentation))
                 await transaction.finish()
+                #if DEBUG
+                    if isDebugPremiumDisabled {
+                        debugPurchasedProductID = transaction.productID
+                    }
+                #endif
                 logger.info("Purchase successful: \(product.id, privacy: .public)")
                 return true
 
@@ -419,6 +428,11 @@ public final class StoreManager: ObservableObject {
 
     // MARK: - Convenience
 
+    /// Monthly product, if available.
+    public var monthlyProduct: Product? {
+        products.first { $0.id == SubscriptionProduct.monthly.rawValue }
+    }
+
     /// Annual product, if available.
     public var annualProduct: Product? {
         products.first { $0.id == SubscriptionProduct.annual.rawValue }
@@ -427,6 +441,11 @@ public final class StoreManager: ObservableObject {
     /// Lifetime product, if available.
     public var lifetimeProduct: Product? {
         products.first { $0.id == LifetimeProduct.lifetime.rawValue }
+    }
+
+    /// Discounted lifetime product for the paywall exit offer, if available.
+    public var lifetimeExitOfferProduct: Product? {
+        products.first { $0.id == LifetimeProduct.exitOffer.rawValue }
     }
 
     /// Subscription-only products (excludes lifetime).

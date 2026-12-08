@@ -203,6 +203,8 @@ public final class HomeViewModel: ObservableObject {
         public var showDiff: Bool = true
         /// When this run first showed output; fixes its slot in first-result order.
         public var firstOutputAt: Date?
+        /// Decision API quality evaluation when multiple translations are compared.
+        public var evaluation: ModelRunEvaluation?
 
         public var id: String {
             model.id
@@ -335,7 +337,21 @@ public final class HomeViewModel: ObservableObject {
             if leftFailed != rightFailed {
                 return !leftFailed
             }
-            if order == .firstCompletedFirst {
+            if order == .bestResultFirst {
+                let leftTier = bestResultSortTier(for: lhs.element)
+                let rightTier = bestResultSortTier(for: rhs.element)
+                if leftTier != rightTier {
+                    return leftTier < rightTier
+                }
+                if leftTier == 1,
+                   let leftScore = lhs.element.evaluation?.score,
+                   let rightScore = rhs.element.evaluation?.score,
+                   abs(leftScore - rightScore) > 0.0001
+                {
+                    return leftScore > rightScore
+                }
+            }
+            if order == .firstCompletedFirst || order == .bestResultFirst {
                 switch (lhs.element.firstOutputAt, rhs.element.firstOutputAt) {
                 case let (left?, right?):
                     if left != right {
@@ -353,6 +369,19 @@ public final class HomeViewModel: ObservableObject {
             let rightRank = ranks[rhs.element.id] ?? Int.max
             return leftRank == rightRank ? lhs.offset < rhs.offset : leftRank < rightRank
         }.map(\.element)
+    }
+
+    private static func bestResultSortTier(for run: ModelRunViewState) -> Int {
+        guard case .success = run.status else {
+            return 2
+        }
+        if run.evaluation?.isDefective == true {
+            return 3
+        }
+        if run.evaluation?.isRecommended == true {
+            return 0
+        }
+        return 1
     }
 
     @Published public internal(set) var isLoadingConfiguration: Bool = true
@@ -439,6 +468,19 @@ public final class HomeViewModel: ObservableObject {
     /// Incremented each time a translation request completes with at least one success.
     @Published public internal(set) var successfulTranslationCount: Int = 0
     var lastRecordedOutcomeGeneration: UUID?
+    var evaluationTask: Task<Void, Never>?
+    var lastEvaluatedSignature: String?
+    var translationEvaluator: @Sendable (
+        String, String?, String, [TranslationEvaluationCandidate]
+    ) async throws -> TranslationEvaluationResponse = { sourceText, sourceLanguage, targetLanguage, candidates in
+        try await TranslationEvaluationService.shared.evaluate(
+            sourceText: sourceText,
+            sourceLanguage: sourceLanguage,
+            targetLanguage: targetLanguage,
+            candidates: candidates
+        )
+    }
+
     let ttsService: TTSPreviewService
 
     public let placeholderHint: String = NSLocalizedString(
@@ -872,6 +914,12 @@ public final class HomeViewModel: ObservableObject {
                     || ModelConfig.isFoundationModelID($0)
             }
             resolved = currentEnabled.intersection(availableIDs).union(builtInIDs)
+            let prunedIDs = currentEnabled.subtracting(availableIDs).subtracting(builtInIDs)
+            if !prunedIDs.isDisjoint(with: ModelConfig.retiredFreeCloudModelIDs),
+               let replacement = ModelConfig.firstFreeCloudModel(in: models)
+            {
+                resolved.insert(replacement.id)
+            }
         }
         if resolved.isEmpty {
             resolved = ModelConfig.defaultEnabledModelIDs(cloudModels: models)
@@ -1006,6 +1054,9 @@ public final class HomeViewModel: ObservableObject {
         let runTokens = Dictionary(uniqueKeysWithValues: modelsToUse.map { ($0.id, UUID()) })
         activeRequestContext = context
         requestGenerationTracker.begin(generation: generation, runTokens: runTokens)
+        evaluationTask?.cancel()
+        evaluationTask = nil
+        lastEvaluatedSignature = nil
 
         modelRuns = modelsToUse.map { model in
             let trace = TranslationTimingTrace(startedAt: submittedAt)
@@ -1154,6 +1205,15 @@ public final class HomeViewModel: ObservableObject {
         requestGenerationTracker.retry(runID: runID, token: runToken)
 
         // Reset UI state for this specific run
+        if !keepsResultOrder {
+            evaluationTask?.cancel()
+            evaluationTask = nil
+            lastEvaluatedSignature = nil
+            for idx in modelRuns.indices {
+                modelRuns[idx].evaluation = nil
+            }
+            modelRuns[index].firstOutputAt = nil
+        }
         modelRuns[index].markdownStreamSource.reset()
         modelRuns[index].streamPreview.reset()
         let trace = TranslationTimingTrace()
@@ -1161,9 +1221,6 @@ public final class HomeViewModel: ObservableObject {
         trace.recordActionAndModel(actionID: context.action.id, modelID: model.id, inputCharacters: context.text.count)
         modelRuns[index].timingTrace = trace
         modelRuns[index].status = .running(start: Date())
-        if !keepsResultOrder {
-            modelRuns[index].firstOutputAt = nil
-        }
 
         perRunTasks[runID] = Task { [weak self] in
             await self?.executeRequest(

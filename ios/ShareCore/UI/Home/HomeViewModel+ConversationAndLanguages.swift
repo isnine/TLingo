@@ -57,11 +57,14 @@ public extension HomeViewModel {
             selectedActionID = translateAction.id
         }
 
-        preferences.setSourceLanguage(.english, reason: "Snapshot fixture")
-        preferences.setTargetLanguage(snapshotLocale.targetLanguage, reason: "Snapshot fixture")
+        let storeScene = SnapshotStoreScene.current
+        let sourceLanguage = storeScene?.sourceLanguage ?? .english
+        let targetLanguage = storeScene?.targetLanguage ?? snapshotLocale.targetLanguage
+        preferences.setSourceLanguage(sourceLanguage, reason: "Snapshot fixture")
+        preferences.setTargetLanguage(targetLanguage, reason: "Snapshot fixture")
         preferences.setAppleTranslateInstalledLanguages([
-            SourceLanguageOption.english.rawValue,
-            snapshotLocale.targetLanguage.rawValue,
+            sourceLanguage.rawValue,
+            targetLanguage.rawValue,
         ])
 
         switch fixture {

@@ -20,6 +20,9 @@
             var dimmedTranslationColor: UIColor
             var sourceFont: UIFont
             var translationFont: UIFont
+            /// Bilingual rows: the latest translation grows and the source shrinks under it, like LocaSub.
+            var emphasizedTranslationFont: UIFont
+            var pairedSourceFont: UIFont
             var sourceLineSpacing: CGFloat
             var translationLineSpacing: CGFloat
             /// Space between a source line and its translation.
@@ -28,6 +31,8 @@
             var paragraphGap: CGFloat
             /// Single-language captions flow into paragraphs instead of one line per segment.
             var flowsIntoParagraphs: Bool
+            /// Short content sits mid-viewport and grows both ways until it fills, then follows the bottom.
+            var centersShortContent = false
 
             /// The default appearance follows Apple Podcasts transcripts: New York serif, about 1.2x line height.
             /// CJK text falls back to the system cascade (PingFang).
@@ -46,6 +51,16 @@
                 }
                 let translationSize = CGFloat(appearance.textSize)
                 translationFont = RealtimeCaptionTextView.font(design: design, size: translationSize, weight: .regular)
+                emphasizedTranslationFont = RealtimeCaptionTextView.font(
+                    design: design,
+                    size: (translationSize * 28 / 22).rounded(),
+                    weight: .semibold
+                )
+                pairedSourceFont = RealtimeCaptionTextView.font(
+                    design: design,
+                    size: (translationSize * 15 / 22).rounded(),
+                    weight: .regular
+                )
 
                 let spacingScale: CGFloat = switch appearance.spacing {
                 case .compact: 0.5
@@ -87,7 +102,8 @@
         static let bottomPadding: CGFloat = 16
         /// A flowing paragraph breaks before the next segment once it reaches this many characters.
         private static let paragraphCharacterLimit = 200
-        private static let pendingAlpha: CGFloat = 0.85
+        private static let pendingSourceAlpha: CGFloat = 0.5
+        private static let pendingTranslationAlpha: CGFloat = 0.85
 
         /// Caption text exactly as the in-app list lays it out; the Picture in Picture frame draws the same string.
         /// Layout is computed over all `lines` so paragraphs and emphasis match the in-app list, then only
@@ -172,10 +188,16 @@
             case (false, false): style.dimmedTranslationColor
             }
             if line.isPending {
-                color = color.withAlphaComponent(pendingAlpha)
+                color = color.withAlphaComponent(isSource ? pendingSourceAlpha : pendingTranslationAlpha)
+            }
+            let font: UIFont = switch (isSource, style.flowsIntoParagraphs) {
+            case (true, true): style.sourceFont
+            case (true, false): style.pairedSourceFont
+            case (false, true): style.translationFont
+            case (false, false): isEmphasized ? style.emphasizedTranslationFont : style.translationFont
             }
             return [
-                .font: isSource ? style.sourceFont : style.translationFont,
+                .font: font,
                 .foregroundColor: color,
                 .paragraphStyle: paragraph,
             ]
@@ -480,10 +502,11 @@
                 let obscured = effectiveObscuredInsets
                 let viewport = bounds.height - obscured.top - obscured.bottom
                 let alignmentGap = max(0, viewport - height - bottomSlack)
+                let topGap = style?.centersShortContent == true ? (alignmentGap / 2).rounded() : alignmentGap
                 let insets = UIEdgeInsets(
-                    top: obscured.top + alignmentGap,
+                    top: obscured.top + topGap,
                     left: 0,
-                    bottom: obscured.bottom + bottomSlack,
+                    bottom: obscured.bottom + bottomSlack + alignmentGap - topGap,
                     right: 0
                 )
                 if contentInset != insets {

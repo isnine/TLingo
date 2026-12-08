@@ -140,5 +140,5 @@ These Terms, together with the Privacy Policy and applicable software licenses, 
 
 If you have any questions about these Terms, please contact us at:
 
-- **Email**: iamzanderwang@outlook.com
+- **Email**: xiaozwan@outlook.com
 - **Support Page**: https://isnine.notion.site/2dc096d1267280748981e039ccc39f04

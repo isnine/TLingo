@@ -96,7 +96,11 @@ struct ActionsView: View {
                 "Import Failed",
                 isPresented: Binding(
                     get: { importError != nil },
-                    set: { if !$0 { importError = nil } }
+                    set: {
+                        if !$0 {
+                            importError = nil
+                        }
+                    }
                 )
             ) {
                 Button("OK", role: .cancel) {}
@@ -310,10 +314,13 @@ struct ActionsView: View {
         }
     }
 
-    @ViewBuilder
     private var actionsCardBackground: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
             .fill(colors.cardBackground)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(colors.divider, lineWidth: 1)
+            )
     }
 
     private var headerSection: some View {
@@ -428,7 +435,6 @@ struct ActionsView: View {
         .background(emptyStateCardBackground)
     }
 
-    @ViewBuilder
     private var emptyStateCardBackground: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
             .fill(colors.cardBackground)

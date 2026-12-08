@@ -16,7 +16,7 @@ struct PaywallOnboardingView: View {
             title: "Translate naturally with AI",
             subtitle: "Use premium models for translation that keeps tone, intent, and context.",
             bullets: [
-                "GPT-powered translations",
+                "Context-aware AI translations",
                 "More nuance than word-by-word output",
                 "Compare multiple model results",
             ]

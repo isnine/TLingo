@@ -8,8 +8,8 @@
     import SwiftUI
 
     extension View {
-        /// Presents the first-run onboarding (scenario picker, Realtime setup, default translation),
-        /// then the first-run paywall.
+        /// Presents the first-run default translation onboarding, then the first-run paywall.
+        /// The scenario picker and Realtime setup are only offered from Settings.
         /// `isBlocked` is re-read after the launch delay so containers can defer while another sheet is up.
         func firstRunOnboardingPresentation(isBlocked: @escaping @MainActor () -> Bool) -> some View {
             modifier(FirstRunOnboardingPresentation(isBlocked: isBlocked))
@@ -23,7 +23,7 @@
         @ObservedObject private var entitlement = Entitlement.shared
         @State private var showDefaultTranslationOnboarding = false
         @State private var showDefaultTranslationPaywall = false
-        @State private var pendingResult: OnboardingFlowResult = .dismissed
+        @State private var pendingUpgrade = false
         @State private var showFirstRunPaywall = false
 
         func body(content: Content) -> some View {
@@ -32,8 +32,8 @@
                     isPresented: $showDefaultTranslationOnboarding,
                     onDismiss: handleDefaultTranslationOnboardingDismiss
                 ) {
-                    OnboardingFlowContainer { result in
-                        pendingResult = result
+                    DefaultTranslationOnboardingView { outcome in
+                        pendingUpgrade = outcome == .upgrade
                         showDefaultTranslationOnboarding = false
                     }
                 }
@@ -69,22 +69,30 @@
             await presentFirstRunPaywallIfNeeded()
         }
 
+        #if DEBUG
+            private static var debugSkipsFirstRun: Bool {
+                let args = ProcessInfo.processInfo.arguments
+                return DebugLaunchTestConfig.isEnabled
+                    || args.contains("-TLingoDebugSkipOnboarding")
+                    || args.contains("-TLingoDebugPaywall")
+                    || args.contains("-TLingoDebugPaywallRealtime")
+            }
+        #endif
+
         @MainActor
         private func presentDefaultTranslationOnboardingIfNeeded() async -> Bool {
             let forceOnboarding = RootTabView.forceOnboarding
             guard !HomeViewModel.isSnapshotMode else { return false }
             #if DEBUG
-                if DebugLaunchTestConfig.isEnabled {
+                if Self.debugSkipsFirstRun {
                     return false
                 }
             #endif
-            guard forceOnboarding || !entitlement.isPro else { return false }
             guard forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
 
             try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return false }
-            guard forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding else { return false }
-            guard !isBlocked() else { return false }
+            guard !Task.isCancelled, forceOnboarding || !preferences.hasSeenDefaultTranslationOnboarding,
+                  !isBlocked() else { return false }
 
             showDefaultTranslationOnboarding = true
             return true
@@ -94,41 +102,31 @@
         private func presentFirstRunPaywallIfNeeded() async {
             guard !HomeViewModel.isSnapshotMode else { return }
             #if DEBUG
-                if DebugLaunchTestConfig.isEnabled {
+                if Self.debugSkipsFirstRun {
                     return
                 }
             #endif
-            guard !entitlement.isPro else { return }
-            guard preferences.hasSeenDefaultTranslationOnboarding else { return }
-            guard !preferences.hasSeenIOSPaywallOnboarding else { return }
+            guard !entitlement.isPro, preferences.hasSeenDefaultTranslationOnboarding,
+                  !preferences.hasSeenIOSPaywallOnboarding else { return }
 
             try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return }
-            guard !entitlement.isPro,
+            guard !Task.isCancelled,
+                  !entitlement.isPro,
                   preferences.hasSeenDefaultTranslationOnboarding,
-                  !preferences.hasSeenIOSPaywallOnboarding
-            else { return }
-            guard !isBlocked() else { return }
+                  !preferences.hasSeenIOSPaywallOnboarding,
+                  !isBlocked() else { return }
 
             showFirstRunPaywall = true
         }
 
         @MainActor
         private func handleDefaultTranslationOnboardingDismiss() {
-            let result = pendingResult
-            pendingResult = .dismissed
+            let upgrade = pendingUpgrade
+            pendingUpgrade = false
             preferences.setHasSeenDefaultTranslationOnboarding(true)
-
-            switch result {
-            case .dismissed:
-                preferences.setHasSeenIOSPaywallOnboarding(true)
-            case .upgrade:
-                preferences.setHasSeenIOSPaywallOnboarding(true)
+            preferences.setHasSeenIOSPaywallOnboarding(true)
+            if upgrade {
                 showDefaultTranslationPaywall = true
-            case .firstRunPaywall:
-                // Realtime-only users never saw the words flow's premium offer, so show the first-run paywall.
-                guard !entitlement.isPro, !preferences.hasSeenIOSPaywallOnboarding else { return }
-                showFirstRunPaywall = true
             }
         }
     }

@@ -54,7 +54,9 @@ public struct ProviderResultCardView: View {
         let isSpeaking = viewModel.isSpeaking(runID: run.id)
         let offersLanguageDownload = run.id == ModelConfig.appleTranslateID && viewModel.appleTranslateNeedsLanguageDownload
         let copyText: String = {
-            if case let .success(result) = run.status { return result.copyText }
+            if case let .success(result) = run.status {
+                return result.copyText
+            }
             return ""
         }()
 
@@ -99,10 +101,13 @@ public struct ProviderResultCardView: View {
         .background(cardBackground)
     }
 
-    @ViewBuilder
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
             .fill(colors.cardBackground)
+            .overlay(
+                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                    .stroke(colors.divider, lineWidth: 1)
+            )
     }
 }
 
@@ -169,7 +174,7 @@ struct ResultContentView: View {
                 sentencePairs: result.sentencePairs,
                 suggestedActions: result.suggestedActions
             )
-            if run.model.isCloudModel, let onInspectRequest {
+            if run.model.isCloudModel, !SnapshotLaunchArguments.isSnapshotMode(), let onInspectRequest {
                 Button("Request Detail", systemImage: "ladybug", action: onInspectRequest)
                     .font(.caption)
                     .accessibilityIdentifier("result_network_debug")
@@ -180,7 +185,6 @@ struct ResultContentView: View {
         }
     }
 
-    @ViewBuilder
     private func failureContent(message: String, responseBody: String?, isUnsupported: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -201,7 +205,6 @@ struct ResultContentView: View {
         }
     }
 
-    @ViewBuilder
     private func debugRequestDetailsButton(onInspectRequest: @escaping () -> Void) -> some View {
         Button {
             onInspectRequest()
@@ -245,7 +248,6 @@ struct ResultContentView: View {
         #endif
     }
 
-    @ViewBuilder
     private func successContent(
         text: String,
         copyText: String,
@@ -484,23 +486,44 @@ struct ResultActionButtons: View {
     @ThemeColors private var colors: AppColorPalette
 
     var body: some View {
-        Group {
-            if showDiffToggle {
-                DiffToggleButton(hasDiff: hasDiff, isShowingDiff: isShowingDiff, onToggle: onToggleDiff)
-            }
-            SpeakButton(isSpeaking: isSpeaking, onSpeak: onSpeak, onStop: onStopSpeaking)
-            CopyButton(text: copyText, onCopy: onCopy)
-            if let onReplace {
-                ReplaceButton(text: copyText, onReplace: onReplace)
-            }
-            if let onChat {
-                ContinueChatButton(onChat: onChat)
-            }
+        if showDiffToggle {
+            DiffToggleButton(hasDiff: hasDiff, isShowingDiff: isShowingDiff, onToggle: onToggleDiff)
+        }
+        SpeakButton(isSpeaking: isSpeaking, onSpeak: onSpeak, onStop: onStopSpeaking)
+        CopyButton(text: copyText, onCopy: onCopy)
+        if let onReplace {
+            ReplaceButton(text: copyText, onReplace: onReplace)
+        }
+        if let onChat {
+            ContinueChatButton(onChat: onChat)
         }
     }
 }
 
 // MARK: - Atomic Button Components
+
+/// Compact badge highlighting the top-ranked translation result.
+public struct RecommendedResultBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ThemeColors private var colors: AppColorPalette
+
+    public init() {}
+
+    public var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 9, weight: .semibold))
+                .accessibilityHidden(true)
+            Text("Best")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundStyle(colors.accent)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(Capsule(style: .continuous).fill(colors.accent.opacity(0.12)))
+        .accessibilityIdentifier("home_recommended_badge")
+    }
+}
 
 /// Toggle button for showing/hiding diff view
 struct DiffToggleButton: View {

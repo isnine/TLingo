@@ -264,6 +264,25 @@ struct HomeRequestRegressionTests {
         )
         #expect(conversation.messages.first { $0.role == "system" }?.content == expected.system)
     }
+
+    @Test("Pruning retired free cloud models migrates the selection to the unified free model")
+    func pruningRetiredFreeCloudModelsMigratesToUnifiedFreeModel() throws {
+        let harness = try HomeRequestHarness()
+        defer { harness.cleanup() }
+        let freeModel = ModelConfig(id: "free-model", displayName: "Free Model", isDefault: true)
+        let premiumModel = ModelConfig(id: "gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", isPremium: true)
+
+        harness.preferences.setEnabledModelIDs([ModelConfig.microsoftTranslateID, "gpt-5-mini"])
+        let model = harness.makeModel(models: [freeModel, premiumModel])
+        model.hasFetchedModels = true
+        model.updateEnabledModels(prunesMissing: true)
+        #expect(harness.preferences.enabledModelIDs == [ModelConfig.microsoftTranslateID, freeModel.id])
+
+        // Direct-only selections stay untouched when no retired free cloud model was enabled.
+        harness.preferences.setEnabledModelIDs([ModelConfig.microsoftTranslateID])
+        model.updateEnabledModels(prunesMissing: true)
+        #expect(harness.preferences.enabledModelIDs == [ModelConfig.microsoftTranslateID])
+    }
 }
 
 @MainActor

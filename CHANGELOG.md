@@ -7,6 +7,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.13] - 2026-12-08
+
+### Added
+
+- [Both] Send feedback by email with diagnostic logs attached automatically
+- [Both] Rate TLingo on the App Store from Settings
+- [Both] Rank multiple translation results automatically and mark the best match with a new Best Result First order
+
+### Improved
+
+- [Both] Move retired free cloud models to the current Free model
+
+### Fixed
+
+- [iOS] Show onboarding for Pro installs
+
+## [5.7.12] - 2026-12-05
+
+### Improved
+
+- [Both] Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent
+- [iOS] Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture
+- [iOS] Route Gemini Live speech translation directly through live caption lanes
+- [iOS] Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen
+
+## [5.7.11] - 2026-12-02
+
+### Added
+
+- [iOS] Add Gemini Live Translate as a Premium realtime model, with optional spoken translation
+- [iOS] Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model
+- [iOS] Pause Gemini Transcribe Live automatically after 30 seconds of silence
+
+### Fixed
+
+- [iOS] Keep your first words while the recognition model loads
+
+## [5.7.10] - 2026-11-30
+
+### Added
+
+- [Both] Add a Monthly plan to the upgrade screen, with the Annual saving shown
+- [iOS] Offer a one-time Lifetime discount when you close the upgrade screen
+
+### Improved
+
+- [iOS] Redesign onboarding as typewriter receipts and end it with a free trial offer
+- [iOS] Move the language bar into the top bar on Home
+
+## [5.7.9] - 2026-11-27
+
+### Added
+
+- [Both] Add Parakeet Unified for more accurate English live captions with punctuation
+- [iOS] Suggest Parakeet Unified when you start English live captions
+
+### Improved
+
+- [iOS] Switch between Text and Realtime at the top of Home, with the language bar right below
+- [iOS] Keep first-run onboarding focused on setting up translation for selected text
+
+### Fixed
+
+- [iOS] Make onboarding buttons respond across their full width on iPad
+
 ## [5.7.8] - 2026-11-24
 
 ### Improved

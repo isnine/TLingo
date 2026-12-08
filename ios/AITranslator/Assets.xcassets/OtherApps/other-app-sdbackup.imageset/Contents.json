@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "other-app-sdbackup.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

@@ -1,0 +1,367 @@
+import Foundation
+import os
+@testable import ShareCore
+import Testing
+
+@Suite("TranslationEvaluationService", .serialized)
+struct TranslationEvaluationServiceTests {
+    @Test("Sends HMAC-signed POST /translate/evaluate request and decodes response")
+    func evaluatesCandidatesWithSignedRequest() async throws {
+        EvaluationMockURLProtocol.reset(statusCode: 200, responseData: Self.sampleEvaluationJSON)
+        let session = URLSession(configuration: EvaluationMockURLProtocol.configuration)
+        defer { session.invalidateAndCancel() }
+        let service = TranslationEvaluationService(session: session)
+
+        let response = try await service.evaluate(
+            sourceText: "Break a leg tonight!",
+            sourceLanguage: "English",
+            targetLanguage: "简体中文 (Simplified Chinese)",
+            candidates: [
+                TranslationEvaluationCandidate(id: "m1", text: "今晚断条腿！"),
+                TranslationEvaluationCandidate(id: "m2", text: "祝你今晚演出顺利！"),
+            ]
+        )
+
+        let request = try #require(EvaluationMockURLProtocol.request)
+        let bodyData = try #require(EvaluationMockURLProtocol.requestBody)
+        #expect(request.httpMethod == "POST")
+        #expect(request.url?.path == "/api/translate/evaluate")
+        let timestamp = try #require(request.value(forHTTPHeaderField: "X-Timestamp"))
+        #expect(request.value(forHTTPHeaderField: "X-Signature") == CloudAuthHelper.generateSignature(
+            timestamp: timestamp, path: "/translate/evaluate"
+        ))
+
+        let decodedBody = try #require(JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
+        #expect(decodedBody["sourceText"] as? String == "Break a leg tonight!")
+        #expect(decodedBody["sourceLanguage"] as? String == "English")
+        #expect(decodedBody["targetLanguage"] as? String == "简体中文 (Simplified Chinese)")
+
+        #expect(response.recommendedId == "m2")
+        #expect(response.confidence == 0.91)
+        #expect(response.results.count == 2)
+        #expect(response.results.first?.id == "m2")
+    }
+
+    @MainActor
+    @Test("HomeViewModel evaluates distinct translation results and skips identical outputs")
+    func homeViewModelEvaluatesDistinctResults() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let setup = harness.makeViewModel()
+        let (viewModel, modelA, modelB) = (setup.viewModel, setup.modelA, setup.modelB)
+
+        let counter = EvaluationCallCounter()
+        viewModel.translationEvaluator = { _, _, _, candidates in
+            counter.increment()
+            return TranslationEvaluationResponse(
+                recommendedId: "model-b",
+                confidence: 0.90,
+                results: candidates.map { candidate in
+                    TranslationCandidateEvaluation(
+                        id: candidate.id,
+                        score: candidate.id == "model-b" ? 0.93 : 0.68,
+                        accuracy: 0.9,
+                        naturalness: candidate.id == "model-b" ? 0.95 : 0.6,
+                        choiceProbability: candidate.id == "model-b" ? 0.88 : 0.12,
+                        defectProbability: 0.01,
+                        isDefective: false
+                    )
+                }
+            )
+        }
+
+        let seeded = try harness.seedPendingRun(on: viewModel, models: [modelA, modelB])
+        let (context, tokenA, tokenB) = (seeded.context, seeded.tokenA, seeded.tokenB)
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelA.id, duration: 0.5, response: .success("加油！")),
+            context: context, runToken: tokenA, allowDiff: false
+        )
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("加油！")),
+            context: context, runToken: tokenB, allowDiff: false
+        )
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(counter.calls == 0)
+
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("祝你今晚顺利！")),
+            context: context, runToken: tokenB, allowDiff: false
+        )
+        for _ in 0 ..< 50 where viewModel.modelRuns.first(where: { $0.id == modelB.id })?.evaluation == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(counter.calls == 1)
+        #expect(viewModel.modelRuns.first(where: { $0.id == modelB.id })?.evaluation?.isRecommended == true)
+        #expect(viewModel.modelRuns.first(where: { $0.id == modelA.id })?.evaluation?.isRecommended == false)
+        #expect(viewModel.displayedModelRuns.first?.id == modelB.id)
+    }
+
+    @MainActor
+    @Test("HomeViewModel resets stale evaluations on retry and ignores evaluator errors silently")
+    func homeViewModelResetsOnRetryAndHandlesErrorsSilently() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let setup = harness.makeViewModel()
+        let (viewModel, modelA, modelB) = (setup.viewModel, setup.modelA, setup.modelB)
+        let seeded = try harness.seedPendingRun(on: viewModel, models: [modelA, modelB])
+        let (context, tokenA, tokenB) = (seeded.context, seeded.tokenA, seeded.tokenB)
+
+        viewModel.translationEvaluator = { _, _, _, candidates in
+            TranslationEvaluationResponse(
+                recommendedId: "model-b",
+                confidence: 0.90,
+                results: candidates.map { candidate in
+                    TranslationCandidateEvaluation(
+                        id: candidate.id, score: candidate.id == "model-b" ? 0.93 : 0.68,
+                        accuracy: 0.9, naturalness: 0.9, choiceProbability: 0.8, defectProbability: 0.01, isDefective: false
+                    )
+                }
+            )
+        }
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelA.id, duration: 0.5, response: .success("加油！")),
+            context: context, runToken: tokenA, allowDiff: false
+        )
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("祝你今晚顺利！")),
+            context: context, runToken: tokenB, allowDiff: false
+        )
+        for _ in 0 ..< 50 where viewModel.modelRuns.first(where: { $0.id == modelB.id })?.evaluation == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        viewModel.startSingleRun(at: 0, context: context)
+        viewModel.perRunTasks[modelA.id]?.cancel()
+        #expect(viewModel.modelRuns.allSatisfy { $0.evaluation == nil })
+
+        viewModel.translationEvaluator = { _, _, _, _ in throw URLError(.timedOut) }
+        let retryToken = viewModel.requestGenerationTracker.runTokens[modelA.id] ?? tokenA
+        viewModel.apply(
+            result: ModelExecutionResult(modelID: modelA.id, duration: 0.4, response: .success("断条腿")),
+            context: context, runToken: retryToken, allowDiff: false
+        )
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(viewModel.modelRuns.allSatisfy { $0.evaluation == nil })
+        #expect(viewModel.displayedModelRuns.map(\.id) == [modelB.id, modelA.id])
+    }
+
+    private static let sampleEvaluationJSON = Data(
+        """
+        {
+          "recommendedId": "m2",
+          "confidence": 0.91,
+          "results": [
+            {
+              "id": "m2", "score": 0.92, "accuracy": 0.95, "naturalness": 0.90,
+              "choiceProbability": 0.88, "defectProbability": 0.02, "isDefective": false
+            },
+            {
+              "id": "m1", "score": 0.61, "accuracy": 0.70, "naturalness": 0.55,
+              "choiceProbability": 0.12, "defectProbability": 0.05, "isDefective": false
+            }
+          ]
+        }
+        """.utf8
+    )
+}
+
+@MainActor
+private struct EvaluationViewModelHarness {
+    let suite = "TranslationEvaluationTests.\(UUID().uuidString)"
+    let defaults: UserDefaults
+    let preferences: AppPreferences
+    let session: URLSession
+
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: suite))
+        preferences = AppPreferences(defaults: defaults, preferredLanguages: ["en"])
+        preferences.setHasAcceptedDataSharing(true)
+        preferences.setSourceLanguage(.english)
+        preferences.setTargetLanguage(.simplifiedChinese)
+        preferences.setModelResultOrder(.bestResultFirst)
+        session = URLSession(configuration: EvaluationBlockedURLProtocol.configuration)
+    }
+
+    struct SeededRun {
+        let context: HomeViewModel.RequestContext
+        let tokenA: UUID
+        let tokenB: UUID
+    }
+
+    struct ViewModelSetup {
+        let viewModel: HomeViewModel
+        let modelA: ModelConfig
+        let modelB: ModelConfig
+    }
+
+    func makeViewModel() -> ViewModelSetup {
+        let modelA = ModelConfig(id: "model-a", displayName: "Model A")
+        let modelB = ModelConfig(id: "model-b", displayName: "Model B")
+        preferences.setEnabledModelIDs([modelA.id, modelB.id])
+        let viewModel = HomeViewModel(
+            configurationStore: AppConfigurationStore(snapshot: true, preferences: preferences),
+            llmService: LLMService(urlSession: session),
+            preferences: preferences,
+            supportsAppleTranslate: false,
+            initialModels: [modelA, modelB],
+            premiumAccess: { false }
+        )
+        return ViewModelSetup(viewModel: viewModel, modelA: modelA, modelB: modelB)
+    }
+
+    func seedPendingRun(
+        on viewModel: HomeViewModel,
+        models: [ModelConfig]
+    ) throws -> SeededRun {
+        viewModel.inputText = "Break a leg!"
+        let action = try #require(viewModel.selectedAction)
+        let generation = UUID()
+        let tokenA = UUID()
+        let tokenB = UUID()
+        let context = HomeViewModel.RequestContext(
+            generation: generation,
+            historyRequestID: generation,
+            text: "Break a leg!",
+            images: [],
+            action: action,
+            languages: .init(target: .simplifiedChinese, sourceCode: "en"),
+            showsDiff: false,
+            refreshEntitlement: false,
+            cachedIsPremium: false
+        )
+        viewModel.activeRequestContext = context
+        viewModel.requestGenerationTracker.begin(
+            generation: generation,
+            runTokens: [models[0].id: tokenA, models[1].id: tokenB]
+        )
+        viewModel.modelRuns = models.map {
+            HomeViewModel.ModelRunViewState(model: $0, status: .running(start: Date()))
+        }
+        return SeededRun(context: context, tokenA: tokenA, tokenB: tokenB)
+    }
+
+    func cleanup() {
+        defaults.removePersistentDomain(forName: suite)
+        session.invalidateAndCancel()
+    }
+}
+
+private final class EvaluationCallCounter: @unchecked Sendable {
+    private let lock = OSAllocatedUnfairLock(initialState: 0)
+
+    var calls: Int {
+        lock.withLock { $0 }
+    }
+
+    func increment() {
+        lock.withLock { $0 += 1 }
+    }
+}
+
+private final class EvaluationMockURLProtocol: URLProtocol {
+    private struct State: @unchecked Sendable {
+        var request: URLRequest?
+        var requestBody: Data?
+        var statusCode: Int = 200
+        var responseData = Data()
+    }
+
+    private static let state = OSAllocatedUnfairLock(initialState: State())
+
+    static var request: URLRequest? {
+        state.withLock(\.request)
+    }
+
+    static var requestBody: Data? {
+        state.withLock(\.requestBody)
+    }
+
+    static var configuration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [EvaluationMockURLProtocol.self]
+        return configuration
+    }
+
+    static func reset(statusCode: Int, responseData: Data) {
+        state.withLock {
+            $0 = State(statusCode: statusCode, responseData: responseData)
+        }
+    }
+
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        let capturedRequest = request
+        let capturedBody = requestBodyData()
+        let (statusCode, responseData) = Self.state.withLock { state in
+            state.request = capturedRequest
+            state.requestBody = capturedBody
+            return (state.statusCode, state.responseData)
+        }
+
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: statusCode,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: responseData)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    private func requestBodyData() -> Data? {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else {
+            return nil
+        }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        let bufferSize = 4096
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
+        defer { buffer.deallocate() }
+        while stream.hasBytesAvailable {
+            let bytesRead = stream.read(buffer, maxLength: bufferSize)
+            if bytesRead > 0 {
+                data.append(buffer, count: bytesRead)
+            } else {
+                break
+            }
+        }
+        return data.isEmpty ? nil : data
+    }
+}
+
+private final class EvaluationBlockedURLProtocol: URLProtocol {
+    static var configuration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [EvaluationBlockedURLProtocol.self]
+        return configuration
+    }
+
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+
+    override func stopLoading() {}
+}

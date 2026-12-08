@@ -1,6 +1,506 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة Gemini 3.5 Transcribe Live كنموذج تعرّف سحابي ضمن Premium"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj Gemini 3.5 Transcribe Live som en Premium-model til skybaseret genkendelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live als Premium-Modell für die Cloud-Erkennung hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Gemini 3.5 Transcribe Live as a Premium cloud recognition model"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir Gemini 3.5 Transcribe Live como modelo Premium de reconocimiento en la nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter Gemini 3.5 Transcribe Live comme modèle Premium de reconnaissance dans le cloud"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini 3.5 Transcribe Live sebagai model pengenalan berbasis cloud Premium"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Gemini 3.5 Transcribe Live come modello Premium di riconoscimento nel cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe LiveをPremiumのクラウド認識モデルとして追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live를 Premium 클라우드 인식 모델로 추가"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini 3.5 Transcribe Live sebagai model pengecaman awan Premium"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til Gemini 3.5 Transcribe Live som en Premium-modell for skybasert gjenkjenning"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg Gemini 3.5 Transcribe Live toe als Premium-model voor herkenning in de cloud"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Gemini 3.5 Transcribe Live jako model Premium do rozpoznawania w chmurze"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar Gemini 3.5 Transcribe Live como modelo Premium de reconhecimento na nuvem"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till Gemini 3.5 Transcribe Live som en Premium-modell för molnbaserad igenkänning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe Live'ı Premium bulut tabanlı tanıma modeli olarak ekle"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini 3.5 Transcribe Live 新增為 Premium 雲端辨識模型"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini 3.5 Transcribe Live 添加为 Premium 云端识别模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini 3.5 Transcribe Live 新增為 Premium 雲端辨識模型"
+          }
+        }
+      }
+    },
+    "Add Gemini Live Translate as a Premium realtime model, with optional spoken translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة Gemini Live Translate كنموذج فوري ضمن Premium، مع خيار الترجمة الصوتية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj Gemini Live Translate som en Premium-model i realtid med valgfri oplæsning af oversættelsen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate als Premium-Echtzeitmodell mit optionaler Sprachausgabe der Übersetzung hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Gemini Live Translate as a Premium realtime model, with optional spoken translation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir Gemini Live Translate como modelo Premium en tiempo real, con traducción hablada opcional"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter Gemini Live Translate comme modèle Premium en temps réel, avec traduction vocale facultative"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini Live Translate sebagai model real-time Premium, dengan opsi terjemahan lisan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Gemini Live Translate come modello Premium in tempo reale, con traduzione vocale facoltativa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live TranslateをPremiumのリアルタイムモデルとして追加。翻訳の音声読み上げも選択可能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate를 Premium 실시간 모델로 추가하고 번역 음성 출력 옵션 제공"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Gemini Live Translate sebagai model masa nyata Premium, dengan pilihan terjemahan suara"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til Gemini Live Translate som en Premium-modell i sanntid med valgfri opplesing av oversettelsen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg Gemini Live Translate toe als Premium-model voor realtime gebruik, met optionele gesproken vertaling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Gemini Live Translate jako model Premium działający w czasie rzeczywistym, z opcją głosowego odtwarzania tłumaczenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar Gemini Live Translate como modelo Premium em tempo real, com tradução falada opcional"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till Gemini Live Translate som en Premium-modell i realtid med valfri uppläsning av översättningen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live Translate'ı isteğe bağlı sesli çeviri sunan bir Premium gerçek zamanlı model olarak ekle"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live Translate 新增為 Premium 即時模型，並可選擇語音翻譯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini Live Translate 添加为 Premium 实时模型，并可选择语音播报译文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live Translate 新增為 Premium 即時模型，並可選擇語音播報翻譯"
+          }
+        }
+      }
+    },
+    "Add Parakeet Unified for more accurate English live captions with punctuation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف Parakeet Unified للحصول على تسميات توضيحية مباشرة باللغة الإنجليزية أكثر دقة مع علامات الترقيم"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj Parakeet Unified for mere præcise engelske liveundertekster med tegnsætning"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge Parakeet Unified hinzu, um genauere englische Live-Untertitel mit Satzzeichen zu erhalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Parakeet Unified for more accurate English live captions with punctuation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade Parakeet Unified para obtener subtítulos en directo en inglés más precisos y con puntuación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez Parakeet Unified pour obtenir des sous-titres en direct en anglais plus précis et ponctués"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Parakeet Unified untuk teks langsung bahasa Inggris yang lebih akurat dan dilengkapi tanda baca"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Parakeet Unified per sottotitoli in tempo reale in inglese più accurati e con punteggiatura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unifiedを追加すると、句読点付きのより正確な英語のライブキャプションを利用できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unified를 추가하여 문장 부호가 포함된 더 정확한 영어 실시간 자막을 이용하세요"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan Parakeet Unified untuk kapsyen langsung bahasa Inggeris yang lebih tepat dengan tanda baca"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til Parakeet Unified for mer presise engelske direktetekster med tegnsetting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg Parakeet Unified toe voor nauwkeurigere Engelse liveondertiteling met leestekens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Parakeet Unified, aby uzyskać dokładniejsze angielskie napisy na żywo z interpunkcją"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione o Parakeet Unified para obter legendas ao vivo em inglês mais precisas e com pontuação"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till Parakeet Unified för mer exakta engelska livetexter med skiljetecken"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noktalama işaretleri içeren daha doğru İngilizce canlı altyazılar için Parakeet Unified'ı ekleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 Parakeet Unified，提供更準確並附有標點符號的英語即時字幕"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 Parakeet Unified，获取更准确且带有标点符号的英语实时字幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 Parakeet Unified，提供更準確且附有標點符號的英語即時字幕"
+          }
+        }
+      }
+    },
+    "Add a Monthly plan to the upgrade screen, with the Annual saving shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف خطة شهرية إلى شاشة الترقية، مع عرض التوفير في الخطة السنوية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj et månedligt abonnement på opgraderingsskærmen, og vis besparelsen ved årsabonnementet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge dem Upgrade-Bildschirm ein Monatsabo hinzu und zeige die Ersparnis beim Jahresabo an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Monthly plan to the upgrade screen, with the Annual saving shown"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade un plan mensual a la pantalla de mejora y muestra el ahorro del plan anual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez une formule mensuelle à l’écran de mise à niveau et affichez les économies réalisées avec la formule annuelle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan paket Bulanan ke layar upgrade, dengan menampilkan penghematan paket Tahunan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un piano mensile alla schermata di upgrade e mostra il risparmio del piano annuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップグレード画面に月額プランを追加し、年額プランの割引額を表示する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업그레이드 화면에 월간 요금제를 추가하고 연간 요금제의 절감액을 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan pelan Bulanan pada skrin naik taraf dan paparkan penjimatan pelan Tahunan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til et månedsabonnement på oppgraderingsskjermen, og vis besparelsen med årsabonnementet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een maandabonnement toe aan het upgradescherm en toon de besparing bij het jaarabonnement"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj plan miesięczny do ekranu aktualizacji i pokaż oszczędność przy planie rocznym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione um plano mensal à tela de upgrade e mostre a economia do plano anual"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till ett månadsabonnemang på uppgraderingsskärmen och visa besparingen med årsabonnemanget"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükseltme ekranına aylık plan ekleyin ve yıllık planla sağlanan tasarrufu gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升級畫面加入月費計劃，並顯示年費計劃的節省金額"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升级页面添加月度方案，并显示年度方案的节省金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在升級畫面加入月繳方案，並顯示年繳方案的節省金額"
+          }
+        }
+      }
+    },
     "Added a centered Quick Panel on macOS with a configurable shortcut, inline actions, and results that hand off to the main window." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2626,6 +3126,131 @@
         }
       }
     },
+    "Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إبراز أحدث ترجمة في الترجمة الفورية ثنائية اللغة وتحسين التقاط الميكروفون عند انخفاض الصوت"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremhæv den seneste oversættelse i tosprogede live-undertekster, og forbedr mikrofonoptagelse ved lav lydstyrke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neueste Übersetzung in zweisprachigen Live-Untertiteln hervorheben und Mikrofonaufnahme bei geringer Lautstärke verbessern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emphasize the latest translation in bilingual live captions and improve low-volume microphone capture"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaca la última traducción en los subtítulos en vivo bilingües y mejora la captura de micrófono a bajo volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise en avant de la dernière traduction dans les sous-titres en direct bilingues et amélioration de la capture micro à faible volume"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorot terjemahan terbaru di teks langsung dwibahasa dan tingkatkan tangkapan mikrofon bervolume rendah"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in risalto l'ultima traduzione nei sottotitoli in tempo reale bilingui e migliora l'acquisizione del microfono a basso volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2言語ライブ字幕で最新の翻訳を強調表示し、小音量時のマイク集音を改善"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이중 언어 실시간 자막에서 최신 번역을 강조하고 낮은 볼륨의 마이크 수음 개선"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serlahkan terjemahan terkini dalam kapsyen langsung dwibahasa dan tingkatkan rakaman mikrofon bervolume rendah"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremhev den nyeste oversettelsen i tospråklige direktetekster og forbedre mikrofonopptak ved lavt volum"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benadruk de nieuwste vertaling in tweetalige live bijschriften en verbeter microfoonopname bij laag volume"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyróżnienie najnowszego tłumaczenia w dwujęzycznych napisach na żywo i lepsze przechwytywanie dźwięku z mikrofonu przy niskiej głośności"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaca a tradução mais recente nas legendas ao vivo bilíngues e melhora a captura de microfone em volume baixo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Framhäv den senaste översättningen i tvåspråkiga direktundertexter och förbättra mikrofonupptagning vid låg volym"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çift dilli canlı altyazılarda en son çeviriyi vurgula ve düşük sesli mikrofon yakalamayı iyileştir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在雙語即時字幕中強調最新翻譯，並改善低音量咪高峰收音效果"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在双语实时字幕中突出显示最新翻译，并改善低音量麦克风收音效果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在雙語即時字幕中強調最新翻譯，並改善低音量麥克風收音效果"
+          }
+        }
+      }
+    },
     "Enabled downloaded local speech recognition models for iPhone Audio, with automatic Apple Speech fallback." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4251,6 +4876,131 @@
         }
       }
     },
+    "Keep first-run onboarding focused on setting up translation for selected text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إبقاء خطوات الإعداد عند التشغيل الأول مركزة على إعداد ترجمة النص المحدد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold introduktionen ved første start fokuseret på opsætning af oversættelse af markeret tekst"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konzentriere die Einführung beim ersten Start auf die Einrichtung der Übersetzung für ausgewählten Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep first-run onboarding focused on setting up translation for selected text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centra la introducción inicial en configurar la traducción del texto seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concentrez la prise en main initiale sur la configuration de la traduction du texte sélectionné"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokuskan panduan awal pada pengaturan terjemahan untuk teks yang dipilih"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni la configurazione iniziale focalizzata sull'impostazione della traduzione del testo selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回起動時の案内を、選択したテキストの翻訳設定に絞る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "처음 실행 시 안내를 선택한 텍스트의 번역 설정에 집중"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokuskan panduan permulaan pada penyediaan terjemahan untuk teks yang dipilih"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold introduksjonen ved første oppstart fokusert på oppsett av oversettelse for markert tekst"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd de introductie bij de eerste keer opstarten gericht op het instellen van vertaling voor geselecteerde tekst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skup wprowadzenie przy pierwszym uruchomieniu na konfiguracji tłumaczenia zaznaczonego tekstu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha a introdução inicial focada na configuração da tradução de texto selecionado"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll introduktionen vid första starten fokuserad på att ställa in översättning av markerad text"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk açılış tanıtımını, seçilen metnin çevirisini ayarlamaya odaklı tutun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓首次啟動的引導流程集中於設定所選文字的翻譯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让首次启动引导专注于设置所选文本的翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓首次啟動的引導流程專注於設定所選文字的翻譯"
+          }
+        }
+      }
+    },
     "Keep long live caption sessions responsive and make large history transcripts smoother to scroll" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5126,6 +5876,131 @@
         }
       }
     },
+    "Keep your first words while the recognition model loads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احتفظ بكلماتك الأولى أثناء تحميل نموذج التعرّف"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevar dine første ord, mens genkendelsesmodellen indlæses"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten gesprochenen Worte beibehalten, während das Erkennungsmodell geladen wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your first words while the recognition model loads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar tus primeras palabras mientras se carga el modelo de reconocimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver vos premiers mots pendant le chargement du modèle de reconnaissance"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpan kata-kata pertama Anda saat model pengenalan dimuat"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva le tue prime parole durante il caricamento del modello di riconoscimento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認識モデルの読み込み中も、話し始めの言葉を保持"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인식 모델이 로드되는 동안 처음 말한 내용 유지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpan kata-kata pertama anda semasa model pengecaman dimuatkan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold de første ordene dine mens gjenkjenningsmodellen lastes inn"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behoud je eerste woorden terwijl het herkenningsmodel wordt geladen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowaj pierwsze wypowiedziane słowa podczas ładowania modelu rozpoznawania"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preservar suas primeiras palavras enquanto o modelo de reconhecimento carrega"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behåll dina första ord medan igenkänningsmodellen läses in"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanıma modeli yüklenirken ilk sözlerinizi koruyun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在辨識模型載入期間保留你最初說的話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在识别模型加载期间保留你最初说的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在辨識模型載入期間保留你最初說的話"
+          }
+        }
+      }
+    },
     "Kept iPhone Audio recognition and History running in the background even when Picture in Picture is off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5876,6 +6751,131 @@
         }
       }
     },
+    "Make onboarding buttons respond across their full width on iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جعل أزرار الإعداد تستجيب للمس عبر كامل عرضها على iPad"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gør knapperne i introduktionen trykbare i hele deres bredde på iPad"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorge dafür, dass die Schaltflächen der Einführung auf dem iPad über ihre gesamte Breite reagieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make onboarding buttons respond across their full width on iPad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz que los botones de la introducción respondan en toda su anchura en el iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendez les boutons de prise en main réactifs sur toute leur largeur sur iPad"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buat tombol panduan awal merespons sentuhan di seluruh lebarnya pada iPad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendi i pulsanti della configurazione iniziale attivi per tutta la loro larghezza su iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadで初期設定のボタンを横幅全体でタップできるようにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad에서 시작 안내 버튼의 전체 너비를 터치할 수 있도록 개선"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jadikan butang panduan permulaan responsif pada seluruh lebarnya di iPad"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gjør knappene i introduksjonen trykkbare i hele bredden på iPad"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zorg dat de knoppen in de introductie op de iPad over de volle breedte reageren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spraw, by przyciski wprowadzenia na iPadzie reagowały na dotyk na całej szerokości"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça os botões da introdução responderem ao toque em toda a largura no iPad"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör knapparna i introduktionen tryckbara över hela bredden på iPad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad'de başlangıç tanıtımı düğmelerinin tüm genişlikleri boyunca dokunmaya yanıt vermesini sağlayın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 iPad 上的引導流程按鈕在整個寬度範圍內都可點按"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 iPad 上的引导按钮在整个宽度范围内都能响应点击"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 iPad 上的引導按鈕在整個寬度範圍內都能回應點按"
+          }
+        }
+      }
+    },
     "Mark automatically detected source languages with a clear label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6247,6 +7247,256 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將模型選擇器移至快速面板頁尾，並在預留位置旁顯示執行提示"
+          }
+        }
+      }
+    },
+    "Move retired free cloud models to the current Free model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل النماذج السحابية المجانية المتوقفة إلى النموذج المجاني الحالي"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flyt udfasede gratis cloudmodeller til den aktuelle gratis model"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingestellte kostenlose Cloud-Modelle auf das aktuelle Free-Modell umstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move retired free cloud models to the current Free model"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover los modelos gratuitos en la nube retirados al modelo gratuito actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrer les modèles cloud gratuits obsolètes vers le modèle gratuit actuel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan model cloud gratis yang dihentikan ke model Gratis saat ini"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta i modelli cloud gratuiti ritirati nel modello gratuito attuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "廃止された無料クラウドモデルを現在の無料モデルに移行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지원 종료된 무료 클라우드 모델을 현재 무료 모델로 이동"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alihkan model awan percuma yang ditamatkan ke model Percuma semasa"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytt utfasede gratis skymodeller til den nåværende gratismodellen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats stopgezette gratis cloudmodellen naar het huidige gratis model"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś wycofane darmowe modele w chmurze do bieżącego modelu darmowego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover modelos gratuitos na nuvem descontinuados para o modelo gratuito atual"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta avvecklade kostnadsfria molnmodeller till den aktuella gratismodellen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanımdan kaldırılan ücretsiz bulut modellerini mevcut Ücretsiz modele taşı"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將已停用的免費雲端模型移至目前的免費模型"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将已停用的免费云端模型移至当前免费模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將已停用的免費雲端模型移至目前的免費模型"
+          }
+        }
+      }
+    },
+    "Move the language bar into the top bar on Home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل شريط اللغة إلى الشريط العلوي في الصفحة الرئيسية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flyt sprogbjælken til den øverste bjælke på Hjem"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebe die Sprachleiste in die obere Leiste auf der Startseite"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the language bar into the top bar on Home"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve la barra de idiomas a la barra superior de Inicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez la barre de langues dans la barre supérieure de l’accueil"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan bilah bahasa ke bilah atas di Beranda"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta la barra delle lingue nella barra superiore della schermata Home"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームの言語バーを上部バーに移動する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈의 언어 선택 막대를 상단 바로 이동"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alihkan bar bahasa ke bar atas pada Laman Utama"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytt språklinjen til topplinjen på Hjem"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats de taalbalk naar de bovenbalk op het startscherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś pasek języków na górny pasek ekranu głównego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova a barra de idiomas para a barra superior da tela inicial"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta språkfältet till den övre raden på Hem"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dil çubuğunu Ana Sayfa'daki üst çubuğa taşıyın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將語言列移至主頁頂部列"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将语言栏移至首页顶部栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將語言列移至首頁頂端列"
           }
         }
       }
@@ -6751,6 +8001,131 @@
         }
       }
     },
+    "Offer a one-time Lifetime discount when you close the upgrade screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قدّم خصمًا لمرة واحدة على الاشتراك مدى الحياة عند إغلاق شاشة الترقية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbyd en engangsrabat på livstidsadgang, når opgraderingsskærmen lukkes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biete beim Schließen des Upgrade-Bildschirms einen einmaligen Rabatt auf den lebenslangen Zugang an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offer a one-time Lifetime discount when you close the upgrade screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofrece un descuento único en el acceso de por vida al cerrar la pantalla de mejora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposez une remise unique sur l’accès à vie lors de la fermeture de l’écran de mise à niveau"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan diskon satu kali untuk akses Seumur Hidup saat layar upgrade ditutup"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offri uno sconto una tantum sull'accesso a vita quando viene chiusa la schermata di upgrade"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップグレード画面を閉じたときに、買い切りプランの一度限りの割引を提示する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업그레이드 화면을 닫을 때 평생 이용권 일회성 할인을 제공"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan diskaun sekali sahaja untuk akses Sepanjang Hayat apabila skrin naik taraf ditutup"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilby en engangsrabatt på livstidstilgang når oppgraderingsskjermen lukkes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bied een eenmalige korting op levenslange toegang aan wanneer het upgradescherm wordt gesloten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaoferuj jednorazową zniżkę na dostęp dożywotni po zamknięciu ekranu aktualizacji"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofereça um desconto único no acesso vitalício ao fechar a tela de upgrade"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erbjud en engångsrabatt på livstidsåtkomst när uppgraderingsskärmen stängs"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükseltme ekranı kapatıldığında ömür boyu erişim için tek seferlik indirim sunun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉升級畫面時，提供一次性終身計劃折扣"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭升级页面时，提供一次性的终身方案折扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉升級畫面時，提供一次性的終身方案折扣"
+          }
+        }
+      }
+    },
     "Open What's New at half height without clipped buttons" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7247,6 +8622,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可直接從「歷史記錄」通知開啟已儲存的 Realtime 工作階段。"
+          }
+        }
+      }
+    },
+    "Pause Gemini Transcribe Live automatically after 30 seconds of silence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف Gemini Transcribe Live مؤقتًا تلقائيًا بعد 30 ثانية من الصمت"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sæt automatisk Gemini Transcribe Live på pause efter 30 sekunders stilhed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Transcribe Live nach 30 Sekunden Stille automatisch pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Gemini Transcribe Live automatically after 30 seconds of silence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar Gemini Transcribe Live automáticamente tras 30 segundos de silencio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre automatiquement Gemini Transcribe Live en pause après 30 secondes de silence"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda Gemini Transcribe Live secara otomatis setelah 30 detik hening"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti automaticamente in pausa Gemini Transcribe Live dopo 30 secondi di silenzio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30秒間無音が続いたらGemini Transcribe Liveを自動的に一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30초간 소리가 없으면 Gemini Transcribe Live 자동 일시 정지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda Gemini Transcribe Live secara automatik selepas 30 saat senyap"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sett Gemini Transcribe Live automatisk på pause etter 30 sekunders stillhet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeer Gemini Transcribe Live automatisch na 30 seconden stilte"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie wstrzymaj Gemini Transcribe Live po 30 sekundach ciszy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar o Gemini Transcribe Live automaticamente após 30 segundos de silêncio"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa Gemini Transcribe Live automatiskt efter 30 sekunders tystnad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Transcribe Live'ı 30 saniye sessizlikten sonra otomatik olarak duraklat"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靜音 30 秒後自動暫停 Gemini Transcribe Live"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "静音 30 秒后自动暂停 Gemini Transcribe Live"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靜音 30 秒後自動暫停 Gemini Transcribe Live"
           }
         }
       }
@@ -8001,6 +9501,256 @@
         }
       }
     },
+    "Rank multiple translation results automatically and mark the best match with a new Best Result First order" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترتيب نتائج الترجمة المتعددة تلقائيًا وتمييز أفضل تطابق بترتيب «أفضل نتيجة أولاً» الجديد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangér flere oversættelsesresultater automatisk, og markér det bedste match med en ny Bedste resultat først-rækkefølge"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Übersetzungsergebnisse automatisch bewerten und den besten Treffer mit einer neuen Reihenfolge „Bestes Ergebnis zuerst“ markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank multiple translation results automatically and mark the best match with a new Best Result First order"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clasifica automáticamente varios resultados de traducción y marca la mejor coincidencia con un nuevo orden Mejor resultado primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classer automatiquement plusieurs résultats de traduction et marquer la meilleure correspondance avec le nouvel ordre Meilleur résultat en premier"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peringkatkan beberapa hasil terjemahan secara otomatis dan tandai kecocokan terbaik dengan urutan Hasil Terbaik Dahulu yang baru"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifica automaticamente più risultati di traduzione e contrassegna la corrispondenza migliore con il nuovo ordine Risultato migliore per primo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の翻訳結果を自動でランク付けし、新しい「最適結果優先」順で最も適切な訳をマーク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 번역 결과를 자동으로 순위 지정하고 새로운 ‘최적 결과 우선’ 순서로 가장 알맞은 결과를 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Susun kedudukan berbilang hasil terjemahan secara automatik dan tandakan padanan terbaik dengan susunan Hasil Terbaik Dahulu yang baharu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger flere oversettelsesresultater automatisk og merk det beste treffet med en ny Beste resultat først-rekkefølge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangschik meerdere vertaalresultaten automatisch en markeer de beste overeenkomst met de nieuwe volgorde Beste resultaat eerst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie oceniaj wiele wyników tłumaczenia i oznaczaj najlepsze dopasowanie za pomocą nowej kolejności Najlepszy wynik najpierw"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifique vários resultados de tradução automaticamente e marque a melhor correspondência com a nova ordem Melhor resultado primeiro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangordna flera översättningsresultat automatiskt och markera den bästa träffen med den nya ordningen Bästa resultat först"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden fazla çeviri sonucunu otomatik olarak sıralayın ve yeni En İyi Sonuç Önce sırasıyla en iyi eşleşmeyi işaretleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動為多個翻譯結果排名，並以全新的「最佳結果優先」排序標示最合適的配對"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动对多个翻译结果进行排序，并通过全新的“最佳结果优先”顺序标记最佳匹配"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動為多個翻譯結果排名，並以全新的「最佳結果優先」順序標示最佳配對"
+          }
+        }
+      }
+    },
+    "Rate TLingo on the App Store from Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقييم TLingo على App Store من الإعدادات"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedøm TLingo i App Store fra Indstillinger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo über die Einstellungen im App Store bewerten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate TLingo on the App Store from Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valorar TLingo en el App Store desde Ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter TLingo sur l’App Store depuis Réglages"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beri peringkat TLingo di App Store dari Pengaturan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valuta TLingo su App Store da Impostazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定からApp StoreでTLingoを評価"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 App Store의 TLingo 평가하기"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nilaikan TLingo di App Store daripada Seting"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vurder TLingo i App Store fra Innstillinger"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beoordeel TLingo in de App Store vanuit Instellingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oceń TLingo w App Store z poziomu Ustawień"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaliar o TLingo na App Store pelos Ajustes"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betygsätt TLingo i App Store från Inställningar"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’dan App Store’da TLingo’yu değerlendir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從設定前往 App Store 評分 TLingo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从设置在 App Store 评价 TLingo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從設定在 App Store 評分 TLingo"
+          }
+        }
+      }
+    },
     "Re-enabled iPhone Audio realtime input on iOS, with live captions in Picture in Picture." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8122,6 +9872,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 iOS 上重新啟用 iPhone 音訊即時輸入，並支援畫中畫即時字幕。"
+          }
+        }
+      }
+    },
+    "Redesign onboarding as typewriter receipts and end it with a free trial offer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعد تصميم تجربة البدء على شكل إيصالات مكتوبة بالآلة الكاتبة، واختتمها بعرض تجربة مجانية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giv introduktionen et nyt design som maskinskrevne kvitteringer, og afslut med et tilbud om en gratis prøveperiode"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestalte die Einführung als maschinengeschriebene Kassenbons neu und schließe sie mit einem Angebot für eine kostenlose Testphase ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesign onboarding as typewriter receipts and end it with a free trial offer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña la introducción como recibos escritos a máquina y termínala con una oferta de prueba gratuita"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repensez l’accueil sous forme de reçus tapés à la machine et terminez par une offre d’essai gratuit"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rancang ulang pengenalan awal dalam bentuk struk ketikan mesin tik dan akhiri dengan tawaran uji coba gratis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta l'introduzione come una serie di ricevute scritte a macchina e concludila con un'offerta di prova gratuita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンボーディングをタイプライターで打ったレシート風に再デザインし、最後に無料トライアルを案内する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온보딩을 타자기로 작성한 영수증 형태로 새롭게 디자인하고 마지막에 무료 체험을 제안"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula pengenalan awal dalam bentuk resit yang ditaip dengan mesin taip dan akhiri dengan tawaran percubaan percuma"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gi introduksjonen et nytt design som maskinskrevne kvitteringer, og avslutt med et tilbud om en gratis prøveperiode"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef de introductie opnieuw vorm als getypte bonnetjes en sluit af met een aanbod voor een gratis proefperiode"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaprojektuj wprowadzenie na nowo w formie paragonów pisanych na maszynie i zakończ je ofertą bezpłatnego okresu próbnego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reformule a apresentação inicial no formato de recibos datilografados e termine com uma oferta de teste grátis"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utforma introduktionen på nytt som maskinskrivna kvitton och avsluta med ett erbjudande om en gratis provperiod"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç deneyimini daktiloyla yazılmış fişler şeklinde yeniden tasarlayın ve ücretsiz deneme teklifiyle bitirin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將新手引導重新設計成打字機打印的收據，並以免費試用優惠作結"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将新手引导重新设计为打字机打印的收据样式，并以免费试用优惠收尾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將新手引導重新設計成打字機列印的收據樣式，並以免費試用優惠作結"
           }
         }
       }
@@ -9126,6 +11001,131 @@
         }
       }
     },
+    "Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث تصميم التطبيق بألوان الورق الدافئ في الوضعين الفاتح والداكن ولون تمييز افتراضي بلون الطين المحروق"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opfrisk appen med en varm papirpalet i lys og mørk tilstand samt terrakotta som standardaccentfarve"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Design mit warmer Papier-Farbpalette im Hell- und Dunkelmodus sowie Terrakotta als Standard-Akzentfarbe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh the app with a warm paper palette in light and dark modes and a terracotta default accent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renueva la app con una paleta de papel cálido en modos claro y oscuro y un color de acento terracota predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refonte visuelle avec une palette papier chaleureuse en modes clair et sombre et une couleur d'accentuation terre cuite par défaut"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segarkan tampilan aplikasi dengan palet kertas hangat di mode terang dan gelap serta aksen default terakota"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinnova l'app con una palette carta calda in modalità chiara e scura e un colore in risalto terracotta predefinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライト・ダークモードに温かみのある紙色のパレットを採用し、デフォルトのアクセントカラーをテラコッタに刷新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이트 및 다크 모드에 따뜻한 종이 팔레트와 기본 테라코타 강조 색상을 적용해 앱 디자인 개편"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segarkan aplikasi dengan palet kertas hangat dalam mod cerah dan gelap serta warna aksen lalai terakota"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forny appen med en varm papirpalett i lys og mørk modus og terrakotta som standard aksentfarge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vernieuw de app met een warm papierpalet in de lichte en donkere modus en terracotta als standaard accentkleur"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odświeżony wygląd aplikacji z ciepłą paletą papieru w trybie jasnym i ciemnym oraz domyślnym akcentem terakotowym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renova o app com uma paleta de papel quente nos modos claro e escuro e cor de destaque terracota padrão"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fräscha upp appen med en varm papperspalett i ljust och mörkt läge samt terrakotta som standardaccentfärg"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı açık ve koyu modlarda sıcak kağıt paleti ve varsayılan terakota vurgu rengiyle yenile"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以淺色及深色模式的暖紙色調與預設赤陶重點色，煥新 App 外觀"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采用浅色与深色模式下的暖纸色调及默认赤陶强调色，焕新应用界面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以淺色與深色模式的暖紙色調及預設赤陶強調色，煥新 App 外觀"
+          }
+        }
+      }
+    },
     "Refreshed App Store titles, subtitles, and keywords." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10126,6 +12126,256 @@
         }
       }
     },
+    "Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تصميم خطوات البدء حول الترجمة متعددة النماذج وعرض جميع خطط الاشتراك على شاشة الترقية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omlæg introduktionen omkring multimodel-oversættelse, og vis alle abonnementsplaner på opgraderingsskærmen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung rund um Multi-Modell-Übersetzung überarbeiten und alle Abo-Pläne auf dem Upgrade-Bildschirm anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rework onboarding around multi-model translation and show all subscription plans on the upgrade screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña la introducción en torno a la traducción multimodelo y muestra todos los planes de suscripción en la pantalla de mejora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refonte de l'accueil autour de la traduction multimodèle et affichage de tous les forfaits sur l'écran de mise à niveau"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rancang ulang panduan awal seputar terjemahan multimodel dan tampilkan semua paket langganan di layar upgrade"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta l'introduzione attorno alla traduzione multimodello e mostra tutti i piani di abbonamento nella schermata di aggiornamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マルチモデル翻訳を中心にオンボーディングを刷新し、アップグレード画面にすべてのサブスクリプションプランを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멀티 모델 번역을 중심으로 온보딩을 개편하고 업그레이드 화면에 모든 구독 요금제 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula pengenalan sekitar terjemahan berbilang model dan paparkan semua pelan langganan pada skrin naik taraf"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omarbeid introduksjonen rundt multimodell-oversettelse og vis alle abonnementsplaner på oppgraderingsskjermen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herontwerp de introductie rond multimodelvertaling en toon alle abonnementen op het upgradescherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przebudowa wprowadzenia wokół tłumaczenia wielomodelowego i wyświetlanie wszystkich planów subskrypcji na ekranie ulepszenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reformula a introdução em torno da tradução multimodelo e exibe todos os planos de assinatura na tela de upgrade"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör om introduktionen kring multimodellöversättning och visa alla abonnemangsplaner på uppgraderingsskärmen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç akışını çoklu model çeviri etrafında yeniden düzenle ve yükseltme ekranında tüm abonelik planlarını göster"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圍繞多模型翻譯重設新手引導，並在升級畫面顯示所有訂閱方案"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "围绕多模型翻译重构新手引导，并在升级界面显示所有订阅方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圍繞多模型翻譯重塑新手引導，並在升級畫面顯示所有訂閱方案"
+          }
+        }
+      }
+    },
+    "Route Gemini Live speech translation directly through live caption lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توجيه الترجمة الصوتية من Gemini Live مباشرة عبر مسارات الترجمة الفورية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send taleoversættelse fra Gemini Live direkte gennem live-undertekstsporene"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live-Sprachübersetzung direkt über Live-Untertitelspuren leiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route Gemini Live speech translation directly through live caption lanes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirige la traducción de voz de Gemini Live directamente a través de los carriles de subtítulos en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acheminement direct de la traduction vocale Gemini Live dans les pistes de sous-titres en direct"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arahkan terjemahan suara Gemini Live langsung melalui jalur teks langsung"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrada la traduzione vocale di Gemini Live direttamente nelle corsie dei sottotitoli in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live の音声翻訳をライブ字幕レーンへ直接ルーティング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live 음성 번역을 실시간 자막 레인으로 직접 라우팅"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halakan terjemahan pertuturan Gemini Live terus melalui lorong kapsyen langsung"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rute taleoversettelse fra Gemini Live direkte gjennom direktetekstfeltene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leid Gemini Live-spraakvertaling rechtstreeks via de sporen voor live bijschriften"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kierowanie tłumaczenia mowy Gemini Live bezpośrednio przez ścieżki napisów na żywo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direciona a tradução de fala do Gemini Live diretamente pelas faixas de legendas ao vivo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirigera röstöversättning från Gemini Live direkt genom spåren för direktundertexter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live konuşma çevirisini doğrudan canlı altyazı şeritlerinden yönlendir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live 語音翻譯直接串流至即時字幕軌"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Gemini Live 语音翻译直接接入实时字幕轨道"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Gemini Live 語音翻譯直接導向即時字幕軌"
+          }
+        }
+      }
+    },
     "Run the free AI model when a lapsed membership still has premium models selected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10501,6 +12751,131 @@
         }
       }
     },
+    "Send feedback by email with diagnostic logs attached automatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال ملاحظات عبر البريد الإلكتروني مع إرفاق سجلات التشخيص تلقائياً"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send feedback via e-mail med diagnosticeringslogfiler vedhæftet automatisk"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback per E-Mail mit automatisch angehängten Diagnoseprotokollen senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send feedback by email with diagnostic logs attached automatically"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar comentarios por correo con los registros de diagnóstico adjuntos automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer des commentaires par e-mail avec les journaux de diagnostic joints automatiquement"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirim masukan lewat email dengan log diagnostik terlampir otomatis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia feedback via email con i log di diagnostica allegati automaticamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断ログを自動添付してメールでフィードバックを送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 로그가 자동 첨부된 이메일로 피드백 보내기"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hantar maklum balas melalui e-mel dengan log diagnostik dilampirkan secara automatik"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send tilbakemelding på e-post med diagnoselogger vedlagt automatisk"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuur feedback per e-mail met automatisch bijgevoegde diagnoselogboeken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysyłaj opinie e-mailem z automatycznie dołączonymi dziennikami diagnostycznymi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar feedback por e-mail com logs de diagnóstico anexados automaticamente"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka feedback via e-post med diagnostikloggar bifogade automatiskt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanı günlükleri otomatik eklenmiş olarak e-postayla geri bildirim gönder"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過電郵傳送意見回饋並自動附上診斷記錄"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过邮件发送反馈并自动附上诊断日志"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過電子郵件傳送意見回饋並自動附上診斷記錄"
+          }
+        }
+      }
+    },
     "Show every text selection action in the toolbar instead of hiding extras" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10872,6 +13247,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示模型下載速度、剩餘時間及更清晰的重試指引"
+          }
+        }
+      }
+    },
+    "Show onboarding for Pro installs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار شاشة الترحيب لعمليات تثبيت Pro"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis introduktion ved Pro-installationer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung bei Pro-Installationen anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show onboarding for Pro installs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la introducción en instalaciones Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la présentation pour les installations Pro"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan pengenalan untuk instalasi Pro"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra la guida iniziale per le installazioni Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proインストール時にオンボーディングを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro 설치 시 온보딩 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tunjukkan pengenalan untuk pemasangan Pro"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis introduksjon for Pro-installasjoner"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon introductie voor Pro-installaties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż wprowadzenie przy instalacjach Pro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar introdução em instalações Pro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa introduktion för Pro-installationer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro kurulumlarda başlangıç rehberini göster"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為 Pro 安裝顯示新手引導"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 Pro 安装显示引导"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為 Pro 安裝顯示引導"
           }
         }
       }
@@ -12001,6 +14501,131 @@
         }
       }
     },
+    "Suggest Parakeet Unified when you start English live captions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتراح Parakeet Unified عند بدء التسميات التوضيحية المباشرة باللغة الإنجليزية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreslå Parakeet Unified, når du starter engelske liveundertekster"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlage Parakeet Unified vor, wenn du englische Live-Untertitel startest"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest Parakeet Unified when you start English live captions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugiere Parakeet Unified al iniciar los subtítulos en directo en inglés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérez Parakeet Unified au démarrage des sous-titres en direct en anglais"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sarankan Parakeet Unified saat Anda memulai teks langsung bahasa Inggris"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggerisci Parakeet Unified quando avvii i sottotitoli in tempo reale in inglese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語のライブキャプションを開始するときにParakeet Unifiedを提案する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영어 실시간 자막을 시작할 때 Parakeet Unified 추천"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadangkan Parakeet Unified apabila anda memulakan kapsyen langsung bahasa Inggeris"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreslå Parakeet Unified når du starter engelske direktetekster"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel Parakeet Unified voor wanneer je Engelse liveondertiteling start"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaproponuj Parakeet Unified po uruchomieniu angielskich napisów na żywo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugira o Parakeet Unified ao iniciar as legendas ao vivo em inglês"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Föreslå Parakeet Unified när du startar engelska livetexter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İngilizce canlı altyazıları başlattığınızda Parakeet Unified'ı önerin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啟動英語即時字幕時建議使用 Parakeet Unified"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动英语实时字幕时推荐使用 Parakeet Unified"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啟動英語即時字幕時建議使用 Parakeet Unified"
+          }
+        }
+      }
+    },
     "Support custom OpenAI-compatible endpoints" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12122,6 +14747,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支援自訂 OpenAI 相容端點"
+          }
+        }
+      }
+    },
+    "Switch between Text and Realtime at the top of Home, with the language bar right below" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدّل بين النص والوقت الفعلي في أعلى الصفحة الرئيسية، مع شريط اللغات أسفلهما مباشرةً"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skift mellem Tekst og Realtid øverst på startsiden, med sproglinjen lige nedenunder"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle oben auf der Startseite zwischen Text und Echtzeit. Die Sprachleiste befindet sich direkt darunter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch between Text and Realtime at the top of Home, with the language bar right below"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia entre Texto y Tiempo real en la parte superior de Inicio, con la barra de idiomas justo debajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez de Texte à Temps réel en haut de l’accueil, avec la barre de langues juste en dessous"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beralih antara Teks dan Real-time di bagian atas Beranda, dengan bilah bahasa tepat di bawahnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa da Testo a Tempo reale nella parte superiore della schermata Home, con la barra delle lingue subito sotto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームの上部で「テキスト」と「リアルタイム」を切り替え、そのすぐ下に言語バーを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈 상단에서 텍스트와 실시간을 전환하고 바로 아래에서 언어 막대 사용"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beralih antara Teks dan Masa Nyata di bahagian atas laman Utama, dengan bar bahasa betul-betul di bawahnya"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bytt mellom Tekst og Sanntid øverst på Hjem, med språklinjen rett under"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schakel bovenaan het startscherm tussen Tekst en Realtime, met de taalbalk direct daaronder"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełączaj między Tekstem a Czasem rzeczywistym u góry ekranu głównego, z paskiem języków bezpośrednio poniżej"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterne entre Texto e Tempo real na parte superior da tela inicial, com a barra de idiomas logo abaixo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Växla mellan Text och Realtid högst upp på Hem, med språkfältet precis nedanför"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Sayfa'nın üst kısmında Metin ve Gerçek Zamanlı arasında geçiş yapın; dil çubuğu hemen altında yer alır"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主頁頂部切換「文字」和「即時」模式，語言列就在下方"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在首页顶部切换“文本”和“实时”模式，语言栏就在下方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在首頁頂部切換「文字」和「即時」模式，語言列就在下方"
           }
         }
       }

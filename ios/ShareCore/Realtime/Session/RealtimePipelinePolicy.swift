@@ -24,12 +24,12 @@
             }
             var combinations = Set<String>()
             for configuration in configurations {
-                let key = "\(configuration.recognitionModelID)|\(configuration.translationProvider.rawValue)"
-                guard combinations.insert(key).inserted else {
+                guard combinations.insert(configuration.combinationKey).inserted else {
                     throw RealtimePipelineError.duplicateLane
                 }
             }
-            let fluidModelCount = Set(configurations.compactMap { configuration in
+            let fluidModelCount = Set(configurations.compactMap { configuration -> String? in
+                guard !configuration.translationProvider.streamsSpeechTranslation else { return nil }
                 let model = configuration.recognitionModel
                 return model.runtime.isLocalStreamingRuntime ? model.id : nil
             }).count

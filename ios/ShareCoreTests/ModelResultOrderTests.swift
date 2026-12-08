@@ -150,4 +150,61 @@ struct ModelResultOrderTests {
         preferences.refreshFromDefaults()
         #expect(preferences.modelResultOrder == .firstCompletedFirst)
     }
+
+    @Test func bestResultFirstOrdersByRecommendedScoreDefectiveAndFailures() {
+        let modelA = ModelConfig(id: "model-a", displayName: "Model A")
+        let modelB = ModelConfig(id: "model-b", displayName: "Model B")
+        let modelC = ModelConfig(id: "model-c", displayName: "Model C")
+        let modelD = ModelConfig(id: "model-d", displayName: "Model D")
+        let modelE = ModelConfig(id: "model-e", displayName: "Model E")
+        let catalog = [modelA, modelB, modelC, modelD, modelE]
+
+        var runA = completed(modelA, at: 10)
+        var runB = completed(modelB, at: 20)
+        var runC = completed(modelC, at: 30)
+        let pendingD = HomeViewModel.ModelRunViewState(model: modelD, status: .running(start: Date()))
+        let failedE = HomeViewModel.ModelRunViewState(
+            model: modelE,
+            status: .failure(message: "Error", duration: 1)
+        )
+
+        // Pre-evaluation fallback matches arrival order (A, B, C, pending D, failed E).
+        #expect(HomeViewModel.sortModelRuns(
+            [failedE, pendingD, runC, runB, runA],
+            order: .bestResultFirst,
+            catalog: catalog
+        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
+
+        // Post-evaluation: C recommended (even if score tie/lower), B healthy higher score, A defective.
+        runA.evaluation = ModelRunEvaluation(
+            isRecommended: false, isDefective: true, score: 0.2,
+            accuracy: 0.2, naturalness: 0.4, choiceProbability: 0.05, defectProbability: 0.85
+        )
+        runB.evaluation = ModelRunEvaluation(
+            isRecommended: false, isDefective: false, score: 0.78,
+            accuracy: 0.8, naturalness: 0.8, choiceProbability: 0.25, defectProbability: 0.05
+        )
+        runC.evaluation = ModelRunEvaluation(
+            isRecommended: true, isDefective: false, score: 0.91,
+            accuracy: 0.95, naturalness: 0.9, choiceProbability: 0.70, defectProbability: 0.02
+        )
+
+        #expect(HomeViewModel.sortModelRuns(
+            [failedE, pendingD, runA, runB, runC],
+            order: .bestResultFirst,
+            catalog: catalog
+        ).map(\.id) == [modelC.id, modelB.id, modelD.id, modelA.id, modelE.id])
+
+        // Other orderings remain unaffected by evaluation.
+        #expect(HomeViewModel.sortModelRuns(
+            [failedE, pendingD, runC, runB, runA],
+            order: .firstCompletedFirst,
+            catalog: catalog
+        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
+        #expect(HomeViewModel.sortModelRuns(
+            [failedE, pendingD, runC, runB, runA],
+            order: .modelList,
+            catalog: catalog
+        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
+    }
 }

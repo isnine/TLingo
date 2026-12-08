@@ -177,6 +177,14 @@
 
         private var trailingActions: some View {
             HStack(spacing: 8) {
+                if store.isRunning, let deadline = store.autoPauseDeadline {
+                    Text("Pausing in \(Text(timerInterval: min(Date.now, deadline) ... deadline, countsDown: true))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+
                 if store.isRunning {
                     transportButton(
                         store.isPaused ? "Resume" : "Pause",

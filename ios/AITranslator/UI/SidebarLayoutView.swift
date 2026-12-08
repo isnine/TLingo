@@ -500,6 +500,11 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                                 sidebarRevealButton
                             }
                         }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            LifetimeOfferNavPill {
+                                showFeaturePaywall = true
+                            }
+                        }
                     }
             }
             .onAppear {
@@ -652,7 +657,7 @@ private struct PremiumSidebarFooter: View {
             // Match the sidebar card fill so the fade blends into it.
             let base = AppColors.palette(for: colorScheme).cardBackground
         #else
-            let base = Color(.systemBackground)
+            let base = AppColors.palette(for: colorScheme).background
         #endif
         return LinearGradient(
             stops: [

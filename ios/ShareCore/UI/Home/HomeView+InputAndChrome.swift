@@ -255,10 +255,7 @@ extension HomeView {
                !viewModel.canSend,
                viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             {
-                Button {
-                    hasUsedRealtimeButton = true
-                    onRealtimeTap()
-                } label: {
+                Button(action: onRealtimeTap) {
                     phonePrimaryInputButtonIcon("waveform")
                 }
                 .buttonStyle(.glassProminent)
@@ -580,13 +577,14 @@ extension HomeView {
 
         // MARK: - iPhone chrome
 
-        var navigationBarLanguageSelector: some View {
+        var phoneLanguageBar: some View {
             LanguageSwitcherView(
                 globeFont: .system(size: 13),
-                textFont: .system(size: 16, weight: .semibold),
+                textFont: .system(size: 17, weight: .semibold),
                 chevronFont: .system(size: 9, weight: .semibold),
                 foregroundColor: colors.textPrimary,
                 showsControlBackgrounds: false,
+                swapButtonBackground: colors.accent.opacity(0.12),
                 languageDependencies: viewModel.selectedAction?.languageDependencies ?? .none,
                 resolvedTarget: viewModel.resolvedTargetLanguage,
                 onOverrideTarget: { viewModel.overrideTargetLanguage($0) },
@@ -643,20 +641,13 @@ extension HomeView {
             let hasText = !viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
             if !hasText, let onRealtimeTap {
-                Button {
-                    hasUsedRealtimeButton = true
-                    onRealtimeTap()
-                } label: {
-                    if hasUsedRealtimeButton {
-                        phonePrimaryInputButtonIcon("waveform")
-                    } else {
-                        Label("Live Translate", systemImage: "waveform")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(height: 22)
-                    }
+                Button(action: onRealtimeTap) {
+                    Label("Live Translate", systemImage: "waveform")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(height: 22)
                 }
                 .buttonStyle(.glassProminent)
-                .buttonBorderShape(hasUsedRealtimeButton ? .circle : .capsule)
+                .buttonBorderShape(.capsule)
                 .tint(colors.accent)
                 .accessibilityLabel("Realtime Translation")
                 .accessibilityIdentifier("home_realtime_button")
