@@ -158,6 +158,10 @@ extension HomeView {
                 .foregroundColor(colors.textPrimary)
                 .lineLimit(1)
 
+            if run.evaluation?.isRecommended == true {
+                RecommendedResultBadge()
+            }
+
             switch run.status {
             case .idle, .running, .streaming, .streamingSentencePairs:
                 ProgressView()
@@ -362,11 +366,20 @@ extension HomeView {
         let labelWidth = collapsedPreviewLabelWidth(for: runs)
         return ForEach(runs) { run in
             HStack(alignment: .firstTextBaseline, spacing: Self.collapsedPreviewColumnSpacing) {
-                Text(run.modelDisplayName)
-                    .font(.system(size: Self.collapsedPreviewLabelFontSize, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
-                    .lineLimit(1)
-                    .frame(width: labelWidth, alignment: .leading)
+                HStack(spacing: 4) {
+                    Text(run.modelDisplayName)
+                        .font(.system(size: Self.collapsedPreviewLabelFontSize, weight: .medium))
+                        .foregroundColor(colors.textPrimary)
+                        .lineLimit(1)
+                    if run.evaluation?.isRecommended == true {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(colors.accent)
+                            .accessibilityLabel(Text("Best"))
+                            .accessibilityIdentifier("home_recommended_badge")
+                    }
+                }
+                .frame(width: labelWidth, alignment: .leading)
                 Group {
                     if isAwaitingFirstOutput(run) {
                         AnimatedEllipsis()
@@ -525,7 +538,10 @@ extension HomeView {
         #else
             let font = UIFont.systemFont(ofSize: Self.collapsedPreviewLabelFontSize, weight: .medium)
         #endif
-        let widest = runs.map { ($0.modelDisplayName as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let widest = runs.map {
+            ($0.modelDisplayName as NSString).size(withAttributes: [.font: font]).width
+                + ($0.evaluation?.isRecommended == true ? 15 : 0)
+        }.max() ?? 0
         let range = Self.collapsedPreviewLabelWidthRange
         return min(max(range.lowerBound, widest.rounded(.up)), range.upperBound)
     }

@@ -1,11 +1,14 @@
 import Foundation
 
 public enum ModelResultOrder: String, CaseIterable, Sendable {
+    case bestResultFirst
     case firstCompletedFirst
     case modelList
 
     public var title: String {
         switch self {
+        case .bestResultFirst:
+            String(localized: "Best Result First")
         case .firstCompletedFirst:
             String(localized: "First Result First")
         case .modelList:

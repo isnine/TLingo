@@ -499,6 +499,29 @@ struct ResultActionButtons: View {
 
 // MARK: - Atomic Button Components
 
+/// Compact badge highlighting the top-ranked translation result.
+public struct RecommendedResultBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ThemeColors private var colors: AppColorPalette
+
+    public init() {}
+
+    public var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 9, weight: .semibold))
+                .accessibilityHidden(true)
+            Text("Best")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundColor(colors.accent)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(Capsule(style: .continuous).fill(colors.accent.opacity(0.12)))
+        .accessibilityIdentifier("home_recommended_badge")
+    }
+}
+
 /// Toggle button for showing/hiding diff view
 struct DiffToggleButton: View {
     @Environment(\.colorScheme) private var colorScheme
