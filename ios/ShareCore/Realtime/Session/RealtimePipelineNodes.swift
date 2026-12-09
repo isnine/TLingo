@@ -189,6 +189,7 @@
         let model: RecognitionModelDescriptor
         /// Set when the node translates speech itself instead of recognizing with `model`.
         let speechTranslationTargetLanguageCode: String?
+        let speechTranslationSourceLanguageCode: String?
         var onResult: ((UUID, RealtimeRecognitionResult) -> Void)?
         var onSpeechTranslation: ((UUID, RealtimeSpeechTranslationUpdate) -> Void)?
         var onFailure: ((UUID, Error) -> Void)?
@@ -204,9 +205,14 @@
         private var currentAudioOffset: TimeInterval = 0
         private var latestResult: RealtimeRecognitionResult?
 
-        init(model: RecognitionModelDescriptor, speechTranslationTargetLanguageCode: String? = nil) {
+        init(
+            model: RecognitionModelDescriptor,
+            speechTranslationTargetLanguageCode: String? = nil,
+            speechTranslationSourceLanguageCode: String? = nil
+        ) {
             self.model = model
             self.speechTranslationTargetLanguageCode = speechTranslationTargetLanguageCode
+            self.speechTranslationSourceLanguageCode = speechTranslationSourceLanguageCode
         }
 
         func start(
@@ -222,6 +228,7 @@
             if let speechTranslationTargetLanguageCode {
                 recognizer = RealtimeGeminiLiveTranslator(
                     targetLanguageCode: speechTranslationTargetLanguageCode,
+                    sourceLanguageCode: speechTranslationSourceLanguageCode,
                     playsSpeech: false,
                     delegate: self
                 )

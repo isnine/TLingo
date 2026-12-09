@@ -371,10 +371,17 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
 
     private weak var delegate: RealtimeGeminiLiveTranslatorDelegate?
     private let targetLanguageCode: String
+    private let sourceLanguageCode: String?
     private let playsSpeech: Bool
 
-    init(targetLanguageCode: String, playsSpeech: Bool, delegate: RealtimeGeminiLiveTranslatorDelegate) {
+    init(
+        targetLanguageCode: String,
+        sourceLanguageCode: String?,
+        playsSpeech: Bool,
+        delegate: RealtimeGeminiLiveTranslatorDelegate
+    ) {
         self.targetLanguageCode = targetLanguageCode
+        self.sourceLanguageCode = sourceLanguageCode
         self.playsSpeech = playsSpeech
         self.delegate = delegate
         super.init(logTag: "gemini", logsGoAway: true)
@@ -392,10 +399,12 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
         stopStreaming()?.cancel(with: .normalClosure, reason: nil)
     }
 
-    override var connectionLogDetail: String { " target=\(targetLanguageCode)" }
+    override var connectionLogDetail: String { " source=\(sourceLanguageCode ?? "auto") target=\(targetLanguageCode)" }
 
     override func fetchConnection() async throws -> Connection {
-        let body = try JSONEncoder().encode(["targetLanguageCode": targetLanguageCode])
+        var request = ["targetLanguageCode": targetLanguageCode]
+        request["sourceLanguageCode"] = sourceLanguageCode
+        let body = try JSONEncoder().encode(request)
         let data = try await Self.requestToken(path: "/realtime/gemini-live/token", body: body)
         let credential = try JSONDecoder().decode(Credential.self, from: data)
         // The token locks the full setup; the server ignores anything else sent here.

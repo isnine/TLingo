@@ -18,7 +18,10 @@
             }
             let node = RealtimeRecognitionNode(
                 model: model,
-                speechTranslationTargetLanguageCode: streamsSpeechTranslation ? targetLanguage.rawValue : nil
+                speechTranslationTargetLanguageCode: streamsSpeechTranslation ? targetLanguage.rawValue : nil,
+                speechTranslationSourceLanguageCode: streamsSpeechTranslation && sourceLanguage != .auto
+                    ? sourceLanguage.rawValue
+                    : nil
             )
             node.onResult = { [weak self] callbackSessionID, result in
                 guard let self else { return }

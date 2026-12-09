@@ -59,6 +59,9 @@ extension RealtimeSessionStore {
             resetGeminiLiveTranscript()
             let translator = RealtimeGeminiLiveTranslator(
                 targetLanguageCode: preferences.realtimeTargetLanguage.rawValue,
+                sourceLanguageCode: preferences.realtimeSourceLanguage == .auto
+                    ? nil
+                    : preferences.realtimeSourceLanguage.rawValue,
                 playsSpeech: playsGeminiLiveSpeech,
                 delegate: self
             )
