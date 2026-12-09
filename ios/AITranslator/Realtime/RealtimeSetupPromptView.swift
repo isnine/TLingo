@@ -7,6 +7,7 @@
         @ObservedObject var preferences: AppPreferences
         @ObservedObject var permissionManager: RealtimePermissionManager
         @State private var downloadStatuses: [String: RecognitionModelDownloadStatus] = [:]
+        @State private var memoryStatus: RealtimeMemoryStatus?
 
         let inspectorTrailingPadding: CGFloat
         let startBlocker: RealtimeStartBlocker?
@@ -56,7 +57,7 @@
 
         private func downloadMessage(for modelID: String) -> String {
             guard let status = downloadStatuses[modelID] else { return String(localized: "Downloading model") }
-            return [status.phaseDescription, status.transferDescription, status.remainingDescription]
+            return [status.source?.title, status.phaseDescription, status.transferDescription, status.remainingDescription]
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · ")
@@ -94,7 +95,7 @@
                         id: "start-blocker",
                         systemImage: startBlockerSystemImage(for: startBlocker),
                         title: Text("Can’t Start Realtime Translation"),
-                        message: Text(verbatim: message),
+                        message: Text(verbatim: startBlocker == .memoryPressure ? memoryPressureMessage(message) : message),
                         action: startBlockerAction(for: startBlocker)
                     )
                 }
@@ -166,12 +167,38 @@
         }
 
         private func startBlockerAction(for blocker: RealtimeStartBlocker) -> RealtimeNotice.Action? {
-            guard case .importedAudioRequired = blocker else { return nil }
-            return RealtimeNotice.Action(
-                title: "Import Audio",
-                systemImage: "square.and.arrow.down",
-                perform: onImportAudio
-            )
+            switch blocker {
+            case .importedAudioRequired:
+                return RealtimeNotice.Action(
+                    title: "Import Audio",
+                    systemImage: "square.and.arrow.down",
+                    perform: onImportAudio
+                )
+            case .memoryPressure:
+                return RealtimeNotice.Action(title: "Refresh", systemImage: "arrow.clockwise") {
+                    store.refreshRealtimeMemoryPressure()
+                    memoryStatus = .current()
+                }
+            default:
+                return nil
+            }
+        }
+
+        private func memoryPressureMessage(_ advice: String) -> String {
+            var parts = [advice]
+            if let status = memoryStatus ?? .current() {
+                let available = Int64(status.availableBytes).formatted(.byteCount(style: .memory))
+                let total = Int64(status.totalBytes).formatted(.byteCount(style: .memory))
+                parts.append(String(localized: "\(available) of \(total) memory available."))
+            }
+            var seen = Set<String>()
+            let sizes = store.laneConfigurations.map(\.recognitionModel)
+                .filter { !$0.runtime.runsOutsideAppMemory && !$0.sizeDisplayName.isEmpty && seen.insert($0.id).inserted }
+                .map(\.sizeDisplayName)
+            if !sizes.isEmpty {
+                parts.append(String(localized: "The selected models need about \(sizes.joined(separator: " + "))."))
+            }
+            return parts.joined(separator: " ")
         }
     }
 
@@ -223,6 +250,8 @@
                             .frame(width: 84)
                         Text(progress, format: .percent.precision(.fractionLength(0)))
                             .font(.caption.monospacedDigit())
+                            .contentTransition(.numericText(value: progress))
+                            .animation(.default, value: progress)
                             .foregroundStyle(.secondary)
                             .frame(width: 32, alignment: .trailing)
                     }

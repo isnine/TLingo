@@ -487,6 +487,7 @@ extension HomeView {
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 14))
+                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.glass)
             .tint(viewModel.isSpeakingInputText ? colors.error : colors.textPrimary)

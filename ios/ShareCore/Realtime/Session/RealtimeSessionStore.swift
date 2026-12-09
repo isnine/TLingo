@@ -444,6 +444,10 @@ public final class RealtimeSessionStore: ObservableObject {
                 configurations.contains { $0.recognitionModel.runtime.isLocalStreamingRuntime }
         }
 
+        public func refreshRealtimeMemoryPressure() {
+            realtimePipelineCoordinator.refreshMemoryPressure()
+        }
+
         public func setImportedAudioURL(_ url: URL?) {
             guard !isRealtimeSessionBusy else { return }
             importedAudioURL = url

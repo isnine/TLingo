@@ -6,6 +6,7 @@ public struct RecognitionModelDownloadStatus: Equatable, Sendable {
     }
 
     public var phase: Phase = .preparing
+    public var source: RecognitionModelDownloadSource?
     public var fractionCompleted = 0.0
     public var downloadedBytes: Int64 = 0
     public var totalBytes: Int64?

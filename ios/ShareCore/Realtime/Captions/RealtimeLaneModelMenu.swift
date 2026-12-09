@@ -388,9 +388,15 @@
                         .frame(width: 14)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.title)
-                            .foregroundStyle(isUsable ? colors.textPrimary : colors.textSecondary)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(model.title)
+                                .foregroundStyle(isUsable ? colors.textPrimary : colors.textSecondary)
+                                .lineLimit(1)
+                            if model.isRecommended {
+                                RecommendedModelTag()
+                                    .tint(colors.accent)
+                            }
+                        }
                         Text(detail)
                             .font(.caption)
                             .foregroundStyle(colors.textSecondary)

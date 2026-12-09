@@ -2001,6 +2001,131 @@
         }
       }
     },
+    "Capture Mac Audio without the Screen & System Audio Recording permission" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقاط صوت Mac دون إذن تسجيل الشاشة وصوت النظام"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optag Mac-lyd uden tilladelsen Skærm- og systemlydoptagelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Audio ohne die Berechtigung „Bildschirm- & Systemaudioaufnahme“ erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture Mac Audio without the Screen & System Audio Recording permission"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura el audio del Mac sin el permiso Grabación de pantalla y audio del sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturer l’audio du Mac sans l’autorisation Enregistrement de l’écran et de l’audio système"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekam audio Mac tanpa izin Perekaman Layar & Audio Sistem"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquisisci l’audio del Mac senza il permesso Registrazione schermo e audio di sistema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「画面収録とシステムオーディオ録音」の権限なしでMacの音声をキャプチャ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 및 시스템 오디오 녹음 권한 없이 Mac 오디오 캡처"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rakam audio Mac tanpa kebenaran Rakaman Skrin & Audio Sistem"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta opp Mac-lyd uten tillatelsen Skjerm- og systemlydopptak"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-audio vastleggen zonder de toestemming Scherm- en systeemaudio-opname"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przechwytuj dźwięk Maca bez uprawnienia Nagrywanie ekranu i dźwięku systemowego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture o áudio do Mac sem a permissão Gravação de Tela e Áudio do Sistema"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spela in Mac-ljud utan behörigheten Skärm- och systemljudinspelning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekran ve Sistem Sesi Kaydı izni olmadan Mac sesini yakalayın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需「螢幕及系統音訊錄製」權限即可擷取 Mac 音訊"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需“屏幕与系统音频录制”权限即可捕获 Mac 音频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需「螢幕與系統音訊錄製」權限即可擷取 Mac 音訊"
+          }
+        }
+      }
+    },
     "Checked and downloaded Apple Translate language packs before Realtime starts, with clearer setup guidance." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2497,6 +2622,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在系統翻譯功能表中摺疊和展開翻譯結果"
+          }
+        }
+      }
+    },
+    "Confirm copies with a checkmark and haptic, and animate the language swap button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد النسخ بعلامة اختيار واستجابة لمسية، وتحريك زر تبديل اللغة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekræft kopiering med flueben og haptik, og animer knappen til sprogskift"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren mit Häkchen und Haptik bestätigen und die Taste zum Sprachentausch animieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm copies with a checkmark and haptic, and animate the language swap button"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirma las copias con una marca de verificación y respuesta háptica, y anima el botón de intercambio de idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer la copie avec une coche et un retour haptique, et animer le bouton d’inversion des langues"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfirmasi salinan dengan tanda centang dan haptik, serta animasikan tombol tukar bahasa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma la copia con un segno di spunta e un feedback aptico, e anima il pulsante di inversione delle lingue"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー時にチェックマークと触覚フィードバックで通知し、言語入れ替えボタンをアニメーション表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사 시 체크 표시와 햅틱으로 확인하고 언어 전환 버튼에 애니메이션 적용"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sahkan salinan dengan tanda semak dan haptik, serta animasikan butang tukar bahasa"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekreft kopiering med hake og haptikk, og animer knappen for språkbytte"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiëren bevestigen met een vinkje en haptische feedback, en de knop voor taalwisseling animeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdzaj kopiowanie znacznikiem wyboru i haptyką oraz animuj przycisk zamiany języków"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirme cópias com um visto e resposta tátil, e anime o botão de troca de idioma"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekräfta kopiering med bock och haptik, och animera knappen för språkbyte"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalamaları onay işareti ve dokunsal geri bildirimle doğrulayın, dil değiştirme düğmesine animasyon ekleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製時以剔號同觸覺回饋確認，並為語言切換按鈕加入動畫"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制时通过勾选标记和触感反馈确认，并为语言切换按钮添加动画"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製時以勾選標記與觸覺回饋確認，並為語言切換按鈕加入動畫"
           }
         }
       }
@@ -6501,6 +6751,131 @@
         }
       }
     },
+    "Let Apple and Gemini speech recognition start under memory pressure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح ببدء التعرف على الكلام من Apple وGemini عند ضغط الذاكرة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lad Apple- og Gemini-talegenkendelse starte ved hukommelsespres"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spracherkennung von Apple und Gemini auch bei Speicherdruck starten lassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let Apple and Gemini speech recognition start under memory pressure"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que el reconocimiento de voz de Apple y Gemini se inicie bajo presión de memoria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le démarrage de la reconnaissance vocale Apple et Gemini en cas de pression mémoire"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izinkan pengenalan ucapan Apple dan Gemini tetap berjalan saat memori terbatas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti l’avvio del riconoscimento vocale di Apple e Gemini anche con memoria sotto pressione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモリ不足時でもAppleとGeminiの音声認識を開始可能に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모리 부족 상태에서도 Apple 및 Gemini 음성 인식이 시작되도록 허용"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benarkan pengecaman pertuturan Apple dan Gemini bermula semasa tekanan memori"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Apple- og Gemini-talegjenkjenning starte under minnepress"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spraakherkenning van Apple en Gemini laten starten bij geheugendruk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozwól na uruchamianie rozpoznawania mowy Apple i Gemini przy dużym obciążeniu pamięci"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita que o reconhecimento de fala da Apple e do Gemini inicie sob pressão de memória"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låt Apple- och Gemini-taligenkänning starta vid minnesbrist"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bellek baskısı altında Apple ve Gemini konuşma tanımayı başlatmaya izin verin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許 Apple 同 Gemini 語音辨識喺記憶體緊張時啟動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许 Apple 和 Gemini 语音识别在内存紧张时启动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許 Apple 與 Gemini 語音辨識在記憶體緊張時啟動"
+          }
+        }
+      }
+    },
     "Localize language selection shortcuts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6876,6 +7251,131 @@
         }
       }
     },
+    "Mark Parakeet Unified as the recommended recognition model and show where each model downloads from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمييز Parakeet Unified كنموذج التعرف الموصى به وعرض مصدر تنزيل كل نموذج"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marker Parakeet Unified som anbefalet genkendelsesmodel, og vis hvor hver model hentes fra"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unified als empfohlenes Erkennungsmodell markieren und die Download-Quelle jedes Modells anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark Parakeet Unified as the recommended recognition model and show where each model downloads from"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca Parakeet Unified como modelo de reconocimiento recomendado y muestra desde dónde se descarga cada modelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer Parakeet Unified comme modèle de reconnaissance recommandé et afficher la source de téléchargement de chaque modèle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandai Parakeet Unified sebagai model pengenalan yang disarankan dan tampilkan sumber unduhan setiap model"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrassegna Parakeet Unified come modello di riconoscimento consigliato e mostra da dove viene scaricato ogni modello"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unifiedを推奨認識モデルとして表示し、各モデルのダウンロード元を明記"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unified를 권장 인식 모델로 표시하고 각 모델의 다운로드 출처 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandakan Parakeet Unified sebagai model pengecaman disyorkan dan tunjukkan sumber muat turun setiap model"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marker Parakeet Unified som anbefalt gjenkjenningsmodell, og vis hvor hver modell lastes ned fra"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unified markeren als aanbevolen herkenningsmodel en tonen waar elk model vandaan wordt gedownload"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznacz Parakeet Unified jako zalecany model rozpoznawania i pokazuj, skąd pobierany jest każdy model"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque o Parakeet Unified como modelo de reconhecimento recomendado e mostre de onde cada modelo é baixado"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markera Parakeet Unified som rekommenderad igenkänningsmodell och visa var varje modell hämtas ifrån"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Unified’ı önerilen tanıma modeli olarak işaretleyin ve her modelin nereden indirildiğini gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Parakeet Unified 標記為建議辨識模型，並顯示每個模型嘅下載來源"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Parakeet Unified 标记为推荐识别模型，并显示每个模型的下载来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Parakeet Unified 標記為建議辨識模型，並顯示每個模型的下載來源"
+          }
+        }
+      }
+    },
     "Mark automatically detected source languages with a clear label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6997,6 +7497,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以清楚的標籤標示自動偵測到的來源語言"
+          }
+        }
+      }
+    },
+    "Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطابقة الشريط الجانبي وسجل التصحيح ومحادثات السجل مع لوحة الورق، مع أيقونات بلون السمة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilpas sidebjælken, fejlfindingsloggen og chathistorikken til papirpaletten med ikoner i temaets accentfarve"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste, Debug-Protokoll und Chatverlauf an die Papierpalette anpassen, mit Symbolen in der Themen-Akzentfarbe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapta la barra lateral, el registro de depuración y el historial de chats a la paleta de papel, con iconos en el color de acento del tema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harmoniser la barre latérale, le journal de débogage et l’historique des discussions avec la palette papier, avec des icônes dans la couleur d’accentuation du thème"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesuaikan bar samping, log debug, dan riwayat obrolan dengan palet kertas, serta ikon berwarna aksen tema"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniforma la barra laterale, il log di debug e la cronologia chat alla tavolozza carta, con icone nel colore in evidenza del tema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイドバー、デバッグログ、チャット履歴をペーパーパレットに統一し、アイコンをテーマのアクセントカラーに変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사이드바, 디버그 로그, 채팅 기록을 페이퍼 팔레트에 맞추고 아이콘에 테마 강조 색상 적용"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padankan bar sisi, log nyahpepijat dan sejarah sembang dengan palet kertas, dengan ikon dalam warna aksen tema"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilpass sidefeltet, feilsøkingsloggen og chatloggen til papirpaletten, med ikoner i temaets aksentfarge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijkolom, debuglog en chatgeschiedenis afstemmen op het papierpalet, met symbolen in de accentkleur van het thema"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopasuj pasek boczny, dziennik debugowania i historię czatów do palety papierowej, z ikonami w kolorze akcentu motywu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine a barra lateral, o registro de depuração e o histórico de conversas com a paleta de papel, com ícones na cor de destaque do tema"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anpassa sidofältet, felsökningsloggen och chatthistoriken till papperspaletten, med symboler i temats accentfärg"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar çubuğunu, hata ayıklama günlüğünü ve sohbet geçmişini kağıt paletiyle eşleştirin, simgeleri tema vurgu renginde gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將側邊欄、偵錯記錄同歷史對話配合紙張配色，並將圖示改為主題強調色"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将侧边栏、调试日志和历史聊天匹配纸张配色，图标采用主题强调色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將側邊欄、除錯記錄與歷史對話搭配紙張配色，圖示採用主題強調色"
           }
         }
       }
@@ -8626,6 +9251,131 @@
         }
       }
     },
+    "Pass the chosen source language to Gemini Live Translate for more accurate transcripts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمرير لغة المصدر المختارة إلى Gemini Live Translate للحصول على نصوص أكثر دقة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send det valgte kildesprog til Gemini Live Translate for mere præcise transskriptioner"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewählte Ausgangssprache an Gemini Live Translate übergeben für genauere Transkripte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pass the chosen source language to Gemini Live Translate for more accurate transcripts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasa el idioma de origen elegido a Gemini Live Translate para obtener transcripciones más precisas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transmettre la langue source choisie à Gemini Live Translate pour des transcriptions plus précises"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirim bahasa sumber yang dipilih ke Gemini Live Translate untuk transkrip yang lebih akurat"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa la lingua di origine scelta a Gemini Live Translate per trascrizioni più accurate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した元の言語をGemini Live Translateに渡し、文字起こしの精度を向上"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 원본 언어를 Gemini Live Translate에 전달하여 전사 정확도 향상"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hantar bahasa sumber yang dipilih ke Gemini Live Translate untuk transkrip yang lebih tepat"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send det valgte kildespråket til Gemini Live Translate for mer nøyaktige transkripsjoner"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De gekozen brontaal doorgeven aan Gemini Live Translate voor nauwkeurigere transcripties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przekazuj wybrany język źródłowy do Gemini Live Translate, aby uzyskać dokładniejsze transkrypcje"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envie o idioma de origem escolhido ao Gemini Live Translate para transcrições mais precisas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka valt källspråk till Gemini Live Translate för mer exakta transkriberingar"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha doğru dökümler için seçilen kaynak dili Gemini Live Translate’e aktarın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將所選來源語言傳遞至 Gemini Live Translate，令逐字稿更準確"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将所选源语言传递给 Gemini Live Translate，以获得更准确的转写文本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將所選來源語言傳遞給 Gemini Live Translate，以獲得更準確的逐字稿"
+          }
+        }
+      }
+    },
     "Pause Gemini Transcribe Live automatically after 30 seconds of silence" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9501,6 +10251,131 @@
         }
       }
     },
+    "Put full dictionary entries ahead of one-word translations for word lookups in Best Result First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض مداخل القاموس الكاملة قبل الترجمات من كلمة واحدة عند البحث عن الكلمات في «أفضل نتيجة أولاً»"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis fulde ordbogsopslag før oversættelser på ét ord ved ordopslag i Bedste resultat først"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständige Wörterbucheinträge bei der Wortsuche in „Bestes Ergebnis zuerst“ vor Ein-Wort-Übersetzungen anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put full dictionary entries ahead of one-word translations for word lookups in Best Result First"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra entradas completas del diccionario antes que traducciones de una sola palabra al buscar palabras en Mejor resultado primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les entrées complètes du dictionnaire avant les traductions en un mot lors des recherches de mots dans Meilleur résultat d’abord"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan entri kamus lengkap sebelum terjemahan satu kata saat mencari kata di Hasil Terbaik Dulu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra le voci complete del dizionario prima delle traduzioni di una sola parola nella ricerca in Risultato migliore prima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「最適な結果を優先」での単語検索時、1語訳より先に辞書の詳細項目を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최적 결과 우선에서 단어 검색 시 한 단어 번역보다 전체 사전 항목을 먼저 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letakkan entri kamus penuh sebelum terjemahan satu perkataan untuk carian perkataan dalam Hasil Terbaik Dahulu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis hele ordbokoppføringer før ettordsoversettelser ved ordoppslag i Beste resultat først"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volledige woordenboekvermeldingen vóór vertalingen van één woord tonen bij woordopzoekingen in Beste resultaat eerst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj pełne hasła słownikowe przed tłumaczeniami jednowyrazowymi podczas wyszukiwania słów w trybie Najlepszy wynik najpierw"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiba verbetes completos do dicionário antes de traduções de uma palavra ao buscar termos em Melhor Resultado Primeiro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa fullständiga ordboksposter före enordsöversättningar vid ordsökningar i Bästa resultat först"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En İyi Sonuç Önce modunda kelime aramalarında tam sözlük maddelerini tek kelimelik çevirilerin önüne alın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喺「最佳結果優先」查詞時，將完整詞典條目排喺單詞翻譯前面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“最佳结果优先”查词时，将完整词典词条排在单词翻译前面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「最佳結果優先」查詞時，將完整詞典條目排在單詞翻譯前面"
+          }
+        }
+      }
+    },
     "Rank multiple translation results automatically and mark the best match with a new Best Result First order" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9872,6 +10747,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 iOS 上重新啟用 iPhone 音訊即時輸入，並支援畫中畫即時字幕。"
+          }
+        }
+      }
+    },
+    "Redesign floating captions for readability over any background" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تصميم الترجمة العائمة لتكون واضحة على أي خلفية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyt design af flydende undertekster for bedre læsbarhed på enhver baggrund"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwebende Untertitel für bessere Lesbarkeit vor jedem Hintergrund neu gestaltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesign floating captions for readability over any background"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña los subtítulos flotantes para que sean legibles sobre cualquier fondo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repenser les sous-titres flottants pour une lisibilité optimale sur tout arrière-plan"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desain ulang teks mengambang agar mudah dibaca di atas latar belakang apa pun"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ridisegna i sottotitoli mobili per garantirne la leggibilità su qualsiasi sfondo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どんな背景でも読みやすいようにフローティング字幕を再設計"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어떤 배경에서도 잘 읽히도록 플로팅 자막 재설계"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula sari kata terapung supaya mudah dibaca pada sebarang latar belakang"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nytt design for flytende teksting for god lesbarhet over alle bakgrunner"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwevende ondertitels opnieuw ontworpen voor leesbaarheid op elke achtergrond"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeprojektowano pływające napisy, aby były czytelne na każdym tle"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesenhe as legendas flutuantes para melhorar a legibilidade sobre qualquer fundo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny design för flytande undertexter med bättre läsbarhet mot alla bakgrunder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herhangi bir arka planda okunabilirlik için yüzen altyazıları yeniden tasarlayın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新設計浮動字幕，喺任何背景上都清晰易讀"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新设计浮动字幕，在任何背景下都清晰易读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新設計浮動字幕，在任何背景上都清晰易讀"
           }
         }
       }
@@ -11376,6 +12376,131 @@
         }
       }
     },
+    "Rename the Realtime tab to Speech" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تسمية علامة التبويب «فوري» إلى «الكلام»"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omdøb fanen Realtid til Tale"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab „Echtzeit“ in „Sprache“ umbenennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename the Realtime tab to Speech"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia el nombre de la pestaña Tiempo real a Voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer l’onglet Temps réel en Parole"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubah nama tab Waktu Nyata menjadi Ucapan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina il pannello Tempo reale in Voce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「リアルタイム」タブを「音声」に名称変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 탭 이름을 음성으로 변경"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namakan semula tab Masa Nyata kepada Pertuturan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gi fanen Sanntid det nye navnet Tale"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad Realtime hernoemen naar Spraak"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę karty Czas rzeczywisty na Mowa"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renomeie a aba Tempo Real para Fala"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt namn på fliken Realtid till Tal"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek Zamanlı sekmesinin adını Konuşma olarak değiştirin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將「即時」分頁改名為「語音」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将“实时”标签页重命名为“语音”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將「即時」標籤頁重新命名為「語音」"
+          }
+        }
+      }
+    },
     "Replace editable selected text with the translation from the selection popup" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12876,6 +14001,131 @@
         }
       }
     },
+    "Show available memory and a Refresh button when memory pressure blocks realtime translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الذاكرة المتاحة وزر «تحديث» عندما يمنع ضغط الذاكرة الترجمة الفورية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis tilgængelig hukommelse og en Opdater-knap, når hukommelsespres blokerer realtidsoversættelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbaren Speicher und eine Taste „Aktualisieren“ anzeigen, wenn Speicherdruck die Echtzeitübersetzung blockiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show available memory and a Refresh button when memory pressure blocks realtime translation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra la memoria disponible y un botón Actualizar cuando la presión de memoria bloquea la traducción en tiempo real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la mémoire disponible et un bouton Actualiser lorsque la pression mémoire bloque la traduction en temps réel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan memori tersedia dan tombol Muat Ulang saat keterbatasan memori memblokir terjemahan waktu nyata"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra la memoria disponibile e un pulsante Aggiorna quando la pressione della memoria blocca la traduzione in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモリ不足でリアルタイム翻訳がブロックされたとき、利用可能なメモリと「更新」ボタンを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모리 부족으로 실시간 번역이 차단되면 사용 가능한 메모리와 새로고침 버튼 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tunjukkan memori tersedia dan butang Muat Semula apabila tekanan memori menyekat terjemahan masa nyata"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis tilgjengelig minne og en Oppdater-knapp når minnepress blokkerer sanntidsoversettelse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschikbaar geheugen en een knop Vernieuwen tonen wanneer geheugendruk realtime vertaling blokkeert"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj dostępną pamięć i przycisk Odśwież, gdy brak pamięci blokuje tłumaczenie w czasie rzeczywistym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostre a memória disponível e um botão Atualizar quando a pressão de memória bloquear a tradução em tempo real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa tillgängligt minne och en Uppdatera-knapp när minnesbrist blockerar realtidsöversättning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bellek baskısı gerçek zamanlı çeviriyi engellediğinde kullanılabilir belleği ve Yenile düğmesini gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當記憶體緊張導致即時翻譯受阻時，顯示可用記憶體同「重新整理」按鈕"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当内存紧张导致实时翻译受阻时，显示可用内存和“刷新”按钮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當記憶體緊張導致即時翻譯受阻時，顯示可用記憶體與「重新整理」按鈕"
+          }
+        }
+      }
+    },
     "Show every text selection action in the toolbar instead of hiding extras" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13626,6 +14876,131 @@
         }
       }
     },
+    "Show realtime captions side by side, with each sentence aligned to its translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الترجمة الفورية جنباً إلى جنب مع محاذاة كل جملة لترجمتها"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis realtidsundertekster side om side med hver sætning justeret efter dens oversættelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echtzeit-Untertitel nebeneinander anzeigen, wobei jeder Satz an seiner Übersetzung ausgerichtet ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show realtime captions side by side, with each sentence aligned to its translation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra los subtítulos en tiempo real en paralelo, con cada frase alineada con su traducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les sous-titres en temps réel côte à côte, avec chaque phrase alignée sur sa traduction"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan teks waktu nyata berdampingan, dengan setiap kalimat sejajar dengan terjemahannya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra i sottotitoli in tempo reale affiancati, con ogni frase allineata alla sua traduzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイム字幕を左右に並べて表示し、各文を翻訳と揃えて表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 자막을 나란히 표시하고 각 문장을 번역과 맞춰 정렬"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tunjukkan sari kata masa nyata bersebelahan, dengan setiap ayat sejajar dengan terjemahannya"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis sanntidsteksting side om side, med hver setning justert etter oversettelsen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realtime ondertitels naast elkaar tonen, met elke zin uitgelijnd op de vertaling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj napisy w czasie rzeczywistym obok siebie, wyrównując każde zdanie z jego tłumaczeniem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiba legendas em tempo real lado a lado, com cada frase alinhada à sua tradução"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa realtidsundertexter sida vid sida med varje mening justerad mot sin översättning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı altyazıları her cümle çevirisiyle hizalanacak şekilde yan yana gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並排顯示即時字幕，並將每句話與其翻譯對齊"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "并排显示实时字幕，每句话与译文一一对齐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並排顯示即時字幕，並將每句話與其翻譯對齊"
+          }
+        }
+      }
+    },
     "Show source and translated realtime captions in separate panes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14126,6 +15501,131 @@
         }
       }
     },
+    "Split long Gemini Live speech at sentence ends so captions keep pace with the translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقسيم كلام Gemini Live الطويل عند نهايات الجمل لتواكب الشرح الترجمة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdel lang Gemini Live-tale ved sætningsafslutninger, så underteksterne følger med oversættelsen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Gemini-Live-Sprache an Satzenden teilen, damit Untertitel mit der Übersetzung Schritt halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split long Gemini Live speech at sentence ends so captions keep pace with the translation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divide los discursos largos de Gemini Live al final de cada frase para que los subtítulos sigan el ritmo de la traducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découper les longs passages vocaux Gemini Live en fin de phrase afin que les sous-titres suivent le rythme de la traduction"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pisahkan ucapan Gemini Live yang panjang di akhir kalimat agar teks tetap sejalan dengan terjemahan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividi i discorsi lunghi di Gemini Live alla fine delle frasi così i sottotitoli restano al passo con la traduzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Liveの長い発話を文末で分割し、字幕が翻訳に遅れないように改善"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "긴 Gemini Live 발화를 문장 끝에서 분할해 자막이 번역 속도에 맞춰지도록 개선"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pisahkan pertuturan Gemini Live yang panjang pada hujung ayat supaya sari kata seiring dengan terjemahan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del opp lang Gemini Live-tale ved setningsslutt, slik at tekstingen holder tritt med oversettelsen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Gemini Live-spraak splitsen aan het einde van zinnen zodat ondertitels gelijke tred houden met de vertaling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dziel długie wypowiedzi Gemini Live na końcach zdań, aby napisy nadążały za tłumaczeniem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divida falas longas do Gemini Live no fim das frases para que as legendas acompanhem a tradução"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela upp långt Gemini Live-tal vid meningsslut så att undertexterna håller jämna steg med översättningen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altyazıların çeviriye yetişmesi için uzun Gemini Live konuşmalarını cümle sonlarından bölün"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喺句尾拆分較長嘅 Gemini Live 語音，令字幕追上翻譯進度"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在句尾拆分较长的 Gemini Live 语音，使字幕跟上翻译进度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在句尾拆分較長的 Gemini Live 語音，讓字幕跟上翻譯進度"
+          }
+        }
+      }
+    },
     "Stabilized realtime captions during translation updates and added pause-based sentence breaks." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14372,6 +15872,256 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "穩定了即時字幕、停止計時、字幕對齊、macOS 字幕捲動及語音模型下載。"
+          }
+        }
+      }
+    },
+    "Start new installs on Apple Speech so realtime translation works without a model download" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء التثبيتات الجديدة على Apple Speech لتعمل الترجمة الفورية دون تنزيل نموذج"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start nye installationer med Apple Speech, så realtidsoversættelse virker uden hentning af en model"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Installationen mit Apple Speech starten, damit Echtzeitübersetzung ohne Modell-Download funktioniert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start new installs on Apple Speech so realtime translation works without a model download"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia las nuevas instalaciones con Apple Speech para que la traducción en tiempo real funcione sin descargar ningún modelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer les nouvelles installations sur Apple Speech pour que la traduction en temps réel fonctionne sans télécharger de modèle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai instalasi baru dengan Apple Speech agar terjemahan waktu nyata langsung berfungsi tanpa mengunduh model"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia le nuove installazioni su Apple Speech così la traduzione in tempo reale funziona senza scaricare modelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規インストール時はApple Speechを既定にし、モデルをダウンロードせずにリアルタイム翻訳を利用可能に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 설치 시 Apple Speech로 시작해 모델 다운로드 없이 실시간 번역이 바로 작동하도록 변경"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulakan pemasangan baharu dengan Apple Speech supaya terjemahan masa nyata berfungsi tanpa muat turun model"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start nye installasjoner med Apple Speech slik at sanntidsoversettelse fungerer uten å laste ned en modell"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe installaties starten met Apple Speech zodat realtime vertaling werkt zonder een model te downloaden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uruchamiaj nowe instalacje z Apple Speech, aby tłumaczenie w czasie rzeczywistym działało bez pobierania modelu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie novas instalações com o Apple Speech para que a tradução em tempo real funcione sem baixar modelos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta nya installationer med Apple Speech så att realtidsöversättning fungerar utan modellhämtning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı çevirinin model indirmeden çalışması için yeni kurulumları Apple Speech ile başlatın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新安裝預設使用 Apple Speech，無需下載模型即可使用即時翻譯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新安装默认使用 Apple Speech，无需下载模型即可使用实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新安裝預設使用 Apple Speech，無需下載模型即可使用即時翻譯"
+          }
+        }
+      }
+    },
+    "Stop realtime captions and translations from flickering or disappearing while speech is still being recognized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منع وميض أو اختفاء الترجمة الفورية والشرح أثناء استمرار التعرف على الكلام"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undgå at realtidsundertekster og -oversættelser flimrer eller forsvinder, mens talen stadig genkendes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flackern oder Verschwinden von Echtzeit-Untertiteln und -Übersetzungen während der laufenden Spracherkennung verhindern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop realtime captions and translations from flickering or disappearing while speech is still being recognized"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evita que los subtítulos y traducciones en tiempo real parpadeen o desaparezcan mientras aún se reconoce la voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empêcher les sous-titres et traductions en temps réel de clignoter ou de disparaître pendant la reconnaissance vocale"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cegah teks dan terjemahan waktu nyata berkedip atau menghilang saat ucapan masih dikenali"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impedisci che sottotitoli e traduzioni in tempo reale sfarfallino o scompaiano durante il riconoscimento vocale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声認識の途中でリアルタイム字幕や翻訳がちらついたり消えたりする問題を修正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 인식이 진행되는 동안 실시간 자막과 번역이 깜빡이거나 사라지는 문제 수정"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentikan sari kata dan terjemahan masa nyata daripada berkelip atau hilang semasa pertuturan masih dikenal pasti"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forhindre at sanntidsteksting og oversettelser flimrer eller forsvinner mens tale fortsatt gjenkjennes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voorkomen dat realtime ondertitels en vertalingen flikkeren of verdwijnen terwijl spraak nog wordt herkend"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapobiegaj migotaniu i znikaniu napisów oraz tłumaczeń w czasie rzeczywistym podczas rozpoznawania mowy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evite que legendas e traduções em tempo real pisquem ou desapareçam enquanto a fala ainda está sendo reconhecida"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förhindra att realtidsundertexter och översättningar flimrar eller försvinner medan tal fortfarande känns igen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konuşma tanınmaya devam ederken gerçek zamanlı altyazıların ve çevirilerin titremesini veya kaybolmasını önleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修正語音辨識期間即時字幕同翻譯閃爍或消失嘅問題"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复语音识别过程中实时字幕和译文闪烁或消失的问题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修正語音辨識期間即時字幕與翻譯閃爍或消失的問題"
           }
         }
       }
@@ -15997,6 +17747,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新了即時翻譯供應商選項。"
+          }
+        }
+      }
+    },
+    "Use installed Apple translation languages without prompting to download them again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام لغات ترجمة Apple المثبتة دون المطالبة بتنزيلها مجدداً"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brug installerede Apple-oversættelsessprog uden at bede om at hente dem igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installierte Apple-Übersetzungssprachen verwenden, ohne erneut zum Download aufzufordern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use installed Apple translation languages without prompting to download them again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa los idiomas de traducción de Apple ya instalados sin pedir que se descarguen de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les langues de traduction Apple déjà installées sans demander à les télécharger à nouveau"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan bahasa terjemahan Apple yang sudah terpasang tanpa meminta untuk mengunduhnya lagi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa le lingue di traduzione Apple già installate senza chiedere di scaricarle di nuovo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みのApple翻訳言語を、再ダウンロードを求めずに使用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 설치된 Apple 번역 언어를 다시 다운로드하라는 요청 없이 사용"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan bahasa terjemahan Apple yang telah dipasang tanpa meminta untuk memuat turunnya semula"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bruk installerte Apple-oversettelsesspråk uten å be om å laste dem ned på nytt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïnstalleerde Apple-vertaaltalen gebruiken zonder opnieuw te vragen om ze te downloaden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korzystaj z zainstalowanych języków tłumaczenia Apple bez ponownego monitu o ich pobranie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use idiomas de tradução da Apple já instalados sem pedir para baixá-los novamente"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Använd installerade Apple-översättningsspråk utan att fråga om att hämta dem igen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yüklü Apple çeviri dillerini yeniden indirme istemi göstermeden kullanın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接使用已安裝嘅 Apple 翻譯語言，唔會再提示重新下載"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接使用已安装的 Apple 翻译语言，不再提示重新下载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接使用已安裝的 Apple 翻譯語言，不再提示重新下載"
           }
         }
       }

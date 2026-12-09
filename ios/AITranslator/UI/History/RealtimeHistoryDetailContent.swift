@@ -714,16 +714,11 @@ struct RealtimeHistoryDetailContent: View {
                 .lineLimit(2)
                 .help(track.title)
 
-            Button {
-                PasteboardHelper.copy(copyText(for: track))
-            } label: {
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(colors.textSecondary)
-            }
-            .buttonStyle(.plain)
-            .disabled(!hasCopyableText(for: track))
-            .accessibilityLabel("Copy")
+            CopyButton(text: copyText(for: track))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(colors.textSecondary)
+                .buttonStyle(.plain)
+                .disabled(!hasCopyableText(for: track))
 
             #if os(macOS)
                 if track.segments.contains(where: { $0.speakerID != nil }) {

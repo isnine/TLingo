@@ -1275,6 +1275,8 @@
                         ProgressView(value: fraction)
                             .tint(tint)
                         Text(fraction, format: .percent.precision(.fractionLength(0)))
+                            .contentTransition(.numericText(value: fraction))
+                            .animation(.default, value: Int(fraction * 100))
                     } else {
                         Text(
                             Duration.seconds(Int(context.date.timeIntervalSince(progress.startedAt))),

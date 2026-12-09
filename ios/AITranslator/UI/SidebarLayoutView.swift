@@ -58,6 +58,14 @@ private func sidebarHistorySectionOrder(
     }
 }
 
+private let sidebarPrimaryTabs: [RootTabView.TabItem] = [.home, .realtime]
+
+/// Actions and Models are reached from Home ("…" button) and Settings respectively,
+/// mirroring the iPhone layout — not as top-level sidebar tabs.
+private var sidebarSecondaryTabs: [RootTabView.TabItem] {
+    [.vocabulary, .settings] + (RootTabView.isDebugTabVisible ? [.debug] : [])
+}
+
 private struct HistorySidebarLabel: View {
     let record: TranslationRecord
 
@@ -236,19 +244,6 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
             self.configStore = configStore
         }
 
-        private var sidebarTabs: [RootTabView.TabItem] {
-            RootTabView.TabItem.allCases.filter { item in
-                switch item {
-                // Actions and Models are reached from Home ("…" button) and
-                // Settings respectively, mirroring the iPhone layout — not as
-                // top-level sidebar tabs.
-                case .history, .actions, .models: return false
-                case .debug: return RootTabView.isDebugTabVisible
-                default: return true
-                }
-            }
-        }
-
         @ThemeColors private var colors: AppColorPalette
 
         private let sidebarCardInset: CGFloat = 8
@@ -258,7 +253,12 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 List(selection: $selection) {
                     Section {
-                        ForEach(sidebarTabs) { item in
+                        ForEach(sidebarPrimaryTabs) { item in
+                            Label(item.title, systemImage: item.systemImage)
+                                .tag(SidebarSelection.tab(item))
+                        }
+                        Divider()
+                        ForEach(sidebarSecondaryTabs) { item in
                             Label(item.title, systemImage: item.systemImage)
                                 .tag(SidebarSelection.tab(item))
                         }
@@ -443,19 +443,6 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
             self.realtimeControlModel = realtimeControlModel
         }
 
-        private var sidebarTabs: [RootTabView.TabItem] {
-            RootTabView.TabItem.allCases.filter { item in
-                switch item {
-                case .history, .actions, .models:
-                    return false
-                case .debug:
-                    return RootTabView.isDebugTabVisible
-                default:
-                    return true
-                }
-            }
-        }
-
         private var sidebarRevealAction: (() -> Void)? {
             guard columnVisibility == .detailOnly else { return nil }
             return { showSidebar() }
@@ -465,7 +452,12 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 List(selection: $selection) {
                     Section {
-                        ForEach(sidebarTabs) { item in
+                        ForEach(sidebarPrimaryTabs) { item in
+                            Label(item.title, systemImage: item.systemImage)
+                                .tag(Selection.tab(item))
+                        }
+                        Divider()
+                        ForEach(sidebarSecondaryTabs) { item in
                             Label(item.title, systemImage: item.systemImage)
                                 .tag(Selection.tab(item))
                         }

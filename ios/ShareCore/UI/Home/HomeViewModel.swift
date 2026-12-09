@@ -305,14 +305,16 @@ public final class HomeViewModel: ObservableObject {
             order: preferences.modelResultOrder,
             catalog: ModelListSections.resultOrder(
                 cloudModels: models, order: preferences.modelListOrder, isPro: Entitlement.shared.isPro
-            )
+            ),
+            isWordLookup: isWordLookupFallback
         )
     }
 
     public static func sortModelRuns(
         _ runs: [ModelRunViewState],
         order: ModelResultOrder,
-        catalog: [ModelConfig]
+        catalog: [ModelConfig],
+        isWordLookup: Bool = false
     ) -> [ModelRunViewState] {
         let ranks = Dictionary(
             catalog.enumerated().map { ($0.element.id, $0.offset) },
@@ -332,6 +334,11 @@ public final class HomeViewModel: ObservableObject {
             }
             if leftFailed != rightFailed {
                 return !leftFailed
+            }
+            // Word lookups skip evaluation; full dictionary entries beat one-word direct translations.
+            let leftDirect = lhs.element.model.isDirectTranslation
+            if order == .bestResultFirst, isWordLookup, leftDirect != rhs.element.model.isDirectTranslation {
+                return !leftDirect
             }
             if order == .bestResultFirst {
                 let leftTier = bestResultSortTier(for: lhs.element)

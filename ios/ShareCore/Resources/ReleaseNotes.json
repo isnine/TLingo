@@ -1,6 +1,89 @@
 {
   "releases": [
     {
+      "version": "5.7.14",
+      "items": [
+        {
+          "kind": "improved",
+          "text": "Rename the Realtime tab to Speech"
+        },
+        {
+          "kind": "improved",
+          "text": "Mark Parakeet Unified as the recommended recognition model and show where each model downloads from"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Start new installs on Apple Speech so realtime translation works without a model download"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Show available memory and a Refresh button when memory pressure blocks realtime translation"
+        },
+        {
+          "kind": "improved",
+          "text": "Put full dictionary entries ahead of one-word translations for word lookups in Best Result First"
+        },
+        {
+          "kind": "improved",
+          "text": "Confirm copies with a checkmark and haptic, and animate the language swap button"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Capture Mac Audio without the Screen & System Audio Recording permission"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Show realtime captions side by side, with each sentence aligned to its translation"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "macos"
+          ],
+          "text": "Redesign floating captions for readability over any background"
+        },
+        {
+          "kind": "improved",
+          "text": "Pass the chosen source language to Gemini Live Translate for more accurate transcripts"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop realtime captions and translations from flickering or disappearing while speech is still being recognized"
+        },
+        {
+          "kind": "fixed",
+          "text": "Let Apple and Gemini speech recognition start under memory pressure"
+        },
+        {
+          "kind": "fixed",
+          "text": "Split long Gemini Live speech at sentence ends so captions keep pace with the translation"
+        },
+        {
+          "kind": "fixed",
+          "text": "Use installed Apple translation languages without prompting to download them again"
+        }
+      ]
+    },
+    {
       "version": "5.7.13",
       "items": [
         {

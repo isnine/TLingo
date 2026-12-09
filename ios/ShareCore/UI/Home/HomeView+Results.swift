@@ -266,6 +266,7 @@ extension HomeView {
         } label: {
             Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2")
                 .font(.system(size: 14))
+                .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isSpeaking ? colors.accent : colors.textPrimary)
         }
         .buttonStyle(.plain)
@@ -308,6 +309,8 @@ extension HomeView {
                         .controlSize(.mini)
                     Text(verbatim: "\(finishedCount)/\(runs.count)")
                         .font(.system(size: 12).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(finishedCount)))
+                        .animation(.default, value: finishedCount)
                 }
                 Spacer()
                 Text("Compare")
@@ -1068,6 +1071,8 @@ extension HomeView {
             Text(String(format: "%.0fs", elapsed))
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
                 .foregroundStyle(colors.textSecondary)
+                .contentTransition(.numericText(value: elapsed))
+                .animation(.default, value: Int(elapsed))
         }
     }
 
@@ -1084,14 +1089,10 @@ extension HomeView {
     }
 
     func compactCopyButton(for text: String) -> some View {
-        Button {
-            PasteboardHelper.copy(text)
-        } label: {
-            Image(systemName: "doc.on.doc")
-                .font(.system(size: 14))
-                .foregroundStyle(colors.textPrimary)
-        }
-        .buttonStyle(.plain)
+        CopyButton(text: text)
+            .font(.system(size: 14))
+            .foregroundStyle(colors.textPrimary)
+            .buttonStyle(.plain)
     }
 
     @ViewBuilder

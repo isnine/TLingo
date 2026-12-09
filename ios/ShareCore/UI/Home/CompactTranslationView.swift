@@ -130,6 +130,7 @@
                 } label: {
                     Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
                         .font(.system(size: 14))
+                        .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.accent)
                 }
                 .buttonStyle(.plain)

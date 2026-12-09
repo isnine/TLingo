@@ -48,6 +48,44 @@
         }
     }
 
+    extension RealtimePipelineCoordinator {
+        /// Re-reads the system pressure level in case the return-to-normal event was missed.
+        func refreshMemoryPressure() {
+            guard let elevated = RealtimeMemoryStatus.isPressureElevated(), elevated != isUnderMemoryPressure else { return }
+            isUnderMemoryPressure = elevated
+            onMemoryPressureChanged?(elevated)
+        }
+    }
+
+    public struct RealtimeMemoryStatus: Equatable, Sendable {
+        public let availableBytes: UInt64
+        public let totalBytes: UInt64
+
+        /// Free, inactive and purgeable pages, which macOS can hand out without swapping.
+        public static func current() -> RealtimeMemoryStatus? {
+            var stats = vm_statistics64()
+            var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
+            let result = withUnsafeMutablePointer(to: &stats) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+                }
+            }
+            guard result == KERN_SUCCESS else { return nil }
+            let pages = UInt64(stats.free_count) + UInt64(stats.inactive_count) + UInt64(stats.purgeable_count)
+            return RealtimeMemoryStatus(
+                availableBytes: pages * UInt64(getpagesize()),
+                totalBytes: ProcessInfo.processInfo.physicalMemory
+            )
+        }
+
+        static func isPressureElevated() -> Bool? {
+            var level: Int32 = 0
+            var size = MemoryLayout<Int32>.size
+            guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else { return nil }
+            return level > 1
+        }
+    }
+
     enum RealtimePipelineError: LocalizedError, Equatable {
         case missingLane
         case maximumLaneCount

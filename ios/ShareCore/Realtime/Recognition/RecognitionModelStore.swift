@@ -63,14 +63,8 @@ public actor RecognitionModelStore {
         selectableModels.filter(\.isAvailableOnCurrentPlatform)
     }
 
-    public static var defaultRealtimeModel: RecognitionModelDescriptor {
-        #if os(macOS) && arch(arm64)
-            if isRuntimeSupported(.nemotronStreaming1120) {
-                return .nemotronStreaming1120
-            }
-        #endif
-        return .appleSpeech
-    }
+    /// Needs no download, so a fresh install can start right away; afterwards the user's last choice persists.
+    public static let defaultRealtimeModel = RecognitionModelDescriptor.appleSpeech
 
     private let fileManager: FileManager
     private let cacheDirectory: URL
@@ -234,7 +228,13 @@ public actor RecognitionModelStore {
             return try await task.value
         }
 
-        downloadStatuses[model.id] = RecognitionModelDownloadStatus()
+        var status = RecognitionModelDownloadStatus()
+        status.source = if case .directFile = download {
+            nil
+        } else {
+            .huggingFace
+        }
+        downloadStatuses[model.id] = status
         downloadMetrics[model.id] = RecognitionModelDownloadMetrics()
         let task = Task {
             #if os(iOS)
@@ -371,6 +371,8 @@ public actor RecognitionModelStore {
         guard var status = downloadStatuses[model.id], status.isActive else { return }
         let bytes: Int64
         if case .directFile = model.download {
+            bytes = status.downloadedBytes
+        } else if status.source == .apple {
             bytes = status.downloadedBytes
         } else {
             let keys: [URLResourceKey] = [.fileSizeKey, .isRegularFileKey]
@@ -577,13 +579,24 @@ public actor RecognitionModelStore {
         ) async throws -> URL {
             let assetPack = RecognitionAssetPack.parakeetUnified
             do {
-                try await assetPack.ensureLocalAvailability { [weak self] fraction in
-                    Task { await self?.setDownloadProgress(fraction, for: descriptor.id) }
+                downloadStatuses[descriptor.id]?.source = .apple
+                try await assetPack.ensureLocalAvailability { [weak self] fraction, bytes, totalBytes in
+                    Task {
+                        await self?.setDownloadProgress(fraction, for: descriptor.id, bytes: bytes, totalBytes: totalBytes)
+                    }
                 }
                 return try assetPack.directoryURL()
             } catch {
                 guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
                 RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
+                if var status = downloadStatuses[descriptor.id] {
+                    status.source = .huggingFace
+                    status.fractionCompleted = 0
+                    status.downloadedBytes = 0
+                    status.totalBytes = nil
+                    downloadStatuses[descriptor.id] = status
+                }
+                downloadMetrics[descriptor.id] = RecognitionModelDownloadMetrics()
                 await selectModelRegistryIfNeeded()
                 try await ModelHub.download(
                     .parakeetUnified,

@@ -15,6 +15,8 @@ public struct RecognitionModelDownloadProgressView: View {
                 if status.phase != .preparing {
                     Text(status.fractionCompleted, format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit()
+                        .contentTransition(.numericText(value: status.fractionCompleted))
+                        .animation(.default, value: status.fractionCompleted)
                 }
             }
             if status.phase == .preparing {

@@ -411,9 +411,10 @@ struct ResultActionButtons: View {
             action: isSpeaking ? onStopSpeaking : onSpeak
         )
         .help(isSpeaking ? "Stop speaking" : "Speak text")
-        iconButton("doc.on.doc") {
-            onCopy(copyText)
-        }
+        CopyButton(text: copyText, action: onCopy)
+            .font(.system(size: 13))
+            .foregroundStyle(colors.accent)
+            .buttonStyle(.plain)
         if let onReplace {
             Button {
                 PasteboardHelper.copy(copyText)
@@ -436,6 +437,7 @@ struct ResultActionButtons: View {
             Image(systemName: systemImage)
                 .font(.system(size: 13))
                 .foregroundStyle(color ?? colors.accent)
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
     }
@@ -479,6 +481,8 @@ struct LiveTimer: View {
             Text(String(format: "%.0fs", elapsed))
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(colors.textSecondary)
+                .contentTransition(.numericText(value: elapsed))
+                .animation(.default, value: Int(elapsed))
         }
     }
 }

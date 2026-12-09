@@ -149,6 +149,11 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// Parakeet Unified is the only model Apple hosts as an asset pack, so it downloads fastest.
+    public var isRecommended: Bool {
+        id == Self.parakeetUnified.id
+    }
+
     public var limitsText: String {
         "\(languageSummary) · \(sizeDisplayName)"
     }

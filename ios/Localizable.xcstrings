@@ -17281,7 +17281,8 @@
             "value" : "返回設定步驟"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Background" : {
       "localizations" : {
@@ -19391,7 +19392,8 @@
             "value" : "支援麥克風與系統內錄音訊"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Built-in" : {
       "localizations" : {
@@ -30452,7 +30454,8 @@
             "value" : "多模型同屏對比"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Compare top models for natural tone and nuance" : {
       "localizations" : {
@@ -32434,7 +32437,8 @@
             "value" : "理解語境的 AI 翻譯"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Continue" : {
       "comment" : "Confirm transcript and continue",
@@ -35666,7 +35670,8 @@
             "value" : "個性化主題色與外觀定制"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "DUE TODAY" : {
       "localizations" : {
@@ -41627,7 +41632,8 @@
             "value" : "今日應付：%1$@，之後 %2$@/年"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Duplicate action name: '%@'" : {
       "localizations" : {
@@ -48588,7 +48594,8 @@
             "value" : "不管是跨國會議、網課演講還是生肉影片，即時雙語字幕隨聲呈現。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Font" : {
       "localizations" : {
@@ -55929,7 +55936,8 @@
             "value" : "我已設定完成"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "If TLingo is already listed, remove the old entry with −, then drag this TLingo in again." : {
       "extractionState" : "stale",
@@ -57545,7 +57553,6 @@
       }
     },
     "Includes %@ free trial" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -60900,7 +60907,8 @@
             "value" : "新模型第一時間同步上線體驗"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Latin · Monospaced" : {
       "localizations" : {
@@ -63508,7 +63516,8 @@
             "value" : "高精度即時語音轉文字"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Loading" : {
       "localizations" : {
@@ -66124,7 +66133,8 @@
             "value" : "Mac 音訊需要螢幕與系統音訊錄製的存取權限。請在列表中尋找 TLingo。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Mac Controls" : {
       "localizations" : {
@@ -69360,7 +69370,6 @@
       }
     },
     "Model" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -70849,7 +70858,8 @@
             "value" : "告別機械生硬直譯"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "NAS & SFTP Photo Backup" : {
       "localizations" : {
@@ -72590,7 +72600,8 @@
             "value" : "未找到可用於系統音訊擷取的啟用顯示器。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "No available microphone was found." : {
       "localizations" : {
@@ -78302,7 +78313,8 @@
             "value" : "一份訂閱，Mac 與 iPhone 全面通用"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "One-Time Offer" : {
       "extractionState" : "stale",
@@ -86017,7 +86029,8 @@
             "value" : "全平台解鎖全部頂級 AI 模型"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Premium · %@" : {
       "localizations" : {
@@ -104168,7 +104181,8 @@
             "value" : "需要螢幕及系統音訊錄製"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Screen & System Audio Recording only takes effect after TLingo restarts." : {
       "extractionState" : "stale",
@@ -104417,7 +104431,8 @@
             "value" : "使用 Mac Audio 需要允許螢幕和系統音訊錄製的存取權限。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Screenshot OCR" : {
       "localizations" : {
@@ -110641,7 +110656,8 @@
             "value" : "將 TLingo 設為翻譯工具"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Set Up" : {
       "localizations" : {
@@ -136363,7 +136379,8 @@
             "value" : "翻譯圖片文字"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Translate Selection" : {
       "localizations" : {
@@ -136861,7 +136878,8 @@
             "value" : "懂語境的 AI 深度翻譯"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Translate or polish text without switching apps" : {
       "extractionState" : "stale",
@@ -138981,7 +138999,8 @@
             "value" : "同傳級雙語浮窗字幕"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Translated captions only" : {
       "localizations" : {
@@ -144207,7 +144226,8 @@
             "value" : "跨國會議、網課與生肉影片即時雙語字幕"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Unknown" : {
       "localizations" : {
@@ -144583,7 +144603,6 @@
       }
     },
     "Unlock Lifetime" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -145201,7 +145220,8 @@
             "value" : "隨時隨地無縫銜接，桌面與行動端盡享極致翻譯體驗。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Unlock the most powerful translation models" : {
       "extractionState" : "stale",
@@ -148555,7 +148575,8 @@
             "value" : "搭載頂尖大模型，精準拿捏語氣、情感與弦外之音。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Use {text}, {targetLanguage}, {sourceLanguage}, and {appLanguage} as placeholders" : {
       "localizations" : {
@@ -149924,7 +149945,8 @@
             "value" : "查看其他訂閱方案"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Visual Day Planner" : {
       "localizations" : {
@@ -152161,7 +152183,6 @@
       }
     },
     "We'll remind you before your trial ends, so you can cancel in time." : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -152286,7 +152307,6 @@
       }
     },
     "We'll remind you on %@." : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -159742,6 +159762,497 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日免費，之後 %@/月"
+          }
+        }
+      }
+    },
+    "%@ of %@ memory available." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الذاكرة المتاحة %1$@ من %2$@."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ af %2$@ hukommelse tilgængelig."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Arbeitsspeicher verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ memory available."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de %2$@ de memoria disponibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de mémoire disponible sur %2$@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dari %2$@ memori tersedia."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ di %2$@ di memoria disponibili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能なメモリ %1$@／%2$@。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 가능한 메모리 %1$@ / %2$@."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ daripada %2$@ memori tersedia."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ av %2$@ minne tilgjengelig."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ van %2$@ geheugen beschikbaar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostępna pamięć: %1$@ z %2$@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de %2$@ de memória disponível."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ av %2$@ minne tillgängligt."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ belleğin %1$@ kadarı kullanılabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用内存 %1$@／共 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用記憶體 %1$@／共 %2$@。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用記憶體 %1$@／共 %2$@。"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "comment" : "Tag on the recommended recognition model",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موصى به"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anbefalet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfohlen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommandé"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkomendasikan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consigliato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おすすめ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추천"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disyorkan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anbefalt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanbevolen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polecany"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekommenderas"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önerilen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦"
+          }
+        }
+      }
+    },
+    "Speech" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصوت"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tale"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speech"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suara"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suara"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tale"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spraak"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mowa"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tal"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音"
+          }
+        }
+      }
+    },
+    "The selected models need about %@." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحتاج النماذج المحددة إلى نحو %@."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De valgte modeller kræver ca. %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgewählten Modelle benötigen etwa %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los modelos seleccionados necesitan unos %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles sélectionnés nécessitent environ %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model yang dipilih memerlukan sekitar %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I modelli selezionati richiedono circa %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したモデルには約 %@ が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 모델에 약 %@이(가) 필요합니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model yang dipilih memerlukan kira-kira %@."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De valgte modellene trenger omtrent %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De geselecteerde modellen hebben ongeveer %@ nodig."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybrane modele potrzebują około %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os modelos selecionados precisam de cerca de %@."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De valda modellerna behöver cirka %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen modeller yaklaşık %@ gerektiriyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选模型约需 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選模型約需 %@。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選模型約需 %@。"
           }
         }
       }

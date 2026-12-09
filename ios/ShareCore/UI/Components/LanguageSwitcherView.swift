@@ -22,6 +22,8 @@ public struct LanguageSwitcherView: View {
     @State private var isSourcePickerPresented = false
     @State private var targetCode: String = ""
     @State private var sourceCode: String = ""
+    @State private var swapCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let globeFont: Font
     let textFont: Font
@@ -363,6 +365,8 @@ public struct LanguageSwitcherView: View {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: swapButtonBackground != nil ? 13 : usesCompactMetrics ? 12 : 16, weight: .semibold))
                 .foregroundStyle(swapButtonBackground == nil ? resolvedColor : colors.accent)
+                .rotationEffect(.degrees(Double(swapCount) * 180))
+                .animation(reduceMotion ? nil : .spring(duration: 0.35), value: swapCount)
                 .frame(width: directionalIconWidth, height: chipHeight)
                 .background {
                     if let swapButtonBackground {
@@ -378,10 +382,12 @@ public struct LanguageSwitcherView: View {
         .opacity(isSwapButtonDisabled ? 0.55 : 1)
         .accessibilityLabel("Swap languages")
         .accessibilityIdentifier("language_switcher_swap_button")
+        .sensoryFeedback(.selection, trigger: swapCount)
     }
 
     private func swapLanguages() {
         guard canSwapSelectedLanguages else { return }
+        swapCount += 1
         let result = LanguageDirectionSwap.swapped(
             source: selectedSourceLanguage,
             target: selectedTargetLanguage

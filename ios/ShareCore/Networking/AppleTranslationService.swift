@@ -159,6 +159,29 @@ public final class AppleTranslationService: @unchecked Sendable {
         return .unsupported
     }
 
+    /// `LanguageAvailability` can transiently report an installed pair as `.supported` on macOS;
+    /// a short translation through an installed session tells the two apart without a download prompt.
+    public func canTranslateWithInstalledSession(
+        source: Locale.Language,
+        target: Locale.Language,
+        strategy: AppleTranslationAvailabilityStrategy
+    ) async -> Bool {
+        do {
+            _ = try await Self.withOperationTimeout(operationName: "installedSessionProbe") {
+                let session = if #available(iOS 26.4, macOS 26.4, *), strategy == .lowLatency {
+                    TranslationSession(installedSource: source, target: target, preferredStrategy: .lowLatency)
+                } else {
+                    TranslationSession(installedSource: source, target: target)
+                }
+                _ = try await session.translate("OK")
+            }
+            return true
+        } catch {
+            logger.error("installedSessionProbe failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
     // MARK: - Installed Languages
 
     /// Returns the set of `TargetLanguageOption`s whose translation language packs

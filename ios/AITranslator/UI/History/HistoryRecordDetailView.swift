@@ -328,16 +328,10 @@ struct HistoryRecordDetailView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(colors.textSecondary)
                 Spacer()
-                Button {
-                    PasteboardHelper.copy(currentRecord.sourceText)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 14))
-                        .foregroundStyle(colors.textSecondary)
-                }
-                .buttonStyle(.plain)
-                .help("Copy Source")
-                .accessibilityLabel("Copy Source")
+                CopyButton("Copy Source", text: currentRecord.sourceText)
+                    .font(.system(size: 14))
+                    .foregroundStyle(colors.textSecondary)
+                    .buttonStyle(.plain)
             }
 
             HistoryMarkdownText(

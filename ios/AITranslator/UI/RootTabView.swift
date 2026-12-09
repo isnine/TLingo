@@ -72,7 +72,7 @@ struct RootTabView: View {
             case .models:
                 return "Models"
             case .realtime:
-                return "Realtime"
+                return "Speech"
             case .settings:
                 return "Settings"
             case .debug:

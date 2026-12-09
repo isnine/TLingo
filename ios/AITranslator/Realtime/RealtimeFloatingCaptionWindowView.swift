@@ -137,7 +137,11 @@
         private var captionContent: some View {
             ZStack(alignment: .topLeading) {
                 if store.splitsSourceAndTranslationCaptions {
-                    RealtimeSplitCaptionScrollView(lines: captionLines, style: captionStyle)
+                    RealtimeSplitCaptionScrollView(
+                        lines: captionLines,
+                        style: captionStyle,
+                        showsDivider: store.isRunning || !captionLines.isEmpty
+                    )
                 } else {
                     RealtimeCaptionScrollView(lines: captionLines, style: captionStyle)
                 }

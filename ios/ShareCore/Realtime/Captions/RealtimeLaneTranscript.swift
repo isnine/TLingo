@@ -22,7 +22,11 @@
 
                 ZStack {
                     if splitsSourceAndTranslation {
-                        RealtimeSplitCaptionScrollView(lines: captionLines, style: captionStyle)
+                        RealtimeSplitCaptionScrollView(
+                            lines: captionLines,
+                            style: captionStyle,
+                            showsDivider: store.isRunning || !captionLines.isEmpty
+                        )
                     } else {
                         RealtimeCaptionScrollView(lines: captionLines, style: captionStyle)
                     }

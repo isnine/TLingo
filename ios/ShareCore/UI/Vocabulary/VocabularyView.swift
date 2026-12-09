@@ -174,9 +174,7 @@ private struct VocabularyEntryDetailView: View {
         #endif
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Copy", systemImage: "doc.on.doc") {
-                        PasteboardHelper.copy(translation)
-                    }
+                    CopyButton(text: translation)
                 }
             }
     }

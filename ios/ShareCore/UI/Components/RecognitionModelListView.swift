@@ -139,8 +139,7 @@ public struct RecognitionModelListView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(model.title)
-                        .foregroundStyle(isAvailable(model) ? Color.primary : Color.secondary)
+                    modelTitle(model)
 
                     Text(model.recommendationText)
                         .font(.subheadline)
@@ -191,6 +190,17 @@ public struct RecognitionModelListView: View {
             }
         }
         .accessibilityAddTraits(isSelected(model) && !usesGeminiLive ? .isSelected : [])
+    }
+
+    private func modelTitle(_ model: RecognitionModelDescriptor) -> some View {
+        HStack(spacing: 6) {
+            Text(model.title)
+                .foregroundStyle(isAvailable(model) ? Color.primary : Color.secondary)
+
+            if model.isRecommended {
+                RecommendedModelTag()
+            }
+        }
     }
 
     /// Gemini Live recognizes and translates in one cloud model, replacing the local recognizer and translator.
@@ -429,5 +439,17 @@ public struct RecognitionModelListView: View {
             return String(localized: "No downloadable artifact")
         }
         return String(localized: "Download failed")
+    }
+}
+
+struct RecommendedModelTag: View {
+    var body: some View {
+        Text("Recommended")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.tint)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.tint.opacity(0.15), in: Capsule())
+            .fixedSize()
     }
 }

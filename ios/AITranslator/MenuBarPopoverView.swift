@@ -368,6 +368,7 @@
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2")
                     .font(.system(size: 13))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())

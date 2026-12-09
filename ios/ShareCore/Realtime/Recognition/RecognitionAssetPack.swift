@@ -33,7 +33,9 @@ public struct RecognitionAssetPack: Sendable, Equatable {
     }
 
     /// Downloads the pack if needed, reporting the system download progress.
-    public func ensureLocalAvailability(progress: @escaping @Sendable (Double) -> Void) async throws {
+    public func ensureLocalAvailability(
+        progress: @escaping @Sendable (_ fraction: Double, _ bytes: Int64, _ totalBytes: Int64) -> Void
+    ) async throws {
         let manager = AssetPackManager.shared
         let assetPack = try await manager.assetPack(withID: id)
         let activeProgress = ActiveProgress()
@@ -41,7 +43,11 @@ public struct RecognitionAssetPack: Sendable, Equatable {
             for await update in manager.statusUpdates(forAssetPackWithID: id) {
                 guard case let .downloading(_, downloadProgress) = update else { continue }
                 activeProgress.set(downloadProgress)
-                progress(downloadProgress.fractionCompleted)
+                progress(
+                    downloadProgress.fractionCompleted,
+                    downloadProgress.completedUnitCount,
+                    downloadProgress.totalUnitCount
+                )
             }
         }
         defer { updates.cancel() }

@@ -710,6 +710,16 @@ extension RealtimeSessionStore {
                 target: target,
                 strategy: strategy
             )
+            if status == .supported,
+               await AppleTranslationService.shared.canTranslateWithInstalledSession(
+                   source: source,
+                   target: target,
+                   strategy: strategy
+               )
+            {
+                logRealtime("apple translate reported supported but installed session works strategy=\(strategy)")
+                status = .installed
+            }
             if status == .supported, allowsDownloadPrompt {
                 await requestAppleTranslationLanguageDownload(source: source, target: target, strategy: strategy)
                 status = try await AppleTranslationService.shared.languageAvailabilityStatus(

@@ -40,11 +40,40 @@ struct RealtimeGeminiLiveTranscriptTests {
         ])
     }
 
-    @Test("Long continuous speech is paired without waiting for a pause")
+    @Test("Long continuous speech is paired once the translation ends a sentence")
     func boundsOpenSource() {
         var transcript = RealtimeGeminiLiveTranscript()
         transcript.appendTranslation("Words")
         transcript.appendSource(String(repeating: "字", count: RealtimeGeminiLiveTranscript.maximumOpenSourceLength))
+        #expect(transcript.pairs.isEmpty)
+        transcript.appendTranslation(".")
+        #expect(transcript.pairs.count == 1)
+        #expect(transcript.pendingSource.isEmpty)
+    }
+
+    @Test("Long speech keeps the source after its last sentence end open")
+    func splitsLongSourceAtSentenceEnd() {
+        var transcript = RealtimeGeminiLiveTranscript()
+        let filler = String(repeating: "word ", count: 60)
+        transcript.appendSource(filler + "Now, it is an entry point for the whole app. This")
+        transcript.appendTranslation("现在，它是整个")
+        #expect(transcript.pairs.isEmpty)
+        transcript.appendSource(" brings a problem. Not every")
+        transcript.appendTranslation("应用程序的入口点。这带来了一个问题。")
+        #expect(transcript.pairs == [
+            SentencePair(
+                original: filler + "Now, it is an entry point for the whole app. This brings a problem.",
+                translation: "现在，它是整个应用程序的入口点。这带来了一个问题。"
+            ),
+        ])
+        #expect(transcript.pendingSource == "Not every")
+    }
+
+    @Test("Very long speech is paired even mid-sentence")
+    func hardBoundsOpenSource() {
+        var transcript = RealtimeGeminiLiveTranscript()
+        transcript.appendTranslation("Words")
+        transcript.appendSource(String(repeating: "字", count: RealtimeGeminiLiveTranscript.hardMaximumOpenSourceLength))
         #expect(transcript.pairs.count == 1)
         #expect(transcript.pendingSource.isEmpty)
     }

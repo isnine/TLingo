@@ -5,10 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.7.14] - 2026-12-09
 
 ### Improved
 
+- [Both] Rename the Realtime tab to Speech
+- [Both] Mark Parakeet Unified as the recommended recognition model and show where each model downloads from
+- [Mac] Start new installs on Apple Speech so realtime translation works without a model download
+- [Mac] Show available memory and a Refresh button when memory pressure blocks realtime translation
+- [Both] Put full dictionary entries ahead of one-word translations for word lookups in Best Result First
+- [Both] Confirm copies with a checkmark and haptic, and animate the language swap button
 - [Mac] Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent
 - [Mac] Capture Mac Audio without the Screen & System Audio Recording permission
 - [Mac] Show realtime captions side by side, with each sentence aligned to its translation
@@ -19,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [Both] Stop realtime captions and translations from flickering or disappearing while speech is still being recognized
 - [Both] Let Apple and Gemini speech recognition start under memory pressure
+- [Both] Split long Gemini Live speech at sentence ends so captions keep pace with the translation
+- [Both] Use installed Apple translation languages without prompting to download them again
 
 ## [5.7.13] - 2026-12-08
 

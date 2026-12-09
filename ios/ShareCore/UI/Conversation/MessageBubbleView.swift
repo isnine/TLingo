@@ -93,22 +93,17 @@ public struct MessageBubbleView: View {
                         } label: {
                             Image(systemName: isSpeakingThis ? "stop.fill" : "speaker.wave.2.fill")
                                 .font(.system(size: 11))
+                                .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(isSpeakingThis ? colors.error : colors.textSecondary)
                         }
                         .buttonStyle(.plain)
                         .help(isSpeakingThis ? "Stop Speaking" : "Speak")
                         .accessibilityLabel(isSpeakingThis ? "Stop Speaking" : "Speak")
 
-                        Button {
-                            PasteboardHelper.copy(message.content)
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 11))
-                                .foregroundStyle(colors.textSecondary)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Copy")
-                        .accessibilityLabel("Copy")
+                        CopyButton(text: message.content)
+                            .font(.system(size: 11))
+                            .foregroundStyle(colors.textSecondary)
+                            .buttonStyle(.plain)
                     }
                 }
             }

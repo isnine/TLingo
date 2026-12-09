@@ -5,6 +5,10 @@ import Foundation
 /// pauses, when the translation has caught up, or once the open source grows too long.
 struct RealtimeGeminiLiveTranscript: Equatable {
     static let maximumOpenSourceLength = 300
+    /// Past this, open text is paired even while the translation is mid-sentence.
+    static let hardMaximumOpenSourceLength = 600
+    private static let sentenceTerminators = "。！？.!?…"
+    private static let closingMarks = "\"'”’」』)）"
     /// Pause after which open source and translation text is paired.
     static let settleDelay: Duration = .seconds(2)
     /// Extra wait for a translation that stopped mid-sentence, since its tail can lag the source.
@@ -37,8 +41,8 @@ struct RealtimeGeminiLiveTranscript: Equatable {
     }
 
     var pendingTranslationEndsSentence: Bool {
-        guard let last = pendingTranslation.last(where: { !"\"'”’」』)）".contains($0) }) else { return true }
-        return "。！？.!?…".contains(last)
+        guard let last = pendingTranslation.last(where: { !Self.closingMarks.contains($0) }) else { return true }
+        return Self.sentenceTerminators.contains(last)
     }
 
     var sourceText: String {
@@ -51,13 +55,12 @@ struct RealtimeGeminiLiveTranscript: Equatable {
 
     mutating func appendSource(_ text: String) {
         openSource += text
-        if openSource.count >= Self.maximumOpenSourceLength {
-            settle()
-        }
+        settleLongSourceIfNeeded()
     }
 
     mutating func appendTranslation(_ text: String) {
         openTranslation += text
+        settleLongSourceIfNeeded()
     }
 
     mutating func settle() {
@@ -71,6 +74,42 @@ struct RealtimeGeminiLiveTranscript: Equatable {
         } else {
             pairs.append(SentencePair(original: source, translation: translation))
         }
+    }
+
+    /// The translation lags the source, so long speech is paired once the translation ends a sentence,
+    /// and the source after its last sentence end stays open for the next pair.
+    private mutating func settleLongSourceIfNeeded() {
+        if openSource.count >= Self.hardMaximumOpenSourceLength {
+            settle()
+            return
+        }
+        guard openSource.count >= Self.maximumOpenSourceLength,
+              !pendingTranslation.isEmpty,
+              pendingTranslationEndsSentence
+        else { return }
+        let end = Self.lastSentenceEnd(in: openSource)
+        let tail = String(openSource[end...])
+        openSource = String(openSource[..<end])
+        settle()
+        openSource = tail
+    }
+
+    private static func lastSentenceEnd(in text: String) -> String.Index {
+        var end = text.endIndex
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            index = text.index(after: index)
+            guard sentenceTerminators.contains(character) else { continue }
+            var boundary = index
+            while boundary < text.endIndex, closingMarks.contains(text[boundary]) {
+                boundary = text.index(after: boundary)
+            }
+            if boundary == text.endIndex || text[boundary].isWhitespace || "。！？".contains(character) {
+                end = boundary
+            }
+        }
+        return end
     }
 
     static func join(_ lhs: String, _ rhs: String) -> String {

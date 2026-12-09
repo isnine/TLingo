@@ -6,19 +6,23 @@
     public struct RealtimeSplitCaptionScrollView: View {
         let lines: [RealtimeCaptionLine]
         let style: RealtimeCaptionScrollView.Style
+        let showsDivider: Bool
 
-        public init(lines: [RealtimeCaptionLine], style: RealtimeCaptionScrollView.Style) {
+        public init(lines: [RealtimeCaptionLine], style: RealtimeCaptionScrollView.Style, showsDivider: Bool = true) {
             self.lines = lines
             self.style = style
+            self.showsDivider = showsDivider
         }
 
         public var body: some View {
             RealtimeCaptionScrollView(lines: lines, style: sideBySideStyle)
                 .overlay {
-                    Rectangle()
-                        .fill(Color(nsColor: style.sourceColor.withAlphaComponent(0.25)))
-                        .frame(width: 1)
-                        .allowsHitTesting(false)
+                    if showsDivider {
+                        Rectangle()
+                            .fill(Color(nsColor: style.sourceColor.withAlphaComponent(0.25)))
+                            .frame(width: 1)
+                            .allowsHitTesting(false)
+                    }
                 }
         }
 

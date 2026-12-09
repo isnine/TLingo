@@ -40,11 +40,7 @@ import SwiftUI
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        PasteboardHelper.copy(result.copyText)
-                    } label: {
-                        Label("Copy", systemImage: "doc.on.doc")
-                    }
+                    CopyButton(text: result.copyText)
                 }
             }
         }
