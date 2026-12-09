@@ -2,31 +2,6 @@
     import AppKit
     import SwiftUI
 
-    /// Source captions above, translations below, each scrolling on its own.
-    public struct RealtimeSplitCaptionScrollView: View {
-        let lines: [RealtimeCaptionLine]
-        let style: RealtimeCaptionScrollView.Style
-
-        public init(lines: [RealtimeCaptionLine], style: RealtimeCaptionScrollView.Style) {
-            self.lines = lines
-            self.style = style
-        }
-
-        public var body: some View {
-            VStack(spacing: 0) {
-                RealtimeCaptionScrollView(lines: lines.filter { $0.kind == .source }, style: paneStyle)
-                Divider()
-                RealtimeCaptionScrollView(lines: lines.filter { $0.kind == .translation }, style: paneStyle)
-            }
-        }
-
-        private var paneStyle: RealtimeCaptionScrollView.Style {
-            var paneStyle = style
-            paneStyle.verticalPadding = style.verticalPadding / 2
-            return paneStyle
-        }
-    }
-
     /// Live caption list backed by a single TextKit 1 `NSTextView`.
     ///
     /// Mirrors the iOS `RealtimeCaptionTextView`: SwiftUI lazy stacks estimate row heights and
@@ -51,6 +26,8 @@
             public var alignsShortContentToBottom: Bool
             /// When false, mouse drags move the window instead of selecting text.
             public var isSelectable: Bool
+            /// Lays each source line and its translation out as one two-column table row.
+            public var showsSideBySide = false
 
             public init(
                 sourceFont: NSFont,
@@ -126,6 +103,9 @@
             private let textView: CaptionTextView
             private var renderedLines: [RealtimeCaptionLine] = []
             private var lineRanges: [NSRange] = []
+            /// End of each line's text plus any empty side-by-side partner cell that follows it.
+            private var lineBlockEnds: [Int] = []
+            private var table = RealtimeCaptionTableLayout.makeTable()
             private var style: Style?
             private var isFollowingBottom = true
             private var laidOutContentHeight: CGFloat = 0
@@ -162,9 +142,24 @@
                 documentView = textView
 
                 let center = NotificationCenter.default
-                center.addObserver(self, selector: #selector(userWillLiveScroll), name: NSScrollView.willStartLiveScrollNotification, object: self)
-                center.addObserver(self, selector: #selector(userDidLiveScroll), name: NSScrollView.didLiveScrollNotification, object: self)
-                center.addObserver(self, selector: #selector(userDidEndLiveScroll), name: NSScrollView.didEndLiveScrollNotification, object: self)
+                center.addObserver(
+                    self,
+                    selector: #selector(userWillLiveScroll),
+                    name: NSScrollView.willStartLiveScrollNotification,
+                    object: self
+                )
+                center.addObserver(
+                    self,
+                    selector: #selector(userDidLiveScroll),
+                    name: NSScrollView.didLiveScrollNotification,
+                    object: self
+                )
+                center.addObserver(
+                    self,
+                    selector: #selector(userDidEndLiveScroll),
+                    name: NSScrollView.didEndLiveScrollNotification,
+                    object: self
+                )
             }
 
             @available(*, unavailable)
@@ -179,6 +174,7 @@
                 if styleChanged {
                     textView.isSelectable = style.isSelectable
                     textView.textContainerInset = NSSize(width: style.horizontalPadding, height: style.verticalPadding)
+                    table = RealtimeCaptionTableLayout.makeTable()
                     replaceLines(from: 0, with: lines)
                 } else if let firstChange = firstChangedIndex(in: lines) {
                     replaceLines(from: firstChange, with: lines)
@@ -228,24 +224,40 @@
             }
 
             /// Rewrites `lines[start...]`; lines before `start` keep their storage and layout.
-            private func replaceLines(from start: Int, with lines: [RealtimeCaptionLine]) {
+            private func replaceLines(from requestedStart: Int, with lines: [RealtimeCaptionLine]) {
                 guard let style, let storage = textView.textStorage else { return }
-                let replaceLocation = start == 0 ? 0 : NSMaxRange(lineRanges[start - 1])
+                // A side-by-side source line's empty partner cell depends on the line after it.
+                let start = style.showsSideBySide ? max(0, requestedStart - 1) : requestedStart
+                let replaceLocation = start == 0 ? 0 : lineBlockEnds[start - 1]
                 let replaceRange = NSRange(location: replaceLocation, length: storage.length - replaceLocation)
 
                 let tail = NSMutableAttributedString()
                 var ranges = Array(lineRanges.prefix(start))
-                var cursor = replaceLocation
+                var blockEnds = Array(lineBlockEnds.prefix(start))
+                let layout = style.showsSideBySide
+                    ? RealtimeCaptionTableLayout(table: table, lines: lines, style: style)
+                    : nil
                 for index in start ..< lines.count {
-                    let attributes = Self.attributes(for: lines[index], style: style)
+                    let line = lines[index]
+                    var attributes = Self.attributes(for: line, style: style)
                     if index > 0 {
                         tail.append(NSAttributedString(string: "\n", attributes: attributes))
-                        cursor += 1
                     }
-                    let text = NSAttributedString(string: lines[index].text, attributes: attributes)
+                    if let layout {
+                        attributes = layout.cellAttributes(attributes, lineIndex: index)
+                        if let leading = layout.leadingEmptyCell(lineIndex: index, attributes: Self.attributes(for:style:)) {
+                            tail.append(leading)
+                            tail.append(NSAttributedString(string: "\n", attributes: attributes))
+                        }
+                    }
+                    let text = NSAttributedString(string: line.text, attributes: attributes)
+                    ranges.append(NSRange(location: replaceLocation + tail.length, length: text.length))
                     tail.append(text)
-                    ranges.append(NSRange(location: cursor, length: text.length))
-                    cursor += text.length
+                    if let trailing = layout?.trailingEmptyCell(lineIndex: index, attributes: Self.attributes(for:style:)) {
+                        tail.append(NSAttributedString(string: "\n", attributes: attributes))
+                        tail.append(trailing)
+                    }
+                    blockEnds.append(replaceLocation + tail.length)
                 }
 
                 let selection = textView.selectedRange()
@@ -259,6 +271,7 @@
 
                 renderedLines = lines
                 lineRanges = ranges
+                lineBlockEnds = blockEnds
             }
 
             private static func attributes(for line: RealtimeCaptionLine, style: Style) -> [NSAttributedString.Key: Any] {

@@ -27,7 +27,6 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
-                    // A speech translator recognizes on its own, so the lane has no recognition model.
                     if !configuration.translationProvider.streamsSpeechTranslation {
                         RealtimeLaneModelMenu(
                             store: store,
@@ -36,12 +35,18 @@
                             sourceLanguage: sourceLanguage,
                             isBusy: isBusy
                         )
-
-                        Image(systemName: "arrow.right")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
+                    } else {
+                        Text("Recognized by Gemini Live")
+                            .font(.headline)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
+
+                    Image(systemName: "arrow.right")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
 
                     providerMenu
 

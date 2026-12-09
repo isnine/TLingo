@@ -4,8 +4,9 @@
     import SwiftUI
 
     struct RealtimeFloatingCaptionWindowView: View {
-        private static let contentHorizontalMargin: CGFloat = 20
-        private static let contentVerticalMargin: CGFloat = 14
+        private static let contentHorizontalMargin: CGFloat = 24
+        private static let contentVerticalMargin: CGFloat = 18
+        private static let topFadeHeight: CGFloat = 44
 
         @ObservedObject private var preferences = AppPreferences.shared
         @ObservedObject var store: RealtimeSessionStore
@@ -112,12 +113,23 @@
         private var captionPanel: some View {
             captionContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(appearance.captionBackgroundColor(fallback: .black).opacity(appearance.floatingBackgroundOpacity))
-                )
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Self.topFadeHeight)
+                        Color.black
+                    }
+                }
+                .background {
+                    ZStack {
+                        RealtimeCaptionBlurBackground()
+                            .opacity(min(1, appearance.floatingBackgroundOpacity * 2))
+                        appearance.captionBackgroundColor(fallback: .black).opacity(appearance.floatingBackgroundOpacity)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(Color.white.opacity(0.12), lineWidth: 1)
                 )
         }
@@ -143,34 +155,47 @@
             }
         }
 
+        /// Side by side, both columns share one size so a sentence pair wraps to similar heights.
         private var captionStyle: RealtimeCaptionScrollView.Style {
             let sizeScale = CGFloat(appearance.textSize / 22)
             let spacingScale = CGFloat(appearance.spacing.scale)
+            let isSideBySide = store.splitsSourceAndTranslationCaptions
+            let sourceColor = readableTextColor(appearance.sourceColor)
+            let translationColor = readableTextColor(appearance.translationColor)
 
             return RealtimeCaptionScrollView.Style(
                 sourceFont: RealtimeCaptionScrollView.Style.font(
-                    size: 19 * sizeScale,
-                    weight: .semibold,
+                    size: (isSideBySide ? 17 : 19) * sizeScale,
+                    weight: .medium,
                     design: appearance.fontDesign
                 ),
                 translationFont: RealtimeCaptionScrollView.Style.font(
-                    size: 25 * sizeScale,
-                    weight: .bold,
+                    size: (isSideBySide ? 17 : 24) * sizeScale,
+                    weight: .semibold,
                     design: appearance.fontDesign
                 ),
-                sourceColor: NSColor(appearance.sourceTextColor(fallback: .white.opacity(0.82))),
-                translationColor: NSColor(appearance.translationTextColor(fallback: .white)),
+                sourceColor: NSColor(sourceColor?.color ?? .white.opacity(0.72)),
+                translationColor: NSColor(translationColor?.color ?? .white),
                 pendingColor: .white,
-                sourceLineSpacing: 0,
-                translationLineSpacing: 0,
-                lineGap: 8 * spacingScale,
+                sourceLineSpacing: 2 * spacingScale,
+                translationLineSpacing: 2 * spacingScale,
+                lineGap: 12 * spacingScale,
                 horizontalPadding: Self.contentHorizontalMargin,
                 verticalPadding: Self.contentVerticalMargin,
                 alignsShortContentToBottom: false,
                 isSelectable: false,
-                sourcePendingColor: appearance.sourceColor.map { NSColor($0.color).withAlphaComponent(0.85) },
-                translationPendingColor: appearance.translationColor.map { NSColor($0.color).withAlphaComponent(0.85) }
+                sourcePendingColor: NSColor(sourceColor?.color ?? .white.opacity(0.72)),
+                translationPendingColor: NSColor(translationColor?.color ?? .white)
             )
+        }
+
+        /// Caption colors are shared with the light main window; skip ones unreadable on this dark panel.
+        private func readableTextColor(_ color: RealtimeCaptionColor?) -> RealtimeCaptionColor? {
+            guard let color else { return nil }
+            let background = appearance.backgroundColor ?? RealtimeCaptionColor(red: 0, green: 0, blue: 0)
+            let lighter = max(color.relativeLuminance, background.relativeLuminance)
+            let darker = min(color.relativeLuminance, background.relativeLuminance)
+            return (lighter + 0.05) / (darker + 0.05) >= 3 ? color : nil
         }
 
         private var captionControls: some View {
@@ -229,6 +254,29 @@
             let lines = store.captionLines
             guard !lines.isEmpty else { return }
             captionClearAnchor = RealtimeCaptionDisplayClearAnchor(lines: lines)
+        }
+    }
+
+    private struct RealtimeCaptionBlurBackground: NSViewRepresentable {
+        func makeNSView(context _: Context) -> NSVisualEffectView {
+            let view = NSVisualEffectView()
+            view.material = .hudWindow
+            view.blendingMode = .behindWindow
+            view.state = .active
+            view.appearance = NSAppearance(named: .darkAqua)
+            return view
+        }
+
+        func updateNSView(_: NSVisualEffectView, context _: Context) {}
+    }
+
+    private extension RealtimeCaptionColor {
+        /// WCAG relative luminance.
+        var relativeLuminance: Double {
+            func linear(_ value: Double) -> Double {
+                value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
         }
     }
 

@@ -42,7 +42,7 @@
                 }
 
                 Section {
-                    Toggle("Live Captions", isOn: floatingCaptionBinding)
+                    Toggle("Floating Captions", isOn: floatingCaptionBinding)
                         .help("Show live captions on screen")
 
                     if isFloatingCaptionVisible {

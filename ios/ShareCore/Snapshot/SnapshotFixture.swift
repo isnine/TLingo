@@ -288,6 +288,40 @@ public enum SnapshotFixtureData {
         ),
     ]
 
+    #if DEBUG
+        /// A podcast-like transcript long enough to overflow the floating caption window.
+        public static func floatingCaptionPreview() -> SnapshotRealtimeBilingualLiveFixture {
+            SnapshotRealtimeBilingualLiveFixture(
+                translationProvider: .appleTranslator,
+                sourceLanguage: .english,
+                targetLanguage: .simplifiedChinese,
+                captionDisplayMode: .bilingual,
+                sentencePairs: [
+                    SentencePair(
+                        original: "Welcome to the Listening Time podcast.",
+                        translation: "欢迎收听 Listening Time 播客。"
+                    ),
+                    SentencePair(
+                        original: "Hey, English learners, this is Connor, and open your eyes and open your ears to.",
+                        translation: "嗨，英语学习者们，我是 Connor，请睁开眼睛，竖起耳朵。"
+                    ),
+                    SentencePair(
+                        original: "Difficult sound patterns, and it will help you start to become accustomed to fast English.",
+                        translation: "难懂的声音模式，这会帮助你开始习惯快速的英语。"
+                    ),
+                    SentencePair(
+                        original: "So that link is down below.",
+                        translation: "那个链接就在下面。"
+                    ),
+                ],
+                pendingSource: "Okay, let's talk about English and whether or not I find it beautiful",
+                pendingTranslation: "好吧，我们来谈谈英语，以及我是否觉得它很美",
+                sourceTextOverride: nil,
+                translatedTextOverride: nil
+            )
+        }
+    #endif
+
     public static func realtimeAppleValidation() -> SnapshotRealtimeBilingualLiveFixture {
         let source =
             "This validation recording keeps moving through a long English sentence without giving the caption renderer " +

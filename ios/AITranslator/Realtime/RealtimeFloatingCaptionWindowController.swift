@@ -27,6 +27,12 @@
             shared.close()
         }
 
+        #if DEBUG
+            static var contentView: NSView? {
+                shared.window?.contentView
+            }
+        #endif
+
         private static let windowIdentifier = "realtime-captions"
         private static let windowTitle = "Realtime Captions"
         private static let shared = RealtimeFloatingCaptionWindowController()

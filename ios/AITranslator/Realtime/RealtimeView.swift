@@ -134,6 +134,9 @@
                 }
                 .toolbarBackground(.hidden, for: .windowToolbar)
                 .onAppear {
+                    #if DEBUG
+                        RealtimeFloatingCaptionSnapshot.runIfRequested(store: store)
+                    #endif
                     guard !SnapshotLaunchArguments.isSnapshotMode() else { return }
                     if store.showCaptions {
                         RealtimeFloatingCaptionWindowController.open(store: store)
