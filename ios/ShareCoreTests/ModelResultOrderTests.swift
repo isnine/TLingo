@@ -178,6 +178,25 @@ struct ModelResultOrderTests {
         #expect(sortedIDs([failedE, pendingD, runA, runB, runC], .bestResultFirst, catalog)
             == [modelC.id, modelB.id, modelD.id, modelA.id, modelE.id])
 
+        // When recommendedId is nil, evaluated higher-score results still sort above unevaluated or lower-score runs.
+        var unevaluatedF = completed(modelA, at: 5)
+        unevaluatedF.evaluation = nil
+        var higherScoreB = runB
+        higherScoreB.evaluation = ModelRunEvaluation(
+            isRecommended: false, isDefective: false, score: 0.85,
+            accuracy: 0.9, naturalness: 0.9, choiceProbability: 0.45, defectProbability: 0.02
+        )
+        var lowerScoreC = runC
+        lowerScoreC.evaluation = ModelRunEvaluation(
+            isRecommended: false, isDefective: false, score: 0.72,
+            accuracy: 0.8, naturalness: 0.7, choiceProbability: 0.35, defectProbability: 0.02
+        )
+        #expect(HomeViewModel.sortModelRuns(
+            [unevaluatedF, lowerScoreC, higherScoreB],
+            order: .bestResultFirst,
+            catalog: catalog
+        ).map(\.id) == [modelB.id, modelC.id, modelA.id])
+
         // Other orderings remain unaffected by evaluation.
         for order: ModelResultOrder in [.firstCompletedFirst, .modelList] {
             #expect(sortedIDs([failedE, pendingD, runC, runB, runA], order, catalog) == arrivalOrder, "\(order)")

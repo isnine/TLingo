@@ -793,7 +793,7 @@ extension HomeViewModel {
                 let response = try await evaluator(sourceText, sourceLanguage, targetLanguage, candidates)
                 self?.applyEvaluationResponse(response, for: context, signature: signature, candidates: candidates)
             } catch {
-                logger.debug("Translation evaluation skipped: \(error.localizedDescription, privacy: .public)")
+                logger.error("Translation evaluation failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -853,6 +853,10 @@ extension HomeViewModel {
                 defectProbability: item.defectProbability
             )
         }
+        let topScore = response.results.first?.score ?? 0
+        logger.info(
+            "Translation evaluation applied: candidates=\(candidates.count, privacy: .public), recommended=\(response.recommendedId ?? "none", privacy: .public), topScore=\(topScore, privacy: .public)"
+        )
     }
 
     func refreshActions() {

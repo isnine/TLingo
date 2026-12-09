@@ -100,7 +100,7 @@ public final class TranslationEvaluationService: Sendable {
             url: CloudServiceConstants.endpoint.appendingPathComponent("translate/evaluate")
         )
         request.httpMethod = "POST"
-        request.timeoutInterval = 10
+        request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         CloudAuthHelper.applyAuth(to: &request, path: "/translate/evaluate")

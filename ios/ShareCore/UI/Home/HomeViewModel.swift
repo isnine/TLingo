@@ -339,12 +339,17 @@ public final class HomeViewModel: ObservableObject {
                 if leftTier != rightTier {
                     return leftTier < rightTier
                 }
-                if leftTier == 1,
-                   let leftScore = lhs.element.evaluation?.score,
-                   let rightScore = rhs.element.evaluation?.score,
-                   abs(leftScore - rightScore) > 0.0001
-                {
-                    return leftScore > rightScore
+                if leftTier == 1 {
+                    switch (lhs.element.evaluation?.score, rhs.element.evaluation?.score) {
+                    case let (leftScore?, rightScore?) where abs(leftScore - rightScore) > 0.0001:
+                        return leftScore > rightScore
+                    case (_?, nil):
+                        return true
+                    case (nil, _?):
+                        return false
+                    default:
+                        break
+                    }
                 }
             }
             if order == .firstCompletedFirst || order == .bestResultFirst {

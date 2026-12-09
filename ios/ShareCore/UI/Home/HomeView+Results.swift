@@ -34,6 +34,7 @@ extension HomeView {
         let panel = VStack(alignment: .leading, spacing: Self.flatResultCardSpacing) {
             if let primaryRun = runs.first {
                 flatResultRow(for: primaryRun, animatesStreamingText: true)
+                    .id(primaryRun.id)
                 if runs.count > 1 {
                     let remainingRuns = Array(runs.dropFirst())
                     Group {
@@ -64,6 +65,7 @@ extension HomeView {
                 }
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: runs.map(\.id))
         #if os(macOS)
             return panel.onHeightChange { height in
                 updateMeasuredHeight(height, current: flatResultsPanelHeight) {
@@ -896,6 +898,10 @@ extension HomeView {
                 Text(run.modelDisplayName)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(colors.textSecondary)
+
+                if run.evaluation?.isRecommended == true {
+                    RecommendedResultBadge()
+                }
 
                 providerInfoButton(runID: run.id)
             }
