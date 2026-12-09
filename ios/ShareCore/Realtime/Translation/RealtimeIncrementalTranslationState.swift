@@ -662,6 +662,18 @@ struct RealtimeIncrementalTranslationState {
         return (stableText, pendingSplit.pending)
     }
 
+    private static func commonSubsequenceLength(_ lhs: [Character], _ rhs: [Character]) -> Int {
+        var previousRow = [Int](repeating: 0, count: rhs.count + 1)
+        for left in lhs {
+            var row = [0]
+            for (index, right) in rhs.enumerated() {
+                row.append(left == right ? previousRow[index] + 1 : max(previousRow[index + 1], row[index]))
+            }
+            previousRow = row
+        }
+        return previousRow[rhs.count]
+    }
+
     private static func isLikelyRevision(_ previous: String, replacement: String) -> Bool {
         let previousKey = normalizedSourceKey(previous)
         let replacementKey = normalizedSourceKey(replacement)
@@ -676,9 +688,12 @@ struct RealtimeIncrementalTranslationState {
         // Unspaced scripts (Chinese, Japanese) revise mid-phrase and have no word tokens to compare.
         let previousCharacters = previousKey.filter { !$0.isWhitespace }
         let replacementCharacters = replacementKey.filter { !$0.isWhitespace }
+        let isUnspacedScript = previousCharacters.unicodeScalars.contains { $0.properties.isIdeographic }
         let shorterLength = min(previousCharacters.count, replacementCharacters.count)
-        let commonPrefixLength = zip(previousCharacters, replacementCharacters).prefix { $0 == $1 }.count
-        if shorterLength >= 6, Double(commonPrefixLength) / Double(shorterLength) >= 0.5 {
+        if isUnspacedScript, shorterLength >= 6,
+           Double(commonSubsequenceLength(Array(previousCharacters), Array(replacementCharacters)))
+           / Double(shorterLength) >= 0.8
+        {
             return true
         }
 

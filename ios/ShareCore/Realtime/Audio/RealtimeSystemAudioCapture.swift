@@ -114,8 +114,9 @@
             }
             try Self.check(AudioDeviceCreateIOProcIDWithBlock(&ioProcID, aggregateDeviceID, sampleQueue, ioBlock))
 
+            let deviceID = aggregateDeviceID
             let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                guard let self, !Self.isAlive(self.aggregateDeviceID) else { return }
+                guard let self, !Self.isAlive(deviceID) else { return }
                 self.delegate?.realtimeSystemAudioCapture(self, didFail: RealtimeCaptureError.systemAudioCaptureStopped)
             }
             var aliveAddress = Self.aliveAddress
@@ -131,8 +132,9 @@
                   let converter,
                   let sourceBuffer = AVAudioPCMBuffer(pcmFormat: tapFormat, bufferListNoCopy: inputData),
                   sourceBuffer.frameLength > 0,
-                  let convertedBuffer = converter.pcmBuffer(from: sourceBuffer),
-                  convertedBuffer !== sourceBuffer
+                  let converted = converter.pcmBuffer(from: sourceBuffer),
+                  // The source wraps Core Audio's IO memory, so it must not outlive this callback.
+                  let convertedBuffer = converted === sourceBuffer ? Self.copy(sourceBuffer) : converted
             else {
                 return
             }
@@ -164,6 +166,24 @@
             )
             try check(AudioObjectGetPropertyData(tapID, &address, 0, nil, &size, &streamDescription))
             return streamDescription
+        }
+
+        private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+            guard let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength) else {
+                return nil
+            }
+            copy.frameLength = buffer.frameLength
+            let source = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: buffer.audioBufferList))
+            let destination = UnsafeMutableAudioBufferListPointer(copy.mutableAudioBufferList)
+            for (sourceBuffer, destinationBuffer) in zip(source, destination) {
+                guard let sourceData = sourceBuffer.mData, let destinationData = destinationBuffer.mData else { continue }
+                memcpy(
+                    destinationData,
+                    sourceData,
+                    Int(min(sourceBuffer.mDataByteSize, destinationBuffer.mDataByteSize))
+                )
+            }
+            return copy
         }
 
         private static func isAlive(_ deviceID: AudioObjectID) -> Bool {
