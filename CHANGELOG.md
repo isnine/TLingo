@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Improved
 
 - [Mac] Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent
+- [Mac] Capture Mac Audio without the Screen & System Audio Recording permission
+- [Mac] Show realtime captions side by side, with each sentence aligned to its translation
+- [Mac] Redesign floating captions for readability over any background
+- [Both] Pass the chosen source language to Gemini Live Translate for more accurate transcripts
+
+### Fixed
+
+- [Both] Stop realtime captions and translations from flickering or disappearing while speech is still being recognized
+- [Both] Let Apple and Gemini speech recognition start under memory pressure
 
 ## [5.7.13] - 2026-12-08
 
