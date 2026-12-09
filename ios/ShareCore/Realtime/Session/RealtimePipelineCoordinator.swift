@@ -147,7 +147,7 @@
         }
 
         func addLane(_ configuration: RealtimeLaneConfiguration) async throws {
-            guard !isUnderMemoryPressure else {
+            guard !isUnderMemoryPressure || configuration.recognitionModel.runtime.runsOutsideAppMemory else {
                 throw RealtimePipelineError.memoryPressure
             }
             let reservedConfigurations = configurations + pendingLaneConfigurations

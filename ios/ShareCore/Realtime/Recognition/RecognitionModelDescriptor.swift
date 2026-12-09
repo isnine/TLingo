@@ -199,6 +199,11 @@ public extension RecognitionModelRuntime {
         self == .fluidAudio || self == .mlxStreaming
     }
 
+    /// Runs outside TLingo's memory (system speech service or a cloud API), so memory pressure doesn't block it.
+    var runsOutsideAppMemory: Bool {
+        self == .appleSpeech || self == .geminiTranscribeLive
+    }
+
     var title: String {
         switch self {
         case .appleSpeech:

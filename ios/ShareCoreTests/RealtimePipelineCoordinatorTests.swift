@@ -439,7 +439,8 @@ import Testing
                 translationProvider: .appleTranslator
             )
             #expect(blocker([]) == .missingLane)
-            #expect(blocker([appleLane], constrained: true) == .memoryPressure)
+            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], constrained: true) == .memoryPressure)
+            #expect(blocker([appleLane], constrained: true) == nil)
             #expect(blocker([appleLane, appleLane]) == .duplicateLane)
             #expect(blocker([unsupportedLane]) == .unsupportedRecognitionModel("unsupported-model"))
             #expect(blocker(tooManyLanes) == .maximumLaneCount)

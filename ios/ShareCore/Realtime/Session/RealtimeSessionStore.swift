@@ -385,7 +385,9 @@ public final class RealtimeSessionStore: ObservableObject {
             guard !configurations.isEmpty else {
                 return .missingLane
             }
-            guard !isMemoryConstrained else {
+            guard !isMemoryConstrained ||
+                configurations.allSatisfy(\.recognitionModel.runtime.runsOutsideAppMemory)
+            else {
                 return .memoryPressure
             }
             for configuration in configurations where !configuration.translationProvider.streamsSpeechTranslation {
@@ -473,10 +475,10 @@ public final class RealtimeSessionStore: ObservableObject {
             guard laneConfigurations.count < RealtimePipelineCoordinator.maximumLaneCount else {
                 throw RealtimePipelineError.maximumLaneCount
             }
-            guard !isRealtimeMemoryConstrained else {
+            let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
+            guard !isRealtimeMemoryConstrained || model.runtime.runsOutsideAppMemory else {
                 throw RealtimePipelineError.memoryPressure
             }
-            let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
             let configuration = RealtimeLaneConfiguration(
                 recognitionModelID: model.id,
                 translationProvider: translationProvider
