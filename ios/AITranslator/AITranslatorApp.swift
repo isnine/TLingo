@@ -200,6 +200,11 @@ struct AITranslatorApp: App {
                 .frame(minWidth: MainWindowMetrics.minWidth, minHeight: MainWindowMetrics.minHeight)
             #if DEBUG
                 .background(AppleTranslationStrategyBenchmarkView())
+                .task {
+                    guard let outputDirectory = RealtimeSessionStore.debugEvalOutputDirectory else { return }
+                    await RealtimeSessionStore.shared.runDebugEval(outputDirectory: outputDirectory)
+                    NSApp.terminate(nil)
+                }
             #endif
                 .handlesExternalEvents(preferring: ["tlingo"], allowing: ["*"])
                 .onAppear {
