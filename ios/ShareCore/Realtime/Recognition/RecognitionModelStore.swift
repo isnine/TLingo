@@ -50,7 +50,6 @@ public actor RecognitionModelStore {
     public static let selectableModels: [RecognitionModelDescriptor] = [
         .appleSpeech,
         .parakeetUnified,
-        .parakeetEOU320,
         .parakeetEOU1280,
         .nemotronStreaming560,
         .nemotronStreaming1120,

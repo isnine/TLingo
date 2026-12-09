@@ -12,8 +12,7 @@ struct RecognitionModelStoreTests {
     @Test("Defines local and experimental recognition models")
     func definesLocalAndExperimentalRecognitionModels() {
         let fluidAudioModels = [
-            RecognitionModelDescriptor.parakeetEOU320,
-            .parakeetEOU1280,
+            RecognitionModelDescriptor.parakeetEOU1280,
             .nemotronStreaming560,
             .nemotronStreaming1120,
             .nemotronStreaming2240,
@@ -25,7 +24,6 @@ struct RecognitionModelStoreTests {
         #else
             #expect(RecognitionModelStore.availableModels == [
                 .appleSpeech,
-                .parakeetEOU320,
                 .nemotronStreaming1120,
                 .nemotronMultilingual2240,
             ])
