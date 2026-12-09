@@ -114,33 +114,7 @@
             requiresTranslation: Bool = true
         ) async -> RealtimeIPhoneAudioPreflightFailure? {
             let speechAuthorization = await requestSpeechAuthorizationIfNeeded()
-            guard sourceLanguage != .auto else {
-                return validate(
-                    sourceLanguage: sourceLanguage,
-                    targetLanguage: targetLanguage,
-                    speechAuthorization: speechAuthorization,
-                    translationPackStatus: .unknown,
-                    requiresTranslation: requiresTranslation
-                )
-            }
-            guard requiresTranslation, targetLanguage != .appLanguage else {
-                return validate(
-                    sourceLanguage: sourceLanguage,
-                    targetLanguage: targetLanguage,
-                    speechAuthorization: speechAuthorization,
-                    translationPackStatus: .unknown,
-                    requiresTranslation: requiresTranslation
-                )
-            }
-
-            let packStatus = await translationPackStatus(sourceLanguage: sourceLanguage, targetLanguage: targetLanguage)
-            return validate(
-                sourceLanguage: sourceLanguage,
-                targetLanguage: targetLanguage,
-                speechAuthorization: speechAuthorization,
-                translationPackStatus: packStatus,
-                requiresTranslation: requiresTranslation
-            )
+            return await evaluated(sourceLanguage, targetLanguage, requiresTranslation) { speechAuthorization }
         }
 
         public static func evaluate(
@@ -148,30 +122,29 @@
             targetLanguage: TargetLanguageOption,
             requiresTranslation: Bool = true
         ) async -> RealtimeIPhoneAudioPreflightFailure? {
-            guard sourceLanguage != .auto else {
-                return validate(
-                    sourceLanguage: sourceLanguage,
-                    targetLanguage: targetLanguage,
-                    speechAuthorization: currentSpeechAuthorization(),
-                    translationPackStatus: .unknown,
-                    requiresTranslation: requiresTranslation
-                )
-            }
-            guard requiresTranslation, targetLanguage != .appLanguage else {
-                return validate(
-                    sourceLanguage: sourceLanguage,
-                    targetLanguage: targetLanguage,
-                    speechAuthorization: currentSpeechAuthorization(),
-                    translationPackStatus: .unknown,
-                    requiresTranslation: requiresTranslation
-                )
-            }
+            await evaluated(
+                sourceLanguage,
+                targetLanguage,
+                requiresTranslation,
+                speechAuthorization: currentSpeechAuthorization
+            )
+        }
 
-            let packStatus = await translationPackStatus(sourceLanguage: sourceLanguage, targetLanguage: targetLanguage)
+        /// Checks the language pack only when both languages are chosen, then validates everything.
+        private static func evaluated(
+            _ sourceLanguage: SourceLanguageOption,
+            _ targetLanguage: TargetLanguageOption,
+            _ requiresTranslation: Bool,
+            speechAuthorization: () -> RealtimeIPhoneAudioSpeechAuthorization
+        ) async -> RealtimeIPhoneAudioPreflightFailure? {
+            var packStatus = RealtimeIPhoneAudioTranslationPackStatus.unknown
+            if sourceLanguage != .auto, requiresTranslation, targetLanguage != .appLanguage {
+                packStatus = await translationPackStatus(sourceLanguage: sourceLanguage, targetLanguage: targetLanguage)
+            }
             return validate(
                 sourceLanguage: sourceLanguage,
                 targetLanguage: targetLanguage,
-                speechAuthorization: currentSpeechAuthorization(),
+                speechAuthorization: speechAuthorization(),
                 translationPackStatus: packStatus,
                 requiresTranslation: requiresTranslation
             )

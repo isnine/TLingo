@@ -95,13 +95,11 @@ public enum FeedbackMail {
     #endif
 
     private static func body(isPremium: Bool) -> String {
-        let appVersion = currentAppVersion
-        let buildNumber = currentBuildNumber
-        return [
+        [
             "Please describe what happened:",
             "",
             "---",
-            "App: TLingo \(appVersion) (\(buildNumber))",
+            "App: TLingo \(currentAppVersion) (\(currentBuildNumber))",
             "Plan: \(isPremium ? "Premium" : "Free")",
             "System: \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "Generated At: \(ISO8601DateFormatter().string(from: Date()))",
@@ -129,23 +127,24 @@ enum FeedbackLogExporter {
         do {
             let localFile = try logger.writeLocalLog()
             let fileURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("tlingo-feedback-log-\(Self.fileDateStamp())-\(UUID()).log")
+                .appendingPathComponent("tlingo-feedback-log-\(DiagnosticLogExporter.fileDateStamp())-\(UUID()).log")
             try FileManager.default.copyItem(at: localFile, to: fileURL)
             return fileURL
         } catch {
             return nil
         }
     }
-
-    private static func fileDateStamp() -> String {
-        ISO8601DateFormatter()
-            .string(from: Date())
-            .replacingOccurrences(of: ":", with: "-")
-    }
 }
 
 @MainActor
 public enum DiagnosticLogExporter {
+    /// Filesystem-safe ISO 8601 stamp for exported log file names.
+    public static func fileDateStamp() -> String {
+        ISO8601DateFormatter()
+            .string(from: Date())
+            .replacingOccurrences(of: ":", with: "-")
+    }
+
     public static func writeLog(to fileURL: URL) throws {
         NetworkRequestLogger.shared.reloadFromFile()
         let records = NetworkRequestLogger.shared.records.sorted { $0.timestamp > $1.timestamp }
@@ -215,10 +214,21 @@ enum FeedbackLogSanitizer {
         "client_secret",
     ]
 
+    private static let sensitiveNameFragments = [
+        "authorization",
+        "token",
+        "secret",
+        "signature",
+        "password",
+        "api-key",
+        "api_key",
+        "apikey",
+        "cookie",
+    ]
+
     static func sanitizeHeaders(_ headers: [String: String]) -> [String: String] {
         headers.reduce(into: [:]) { result, pair in
-            let normalizedKey = pair.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            result[pair.key] = isSensitiveName(normalizedKey) ? redactedValue : pair.value
+            result[pair.key] = isSensitiveName(pair.key.whitespaceTrimmed.lowercased()) ? redactedValue : pair.value
         }
     }
 
@@ -234,14 +244,14 @@ enum FeedbackLogSanitizer {
 
     static func sanitizeBody(_ data: Data?) -> String? {
         guard let data else { return nil }
-        if let object = try? JSONSerialization.jsonObject(with: data) {
-            let sanitized = sanitizeJSONObject(object)
-            if let encoded = try? JSONSerialization.data(
-                withJSONObject: sanitized,
-                options: [.prettyPrinted, .sortedKeys]
-            ), let text = String(data: encoded, encoding: .utf8) {
-                return limited(text)
-            }
+        if let object = try? JSONSerialization.jsonObject(with: data),
+           let encoded = try? JSONSerialization.data(
+               withJSONObject: sanitizeJSONObject(object),
+               options: [.prettyPrinted, .sortedKeys]
+           ),
+           let text = String(data: encoded, encoding: .utf8)
+        {
+            return limited(text)
         }
         return limited(String(data: data, encoding: .utf8) ?? "<\(data.count) bytes>")
     }
@@ -260,20 +270,18 @@ enum FeedbackLogSanitizer {
     private static func sanitizeJSONObject(_ object: Any) -> Any {
         if let dictionary = object as? [String: Any] {
             return dictionary.reduce(into: [String: Any]()) { result, pair in
-                let normalizedKey = pair.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                if isSensitiveName(normalizedKey) || sensitiveJSONKeys.contains(normalizedKey) {
-                    result[pair.key] = redactedValue
-                } else {
-                    result[pair.key] = sanitizeJSONObject(pair.value)
-                }
+                let normalizedKey = pair.key.whitespaceTrimmed.lowercased()
+                let isSensitive = isSensitiveName(normalizedKey) || sensitiveJSONKeys.contains(normalizedKey)
+                result[pair.key] = isSensitive ? redactedValue : sanitizeJSONObject(pair.value)
             }
         }
         if let array = object as? [Any] {
             return array.map(sanitizeJSONObject)
         }
         if let text = object as? String {
-            if text.hasPrefix("data:") { return "<inline data omitted>" }
-            return redactingSensitiveAssignments(in: redactingBearerTokens(in: text))
+            return text.hasPrefix("data:")
+                ? "<inline data omitted>"
+                : redactingSensitiveAssignments(in: redactingBearerTokens(in: text))
         }
         return object
     }
@@ -285,37 +293,28 @@ enum FeedbackLogSanitizer {
 
     private static func isSensitiveName(_ normalizedName: String) -> Bool {
         sensitiveHeaderNames.contains(normalizedName)
-            || normalizedName.contains("authorization")
-            || normalizedName.contains("token")
-            || normalizedName.contains("secret")
-            || normalizedName.contains("signature")
-            || normalizedName.contains("password")
-            || normalizedName.contains("api-key")
-            || normalizedName.contains("api_key")
-            || normalizedName.contains("apikey")
-            || normalizedName.contains("cookie")
+            || sensitiveNameFragments.contains { normalizedName.contains($0) }
     }
 
+    // Compiled once: sanitizing runs for every log line and JSON string value.
+    private static let bearerTokenRegex = try? NSRegularExpression(
+        pattern: #"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#
+    )
+
+    private static let sensitiveAssignmentRegex = try? NSRegularExpression(
+        pattern: #"(?i)\b(code|state|token|access_token|refresh_token|id_token|secret|signature|password|api[_-]?key|authorization)=([^\s&]+)"#
+    )
+
     private static func redactingBearerTokens(in text: String) -> String {
-        replace(
-            pattern: #"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#,
-            in: text,
-            template: "Bearer <redacted>"
-        )
+        replace(bearerTokenRegex, in: text, template: "Bearer <redacted>")
     }
 
     private static func redactingSensitiveAssignments(in text: String) -> String {
-        let pattern =
-            #"(?i)\b(code|state|token|access_token|refresh_token|id_token|secret|signature|password|api[_-]?key|authorization)=([^\s&]+)"#
-        return replace(
-            pattern: pattern,
-            in: text,
-            template: "$1=<redacted>"
-        )
+        replace(sensitiveAssignmentRegex, in: text, template: "$1=<redacted>")
     }
 
-    private static func replace(pattern: String, in text: String, template: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+    private static func replace(_ regex: NSRegularExpression?, in text: String, template: String) -> String {
+        guard let regex else { return text }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
@@ -329,22 +328,18 @@ enum FeedbackLogFormatter {
         unifiedLogLines: [String] = [],
         metricKitLines: [String] = []
     ) -> String {
-        var lines: [String] = []
         let generatedTimestamp = timestamp(generatedAt)
-        let appVersion = FeedbackMail.currentAppVersion
-        let buildNumber = FeedbackMail.currentBuildNumber
-        lines.append("\(generatedTimestamp) [TLingo] \(title)")
-        lines.append("\(generatedTimestamp) [TLingo] app=\(appVersion) build=\(buildNumber)")
-        lines.append("\(generatedTimestamp) [TLingo] system=\(ProcessInfo.processInfo.operatingSystemVersionString)")
-        lines.append(contentsOf: unifiedLogLines)
-        lines.append(contentsOf: metricKitLines.map { "\(generatedTimestamp) \($0)" })
+        var lines = [
+            "\(generatedTimestamp) [TLingo] \(title)",
+            "\(generatedTimestamp) [TLingo] app=\(FeedbackMail.currentAppVersion) build=\(FeedbackMail.currentBuildNumber)",
+            "\(generatedTimestamp) [TLingo] system=\(ProcessInfo.processInfo.operatingSystemVersionString)",
+        ]
+        lines += unifiedLogLines
+        lines += metricKitLines.map { "\(generatedTimestamp) \($0)" }
         lines.append("\(generatedTimestamp) [TLingo] record_count=\(records.count)")
-
         if records.isEmpty {
             lines.append("\(generatedTimestamp) [Network] no records")
-            return lines.joined(separator: "\n") + "\n"
         }
-
         for record in records {
             append(record, to: &lines)
         }
@@ -353,29 +348,20 @@ enum FeedbackLogFormatter {
 
     private static func append(_ record: NetworkRequestRecord, to lines: inout [String]) {
         let time = timestamp(record.timestamp)
-        let status = record.statusCode.map(String.init) ?? "-"
-        let latency = record.latency.map { String(format: "%.0fms", $0 * 1000) } ?? "-"
         let summary = [
             "source=\(record.source.rawValue)",
             "method=\(record.httpMethod)",
-            "status=\(status)",
-            "latency=\(latency)",
+            "status=\(record.statusCode.map(String.init) ?? "-")",
+            "latency=\(record.latency.map { String(format: "%.0fms", $0 * 1000) } ?? "-")",
             "url=\(record.url)",
             "request_bytes=\(record.requestBodyByteCount.map(String.init) ?? "-")",
             "response_bytes=\(record.responseBodyByteCount.map(String.init) ?? "-")",
         ].joined(separator: " ")
         lines.append("\(time) [Network] \(summary)")
 
-        let requestHeaders = FeedbackLogSanitizer.sanitizeHeaders(record.requestHeaders)
-        append(headers: requestHeaders, label: "request.headers", timestamp: time, to: &lines)
-
+        append(headers: record.requestHeaders, label: "request.headers", timestamp: time, to: &lines)
         if let responseHeaders = record.responseHeaders {
-            append(
-                headers: FeedbackLogSanitizer.sanitizeHeaders(responseHeaders),
-                label: "response.headers",
-                timestamp: time,
-                to: &lines
-            )
+            append(headers: responseHeaders, label: "response.headers", timestamp: time, to: &lines)
         }
 
         if let errorDescription = record.errorDescription, !errorDescription.isEmpty {
@@ -390,17 +376,22 @@ enum FeedbackLogFormatter {
         to lines: inout [String]
     ) {
         guard !headers.isEmpty else { return }
-        let text = headers
+        let text = FeedbackLogSanitizer.sanitizeHeaders(headers)
             .sorted { $0.key < $1.key }
             .map { "\($0.key)=\($0.value)" }
             .joined(separator: "; ")
         lines.append("\(timestamp) [Network] \(label): \(text)")
     }
 
-    static func timestamp(_ date: Date) -> String {
+    /// Built once: log export formats one timestamp per unified-log entry.
+    private static let timestampFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func timestamp(_ date: Date) -> String {
+        timestampFormatter.string(from: date)
     }
 }
 

@@ -46,7 +46,7 @@
         }
 
         var body: some View {
-            popoverGlassContainer {
+            GlassEffectContainer(spacing: 12) {
                 popoverLayout
                     .frame(width: preferences.menuBarPopoverWidth, height: preferences.menuBarPopoverHeight)
                     // An opaque grey ground keeps the white composer and result card distinct whatever is behind the popover.
@@ -82,17 +82,6 @@
             }
         }
 
-        @ViewBuilder
-        private func popoverGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-            if #available(macOS 26.0, *) {
-                GlassEffectContainer(spacing: 12) {
-                    content()
-                }
-            } else {
-                content()
-            }
-        }
-
         private var popoverLayout: some View {
             VStack(spacing: 0) {
                 ZStack {
@@ -113,15 +102,6 @@
             .overlay(alignment: .trailing) {
                 MenuBarPopoverWidthResizeGrabber()
             }
-        }
-
-        private var configurationLoadingOverlay: some View {
-            LoadingOverlay(
-                backgroundColor: colors.background.opacity(0.95),
-                messageFont: .system(size: 13),
-                textColor: colors.textSecondary,
-                accentColor: colors.accent
-            )
         }
 
         // MARK: - Translate Content
@@ -147,7 +127,12 @@
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if viewModel.isLoadingConfiguration {
-                    configurationLoadingOverlay
+                    LoadingOverlay(
+                        backgroundColor: colors.background.opacity(0.95),
+                        messageFont: .system(size: 13),
+                        textColor: colors.textSecondary,
+                        accentColor: colors.accent
+                    )
                 }
             }
         }
@@ -169,12 +154,9 @@
         }
 
         private func loadClipboardAndExecute() {
-            let pb = NSPasteboard.general
-            let clipboardContent = pb.string(forType: .string)?
+            let clipboardContent = NSPasteboard.general.string(forType: .string)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let hasRecentClipboard = ClipboardMonitor.shared.hasRecentContent(within: 5)
-
-            guard hasRecentClipboard, !clipboardContent.isEmpty else {
+            guard ClipboardMonitor.shared.hasRecentContent(within: 5), !clipboardContent.isEmpty else {
                 // Fallback: only fill empty input with whatever's on the clipboard.
                 if viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     viewModel.inputText = clipboardContent
@@ -186,14 +168,11 @@
             // Protect the user's in-progress text from accidental overwrite:
             // if the input is non-empty AND the user typed within the last 3 minutes,
             // keep their text and skip both the overwrite and the auto-translation.
-            let currentTrimmed = viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let userEditWindow: TimeInterval = 3 * 60
-            let isProtected: Bool = {
-                guard !currentTrimmed.isEmpty else { return false }
-                guard let lastEdit = viewModel.lastUserEditAt else { return false }
-                return Date().timeIntervalSince(lastEdit) < userEditWindow
-            }()
-            if isProtected { return }
+            if !viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let lastEdit = viewModel.lastUserEditAt, Date().timeIntervalSince(lastEdit) < 3 * 60
+            {
+                return
+            }
 
             viewModel.inputText = clipboardContent
             viewModel.clearUserEditMark()
@@ -242,12 +221,10 @@
 
                     Spacer()
 
-                    Button {
-                        openInMainApp()
-                    } label: {
+                    Button(action: openInMainApp) {
                         Image(systemName: "macwindow.on.rectangle")
                             .font(.system(size: 14))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
@@ -267,7 +244,7 @@
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
@@ -298,11 +275,11 @@
             HStack(spacing: 4) {
                 Image(systemName: "keyboard")
                     .font(.system(size: 10))
-                    .foregroundColor(colors.textSecondary.opacity(0.8))
+                    .foregroundStyle(colors.textSecondary.opacity(0.8))
 
                 Text("Set a shortcut in Settings → Hotkeys")
                     .font(.system(size: 11))
-                    .foregroundColor(colors.textSecondary.opacity(0.8))
+                    .foregroundStyle(colors.textSecondary.opacity(0.8))
 
                 Spacer()
 
@@ -311,23 +288,21 @@
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(colors.textSecondary.opacity(0.6))
+                        .foregroundStyle(colors.textSecondary.opacity(0.6))
                         .frame(width: 18, height: 18)
                         .tlingoGlassCircle(
                             tint: colors.cardBackground.opacity(colorScheme == .dark ? 0.08 : 0.12),
-                            interactive: true,
-                            fallbackTint: colors.cardBackground.opacity(0.52),
-                            fallbackStroke: Color.clear
+                            interactive: true
                         )
                 }
                 .buttonStyle(.plain)
+                .help("Dismiss")
+                .accessibilityLabel("Dismiss")
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .tlingoGlassCapsule(
-                tint: colors.accent.opacity(0.08),
-                fallbackTint: colors.cardBackground.opacity(0.58),
-                fallbackStroke: colors.divider.opacity(0.8)
+                tint: colors.accent.opacity(0.08)
             )
             .padding(.top, 4)
         }
@@ -353,14 +328,12 @@
 
                     Text(verbatim: "⌘↩")
                         .font(.system(size: 12))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
 
-                    Button {
-                        executeTranslation()
-                    } label: {
+                    Button(action: executeTranslation) {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(canTranslate ? .white : colors.textSecondary)
+                            .foregroundStyle(canTranslate ? .white : colors.textSecondary)
                             .frame(width: 28, height: 28)
                             .tlingoGlassCircle(canTranslate ? .prominent : .control, interactive: canTranslate)
                     }
@@ -373,7 +346,14 @@
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(inputSectionBackground)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.78 : 1))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(colors.divider, lineWidth: 1)
+                    )
+            )
         }
 
         @ViewBuilder
@@ -388,7 +368,7 @@
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2")
                     .font(.system(size: 13))
-                    .foregroundColor(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
+                    .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -406,7 +386,7 @@
                 spacing: 8,
                 font: .system(size: 13, weight: .medium),
                 textColor: { isSelected in
-                    chipTextColor(isSelected: isSelected)
+                    isSelected ? .white : colors.chipSecondaryText
                 },
                 background: { isSelected in
                     chipBackground(isSelected: isSelected)
@@ -433,23 +413,6 @@
         }
 
         // MARK: - Liquid Glass Backgrounds
-
-        private func chipTextColor(isSelected: Bool) -> Color {
-            isSelected ? .white : colors.chipSecondaryText
-        }
-
-        private var inputSectionBackground: some View {
-            surfaceBackground(cornerRadius: 18)
-        }
-
-        private func surfaceBackground(cornerRadius: CGFloat) -> some View {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.78 : 1))
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .stroke(colors.divider, lineWidth: 1)
-                )
-        }
 
         /// Solid fills: neighbouring glass capsules inside the popover's glass container merge and blur their labels.
         private func chipBackground(isSelected: Bool) -> some View {
@@ -510,7 +473,6 @@
             }
 
             context.coordinator.textView = textView
-
             return scrollView
         }
 

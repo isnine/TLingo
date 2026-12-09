@@ -155,7 +155,7 @@ extension HomeView {
         HStack(spacing: 8) {
             Text(run.modelDisplayName)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .lineLimit(1)
 
             if run.evaluation?.isRecommended == true {
@@ -169,7 +169,7 @@ extension HomeView {
             case .failure:
                 Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
                     .font(.system(size: 12))
-                    .foregroundColor(run.status.isUnsupported ? colors.textPrimary : colors.error)
+                    .foregroundStyle(run.status.isUnsupported ? colors.textPrimary : colors.error)
             case .success:
                 EmptyView()
             }
@@ -212,7 +212,7 @@ extension HomeView {
         } label: {
             Image(systemName: "rectangle.split.1x2")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(isOn ? colors.onAccent : colors.textPrimary)
+                .foregroundStyle(isOn ? colors.onAccent : colors.textPrimary)
                 .frame(width: 28, height: 22)
                 .background {
                     if isOn {
@@ -264,7 +264,7 @@ extension HomeView {
         } label: {
             Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2")
                 .font(.system(size: 14))
-                .foregroundColor(isSpeaking ? colors.accent : colors.textPrimary)
+                .foregroundStyle(isSpeaking ? colors.accent : colors.textPrimary)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isSpeaking ? "Stop Speaking" : "Speak")
@@ -313,7 +313,7 @@ extension HomeView {
                     .font(.system(size: 11, weight: .semibold))
             }
             .font(.system(size: 14, weight: .medium))
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
             VStack(alignment: .leading, spacing: Self.collapsedResultsRowSpacing) {
                 #if os(iOS)
                     header
@@ -369,12 +369,12 @@ extension HomeView {
                 HStack(spacing: 4) {
                     Text(run.modelDisplayName)
                         .font(.system(size: Self.collapsedPreviewLabelFontSize, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                         .lineLimit(1)
                     if run.evaluation?.isRecommended == true {
                         Image(systemName: "sparkles")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .accessibilityLabel(Text("Best"))
                             .accessibilityIdentifier("home_recommended_badge")
                     }
@@ -393,7 +393,7 @@ extension HomeView {
                     }
                 }
                 .font(.system(size: Self.collapsedPreviewFontSize))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .lineLimit(lineLimit(run.id))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -432,7 +432,7 @@ extension HomeView {
                     #endif
                 }
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             }
             #if os(macOS)
             .menuStyle(.borderlessButton)
@@ -450,7 +450,7 @@ extension HomeView {
         HStack(spacing: 14) {
             Text("\(remainingModelCount) more models")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
 
             Spacer()
 
@@ -475,7 +475,7 @@ extension HomeView {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundColor(colors.textPrimary)
+        .foregroundStyle(colors.textPrimary)
         .accessibilityLabel("Collapse")
     }
 
@@ -562,13 +562,17 @@ extension HomeView {
     #endif
 
     #if os(macOS)
+        /// Built once: line limits are recomputed on every results layout pass.
+        @MainActor private static let collapsedPreviewFont = NSFont.systemFont(ofSize: collapsedPreviewFontSize)
+        @MainActor private static let collapsedPreviewLineHeight = NSLayoutManager().defaultLineHeight(for: collapsedPreviewFont)
+
         func collapsedPreviewLineLimits(
             for runs: [HomeViewModel.ModelRunViewState],
             previews: [String: AttributedString],
             viewportHeight: CGFloat
         ) -> [String: Int] {
-            let font = NSFont.systemFont(ofSize: Self.collapsedPreviewFontSize)
-            let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+            let font = Self.collapsedPreviewFont
+            let lineHeight = Self.collapsedPreviewLineHeight
             let textWidth = collapsedResultsSize.width - collapsedPreviewLabelWidth(for: runs)
                 - Self.collapsedPreviewColumnSpacing
             guard textWidth > 0, lineHeight > 0, flatResultsPanelHeight > 0, collapsedResultsSize.height > 0 else {
@@ -662,7 +666,7 @@ extension HomeView {
                 } label: {
                     Text(action.displayName)
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(isSelected ? colors.chipPrimaryText : colors.textPrimary)
+                        .foregroundStyle(isSelected ? colors.chipPrimaryText : colors.textPrimary)
                         .lineLimit(1)
                         .padding(.horizontal, TLingoSpacing.md)
                         .padding(.vertical, 10)
@@ -701,7 +705,7 @@ extension HomeView {
         Button(action: action) {
             Image(systemName: "ellipsis")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .frame(width: 40, height: 40)
                 .background {
                     Circle()
@@ -721,18 +725,16 @@ extension HomeView {
     var hintLabel: some View {
         Text(viewModel.placeholderHint)
             .font(.system(size: 14))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, 8)
     }
 
     var providerResultCardBackground: some View {
-        RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        return shape
             .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
+            .overlay(shape.stroke(colors.divider, lineWidth: 1))
     }
 
     var providerResultsSection: some View {
@@ -775,9 +777,10 @@ extension HomeView {
 
     func isSuccessfulRun(_ run: HomeViewModel.ModelRunViewState) -> Bool {
         if case .success = run.status {
-            return true
+            true
+        } else {
+            false
         }
-        return false
     }
 
     #if os(iOS)
@@ -815,11 +818,10 @@ extension HomeView {
         }
 
         var resultDetailSourceText: String {
-            let requestText = viewModel.currentRequestInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !requestText.isEmpty {
-                return viewModel.currentRequestInputText
-            }
-            return viewModel.inputText
+            let requestText = viewModel.currentRequestInputText
+            return requestText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? viewModel.inputText
+                : requestText
         }
     #endif
 
@@ -833,7 +835,7 @@ extension HomeView {
         case .idle, .running:
             EmptyView()
 
-        case let .streaming(_, start):
+        case let .streaming(_, start), let .streamingSentencePairs(_, start):
             HStack(spacing: 8) {
                 ProgressView()
                     .progressViewStyle(.circular)
@@ -841,53 +843,16 @@ extension HomeView {
                     .tint(colors.accent)
                 Text(run.modelDisplayName)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 AnimatedEllipsis()
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
-                Spacer()
-                liveTimer(start: start)
-            }
-
-        case let .streamingSentencePairs(_, start):
-            HStack(spacing: 8) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .controlSize(.small)
-                    .tint(colors.accent)
-                Text(run.modelDisplayName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
-                AnimatedEllipsis()
-                    .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Spacer()
                 liveTimer(start: start)
             }
 
         case let .success(result):
-            HStack(spacing: 12) {
-                // Status + Duration + Model Name + Info
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(colors.success)
-                        .font(.system(size: 14))
-
-                    if let duration = run.durationText {
-                        Text(duration)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(colors.textSecondary)
-                    }
-
-                    Text(run.modelDisplayName)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
-
-                    providerInfoButton(runID: runID)
-                }
-
-                Spacer()
-
+            cardStatusBar(for: run, icon: "checkmark.circle.fill", iconColor: colors.success) {
                 // Action buttons (only show here when no supplementalTexts, i.e., plain text mode)
                 if result.sentencePairs.isEmpty && result.supplementalTexts.isEmpty {
                     actionButtons(copyText: result.copyText, runID: runID)
@@ -895,32 +860,49 @@ extension HomeView {
             }
 
         case .failure:
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
-                        .foregroundColor(run.status.isUnsupported ? colors.textPrimary : colors.error)
-                        .font(.system(size: 14))
-
-                    if let duration = run.durationText {
-                        Text(duration)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(colors.textSecondary)
-                    }
-
-                    Text(run.modelDisplayName)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
-
-                    providerInfoButton(runID: runID)
-                }
-
-                Spacer()
-
+            let isUnsupported = run.status.isUnsupported
+            cardStatusBar(
+                for: run,
+                icon: isUnsupported ? "nosign" : "exclamationmark.triangle.fill",
+                iconColor: isUnsupported ? colors.textPrimary : colors.error
+            ) {
                 // Retry button (retry only this run)
-                if !run.status.isUnsupported {
+                if !isUnsupported {
                     retryButton(runID: runID)
                 }
             }
+        }
+    }
+
+    /// Status, duration, model name and info, then the trailing controls.
+    func cardStatusBar(
+        for run: HomeViewModel.ModelRunViewState,
+        icon: String,
+        iconColor: Color,
+        @ViewBuilder trailing: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .foregroundStyle(iconColor)
+                    .font(.system(size: 14))
+
+                if let duration = run.durationText {
+                    Text(duration)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(colors.textSecondary)
+                }
+
+                Text(run.modelDisplayName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(colors.textSecondary)
+
+                providerInfoButton(runID: run.id)
+            }
+
+            Spacer()
+
+            trailing()
         }
     }
 
@@ -942,7 +924,7 @@ extension HomeView {
                 }
             }
             .font(.system(size: 13, weight: .medium))
-            .foregroundColor(colors.accent)
+            .foregroundStyle(colors.accent)
         }
         .buttonStyle(.plain)
     }
@@ -961,12 +943,12 @@ extension HomeView {
         #if os(macOS)
             if let onResultReplace {
                 Button {
-                    copyToPasteboard(copyText)
+                    PasteboardHelper.copy(copyText)
                     onResultReplace(copyText)
                 } label: {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                 }
                 .buttonStyle(.plain)
                 .help("Replace")
@@ -975,14 +957,14 @@ extension HomeView {
         #elseif os(iOS)
             if let context, context.allowsReplacement {
                 Button {
-                    copyToPasteboard(copyText)
+                    PasteboardHelper.copy(copyText)
                     context.finish(translation: AttributedString(copyText))
                 } label: {
                     Label("Replace", systemImage: "arrow.left.arrow.right")
                         .font(.system(size: 13, weight: .medium))
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
             }
         #endif
     }
@@ -996,7 +978,7 @@ extension HomeView {
             } label: {
                 Image(systemName: isShowingDiff ? "eye.slash" : "eye")
                     .font(.system(size: 14))
-                    .foregroundColor(isShowingDiff ? colors.accent : colors.textPrimary)
+                    .foregroundStyle(isShowingDiff ? colors.accent : colors.textPrimary)
             }
             .buttonStyle(.plain)
             .help(isShowingDiff ? "Hide changes" : "Show changes")
@@ -1015,9 +997,10 @@ extension HomeView {
         } label: {
             Image(systemName: DeveloperMode.isEnabled ? "exclamationmark.circle" : "info.circle")
                 .font(.system(size: 14))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(DeveloperMode.isEnabled ? "Request Detail" : "Model")
         .popover(isPresented: providerInfoBinding(for: runID)) {
             if let run = viewModel.modelRuns.first(where: { $0.id == runID }) {
                 providerInfoPopover(for: run)
@@ -1041,7 +1024,7 @@ extension HomeView {
         VStack(alignment: .leading, spacing: 6) {
             Text(run.modelDisplayName)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             if let duration = run.durationText {
                 Text(
                     String(
@@ -1050,30 +1033,27 @@ extension HomeView {
                     )
                 )
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             }
             if let breakdown = run.status.latencyBreakdown {
                 Divider()
-                HStack(spacing: 4) {
-                    Text("Client → Azure:")
-                        .font(.system(size: 11))
-                        .foregroundColor(colors.textSecondary)
-                    Text(breakdown.clientToAzureText)
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundColor(colors.textPrimary)
-                }
-                HStack(spacing: 4) {
-                    Text("Azure → Model:")
-                        .font(.system(size: 11))
-                        .foregroundColor(colors.textSecondary)
-                    Text(breakdown.upstreamText)
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundColor(colors.textPrimary)
-                }
+                latencyRow("Client → Azure:", value: breakdown.clientToAzureText)
+                latencyRow("Azure → Model:", value: breakdown.upstreamText)
             }
         }
         .fixedSize()
         .padding(12)
+    }
+
+    private func latencyRow(_ title: LocalizedStringKey, value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(colors.textSecondary)
+            Text(value)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(colors.textPrimary)
+        }
     }
 
     func liveTimer(start: Date) -> some View {
@@ -1081,7 +1061,7 @@ extension HomeView {
             let elapsed = timeline.date.timeIntervalSince(start)
             Text(String(format: "%.0fs", elapsed))
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
     }
 
@@ -1099,11 +1079,11 @@ extension HomeView {
 
     func compactCopyButton(for text: String) -> some View {
         Button {
-            copyToPasteboard(text)
+            PasteboardHelper.copy(text)
         } label: {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 14))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
         }
         .buttonStyle(.plain)
     }
@@ -1120,7 +1100,7 @@ extension HomeView {
             } label: {
                 Image(systemName: "text.bubble")
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
             }
             .buttonStyle(.plain)
             .help("Continue conversation")
@@ -1165,11 +1145,11 @@ extension HomeView {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(pair.original)
                                 .font(fontLibrary.style.font(size: 14))
-                                .foregroundColor(colors.textSecondary)
+                                .foregroundStyle(colors.textSecondary)
                                 .textSelection(.enabled)
                             Text(pair.translation)
                                 .font(fontLibrary.style.font(size: 14))
-                                .foregroundColor(colors.textPrimary)
+                                .foregroundStyle(colors.textPrimary)
                                 .textSelection(.enabled)
                         }
                         .padding(.vertical, 8)
@@ -1235,10 +1215,10 @@ extension HomeView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(isUnsupported ? String(localized: "Not Supported") : String(localized: "Request Failed"))
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(isUnsupported ? colors.textSecondary : colors.error)
+                    .foregroundStyle(isUnsupported ? colors.textSecondary : colors.error)
                 Text(message)
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .textSelection(.enabled)
             }
         }
@@ -1269,10 +1249,6 @@ extension HomeView {
                 }
             }
         }
-    }
-
-    func copyToPasteboard(_ text: String) {
-        PasteboardHelper.copy(text)
     }
 
     @MainActor

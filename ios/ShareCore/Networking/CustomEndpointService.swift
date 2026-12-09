@@ -203,13 +203,12 @@ public final class CustomEndpointService: Sendable {
     }
 
     private static func attemptDescription(url: URL, statusCode: Int, body: Data) -> String {
-        let text = String(decoding: body.prefix(300), as: UTF8.self)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String(decoding: body.prefix(300), as: UTF8.self).whitespaceTrimmed
         return "GET \(url.absoluteString)\nHTTP \(statusCode)" + (text.isEmpty ? "" : "\n\(text)")
     }
 
     static func candidateBaseURLs(from endpoint: String) throws -> [URL] {
-        guard var components = URLComponents(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines)),
+        guard var components = URLComponents(string: endpoint.whitespaceTrimmed),
               let scheme = components.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
               components.host?.isEmpty == false
@@ -236,7 +235,7 @@ public final class CustomEndpointService: Sendable {
     static func chatModels(from data: Data) throws -> [CustomEndpointModel] {
         var seen = Set<String>()
         return try JSONDecoder().decode(ModelsPayload.self, from: data).data.compactMap { item in
-            let id = item.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            let id = item.id.whitespaceTrimmed
             let lowercasedID = id.lowercased()
             guard !id.isEmpty,
                   item.outputModalities?.contains("text") != false,
@@ -307,7 +306,7 @@ public final class CustomEndpointService: Sendable {
     }
 
     private static func applyToken(_ token: String, to request: inout URLRequest) {
-        let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = token.whitespaceTrimmed
         if !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

@@ -250,14 +250,11 @@
         }
 
         func teardown() {
-            if let observer = viewModelObserver {
+            for observer in [viewModelObserver, prepareCompletedObserver].compactMap({ $0 }) {
                 NotificationCenter.default.removeObserver(observer)
-                viewModelObserver = nil
             }
-            if let observer = prepareCompletedObserver {
-                NotificationCenter.default.removeObserver(observer)
-                prepareCompletedObserver = nil
-            }
+            viewModelObserver = nil
+            prepareCompletedObserver = nil
             window?.close()
             window = nil
             pendingViewModels.removeAll()

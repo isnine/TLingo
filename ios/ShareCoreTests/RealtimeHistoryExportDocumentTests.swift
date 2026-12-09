@@ -11,6 +11,11 @@ import Testing
 
 @Suite("RealtimeHistoryExportDocument")
 struct RealtimeHistoryExportDocumentTests {
+    private let segments = [
+        RealtimeHistorySegment(offset: 0.1, sourceText: "Hello.", translatedText: "Hola."),
+        RealtimeHistorySegment(offset: 0.35, sourceText: "Follow up.", translatedText: "Seguimiento."),
+    ]
+
     @Test("Exports markdown, merged audio, and LRC files per source")
     func exportsMarkdownMergedAudioAndLRCFiles() throws {
         let fixture = try makeSessionWithAudio()
@@ -18,76 +23,51 @@ struct RealtimeHistoryExportDocumentTests {
 
         let wrapper = try RealtimeHistoryExportDocument(session: fixture.session).makeFileWrapper()
         let rootFiles = try #require(wrapper.fileWrappers)
-        let transcript = try #require(rootFiles["transcript.md"]?.regularFileContents)
-        let markdown = try #require(String(data: transcript, encoding: .utf8))
+        let markdown = try text(of: rootFiles["transcript.md"])
         let audioFiles = try #require(rootFiles["audio"]?.fileWrappers)
-        let macAudio = try #require(audioFiles["mac-audio.m4a"]?.regularFileContents)
-        let microphoneAudio = try #require(audioFiles["microphone.m4a"]?.regularFileContents)
-        let macLRCData = try #require(audioFiles["mac-audio.lrc"]?.regularFileContents)
-        let microphoneLRCData = try #require(audioFiles["microphone.lrc"]?.regularFileContents)
-        let macLRC = try #require(String(data: macLRCData, encoding: .utf8))
-        let microphoneLRC = try #require(String(data: microphoneLRCData, encoding: .utf8))
-        let macFrameCount = try audioFrameCount(macAudio)
-        let microphoneFrameCount = try audioFrameCount(microphoneAudio)
+        let macFrameCount = try audioFrameCount(#require(audioFiles["mac-audio.m4a"]?.regularFileContents))
+        let microphoneFrameCount = try audioFrameCount(#require(audioFiles["microphone.m4a"]?.regularFileContents))
 
         #expect(audioFiles.count == 4)
         #expect(audioFiles["mac-audio"] == nil)
         #expect(audioFiles["microphone"] == nil)
         #expect(macFrameCount > microphoneFrameCount)
         #expect(microphoneFrameCount > 0)
-        #expect(macLRC == "[00:00.100]Hello.\nHola.\n\n[00:00.350]Follow up.\nSeguimiento.\n")
-        #expect(microphoneLRC == "[00:00.050]Mic hello.\nMic hola.\n")
-        #expect(markdown.contains("Hello."))
-        #expect(markdown.contains("Hola."))
-        #expect(markdown.contains("Follow up."))
-        #expect(markdown.contains("Seguimiento."))
-        #expect(!markdown.contains("Bilingual Transcript"))
-        #expect(!markdown.contains("## Audio"))
-        #expect(!markdown.contains("## Conversation"))
-        #expect(!markdown.contains("Request ID"))
+        #expect(try text(of: audioFiles["mac-audio.lrc"]) == "[00:00.100]Hello.\nHola.\n\n[00:00.350]Follow up.\nSeguimiento.\n")
+        #expect(try text(of: audioFiles["microphone.lrc"]) == "[00:00.050]Mic hello.\nMic hola.\n")
+        for expected in ["Hello.", "Hola.", "Follow up.", "Seguimiento."] {
+            #expect(markdown.contains(expected), "\(expected)")
+        }
+        for unexpected in ["Bilingual Transcript", "## Audio", "## Conversation", "Request ID"] {
+            #expect(!markdown.contains(unexpected), "\(unexpected)")
+        }
     }
 
     @Test("Fails when an audio file is missing")
     func failsWhenAudioFileIsMissing() throws {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000012")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 112),
+        let missing = RealtimeHistoryAudioSegment(
+            relativePath: "missing/segment.m4a",
+            offset: 0,
+            duration: 3,
+            byteCount: 3
+        )
+        let session = makeHistorySession(
+            requestID: fixtureID(12),
             duration: 12,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(offset: 0.1, sourceText: "Hello.", translatedText: "Hola."),
-                RealtimeHistorySegment(offset: 0.35, sourceText: "Follow up.", translatedText: "Seguimiento."),
-            ],
+            segments: segments,
             audioRecordings: [
                 RealtimeHistoryAudioRecording(
                     source: .macAudio,
                     directoryName: "missing",
                     sampleRate: 16000,
                     channelCount: 1,
-                    segments: [
-                        RealtimeHistoryAudioSegment(
-                            relativePath: "missing/segment.m4a",
-                            offset: 0,
-                            duration: 3,
-                            byteCount: 3
-                        ),
-                    ]
+                    segments: [missing]
                 ),
             ]
         )
 
-        do {
+        #expect(throws: RealtimeHistoryExportError.missingAudioFile("missing/segment.m4a")) {
             _ = try RealtimeHistoryExportDocument(session: session).makeFileWrapper()
-            Issue.record("Expected missing audio file error")
-        } catch let error as RealtimeHistoryExportError {
-            #expect(error == .missingAudioFile("missing/segment.m4a"))
-        } catch {
-            Issue.record("Unexpected error type: \(error)")
         }
     }
 
@@ -127,14 +107,9 @@ struct RealtimeHistoryExportDocumentTests {
                 ),
             ]
         )
-        let session = RealtimeHistorySession(
-            requestID: UUID(),
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 110),
+        let session = makeHistorySession(
             duration: 10,
             inputSource: "Mac Audio",
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
             modelID: first.translationProviderID,
             modelDisplayName: first.translationProviderDisplayName,
             segments: first.legacySegments,
@@ -145,8 +120,7 @@ struct RealtimeHistoryExportDocumentTests {
         let wrapper = try RealtimeHistoryExportDocument(session: session).makeFileWrapper()
         let rootFiles = try #require(wrapper.fileWrappers)
         let trackFiles = try #require(rootFiles["tracks"]?.fileWrappers)
-        let markdownData = try #require(rootFiles["transcript.md"]?.regularFileContents)
-        let markdown = try #require(String(data: markdownData, encoding: .utf8))
+        let markdown = try text(of: rootFiles["transcript.md"])
 
         #expect(trackFiles.count == 2)
         #expect(trackFiles.keys.contains { $0.contains("apple-speech-apple-translator") })
@@ -160,70 +134,53 @@ struct RealtimeHistoryExportDocumentTests {
         #expect(String(data: firstLRCData, encoding: .utf8)?.contains("[Speaker S01] Hello.") == true)
     }
 
+    private func text(of wrapper: FileWrapper?) throws -> String {
+        let data = try #require(wrapper?.regularFileContents)
+        return try #require(String(data: data, encoding: .utf8))
+    }
+
     private func makeSessionWithAudio() throws -> (session: RealtimeHistorySession, cleanup: () -> Void) {
         let requestID = UUID()
         let macDirectory = "\(requestID.uuidString)-macAudio"
         let microphoneDirectory = "\(requestID.uuidString)-microphone"
         let macURL = try #require(RealtimeHistoryAudioStorage.directoryURL(for: macDirectory))
         let microphoneURL = try #require(RealtimeHistoryAudioStorage.directoryURL(for: microphoneDirectory))
-        let macSegment1URL = macURL.appendingPathComponent("segment-0001.m4a")
-        let macSegment2URL = macURL.appendingPathComponent("segment-0002.m4a")
-        let microphoneSegmentURL = microphoneURL.appendingPathComponent("segment-0001.m4a")
         try FileManager.default.createDirectory(at: macURL, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: microphoneURL, withIntermediateDirectories: true)
-        try writeAudioSegment(to: macSegment1URL, frameCount: 4000)
-        try writeAudioSegment(to: macSegment2URL, frameCount: 4000)
-        try writeAudioSegment(to: microphoneSegmentURL, frameCount: 4000)
 
-        let session = RealtimeHistorySession(
+        func recording(
+            _ source: RealtimeHistoryAudioSource,
+            _ directory: String,
+            _ url: URL,
+            offsets: [TimeInterval]
+        ) throws -> RealtimeHistoryAudioRecording {
+            let audioSegments = try offsets.enumerated().map { index, offset in
+                let name = String(format: "segment-%04d.m4a", index + 1)
+                let fileURL = url.appendingPathComponent(name)
+                try writeAudioSegment(to: fileURL, frameCount: 4000)
+                return RealtimeHistoryAudioSegment(
+                    relativePath: "\(directory)/\(name)",
+                    offset: offset,
+                    duration: 0.25,
+                    byteCount: byteCount(at: fileURL)
+                )
+            }
+            return RealtimeHistoryAudioRecording(
+                source: source,
+                directoryName: directory,
+                sampleRate: 16000,
+                channelCount: 1,
+                segments: audioSegments
+            )
+        }
+
+        let session = try makeHistorySession(
             requestID: requestID,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 112),
             duration: 12,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(offset: 0.1, sourceText: "Hello.", translatedText: "Hola."),
-                RealtimeHistorySegment(offset: 0.35, sourceText: "Follow up.", translatedText: "Seguimiento."),
-            ],
+            segments: segments,
             audioRecordings: [
-                RealtimeHistoryAudioRecording(
-                    source: .macAudio,
-                    directoryName: macDirectory,
-                    sampleRate: 16000,
-                    channelCount: 1,
-                    segments: [
-                        RealtimeHistoryAudioSegment(
-                            relativePath: "\(macDirectory)/segment-0001.m4a",
-                            offset: 0,
-                            duration: 0.25,
-                            byteCount: byteCount(at: macSegment1URL)
-                        ),
-                        RealtimeHistoryAudioSegment(
-                            relativePath: "\(macDirectory)/segment-0002.m4a",
-                            offset: 0.25,
-                            duration: 0.25,
-                            byteCount: byteCount(at: macSegment2URL)
-                        ),
-                    ]
-                ),
-                RealtimeHistoryAudioRecording(
-                    source: .microphone,
-                    directoryName: microphoneDirectory,
-                    sampleRate: 16000,
-                    channelCount: 1,
-                    segments: [
-                        RealtimeHistoryAudioSegment(
-                            relativePath: "\(microphoneDirectory)/segment-0001.m4a",
-                            offset: 0,
-                            duration: 0.25,
-                            byteCount: byteCount(at: microphoneSegmentURL)
-                        ),
-                    ]
-                ),
+                recording(.macAudio, macDirectory, macURL, offsets: [0, 0.25]),
+                recording(.microphone, microphoneDirectory, microphoneURL, offsets: [0]),
             ],
             delayedTranscriptSegments: [
                 RealtimeHistoryTranscriptSegment(

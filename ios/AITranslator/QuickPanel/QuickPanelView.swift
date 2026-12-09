@@ -11,7 +11,6 @@
     import SwiftUI
 
     struct QuickPanelView: View {
-        @Environment(\.colorScheme) private var colorScheme
         @StateObject private var viewModel = HomeViewModel()
         @ObservedObject private var preferences = AppPreferences.shared
         @ObservedObject private var entitlement = Entitlement.shared
@@ -22,7 +21,7 @@
         @State private var submittedText: String?
         let onClose: () -> Void
 
-        private static let cornerRadius: CGFloat = 24
+        private static let panelShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         private static let resultsHeight: CGFloat = 420
         private static let maxActionShortcuts = 9
 
@@ -58,15 +57,9 @@
                 footer
             }
             .frame(width: QuickPanelController.width)
-            .background(
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                    .fill(colors.background)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            .background(Self.panelShape.fill(colors.background))
+            .overlay(Self.panelShape.stroke(colors.divider, lineWidth: 1))
+            .clipShape(Self.panelShape)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height

@@ -41,13 +41,7 @@
         ]
 
         deinit {
-            if let monitor = mouseDownMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = globalMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = localMonitor {
+            for monitor in [mouseDownMonitor, globalMonitor, localMonitor].compactMap({ $0 }) {
                 NSEvent.removeMonitor(monitor)
             }
             suppressTask?.cancel()
@@ -61,14 +55,7 @@
             mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
                 let screenPoint = NSEvent.mouseLocation
                 Task { @MainActor in
-                    guard let self else { return }
-                    self.pendingSelectionTask?.cancel()
-                    self.pendingSelectionTask = nil
-                    self.mouseDownPoint = screenPoint
-                    self.dragOrigin = !self.isSuppressed && !self.isFrontmostAppIgnored
-                        ? AccessibilityGrabber.dragOrigin(at: screenPoint)
-                        : nil
-                    self.onMouseDown?(screenPoint)
+                    self?.handleMouseDown(at: screenPoint, readsDragOrigin: true)
                 }
             }
 
@@ -90,15 +77,10 @@
                 let clickCount = event.clickCount
                 let isShiftClick = event.modifierFlags.contains(.shift)
                 Task { @MainActor in
-                    guard let self else { return }
                     if eventType == .leftMouseDown {
-                        self.pendingSelectionTask?.cancel()
-                        self.pendingSelectionTask = nil
-                        self.mouseDownPoint = screenPoint
-                        self.dragOrigin = nil
-                        self.onMouseDown?(screenPoint)
+                        self?.handleMouseDown(at: screenPoint, readsDragOrigin: false)
                     } else {
-                        self.handleMouseUp(at: screenPoint, clickCount: clickCount, isShiftClick: isShiftClick)
+                        self?.handleMouseUp(at: screenPoint, clickCount: clickCount, isShiftClick: isShiftClick)
                     }
                 }
                 return event
@@ -106,18 +88,12 @@
         }
 
         func stop() {
-            if let monitor = mouseDownMonitor {
+            for monitor in [mouseDownMonitor, globalMonitor, localMonitor].compactMap({ $0 }) {
                 NSEvent.removeMonitor(monitor)
-                mouseDownMonitor = nil
             }
-            if let monitor = globalMonitor {
-                NSEvent.removeMonitor(monitor)
-                globalMonitor = nil
-            }
-            if let monitor = localMonitor {
-                NSEvent.removeMonitor(monitor)
-                localMonitor = nil
-            }
+            mouseDownMonitor = nil
+            globalMonitor = nil
+            localMonitor = nil
             suppressTask?.cancel()
             suppressTask = nil
             pendingSelectionTask?.cancel()
@@ -138,23 +114,32 @@
             }
         }
 
+        /// Only global (other-app) presses read the drag origin; presses in TLingo's own windows never select.
+        private func handleMouseDown(at point: CGPoint, readsDragOrigin: Bool) {
+            pendingSelectionTask?.cancel()
+            pendingSelectionTask = nil
+            mouseDownPoint = point
+            dragOrigin = readsDragOrigin && !isSuppressed && !isFrontmostAppIgnored
+                ? AccessibilityGrabber.dragOrigin(at: point)
+                : nil
+            onMouseDown?(point)
+        }
+
         private func handleMouseUp(at point: CGPoint, clickCount: Int, isShiftClick: Bool) {
             pendingSelectionTask?.cancel()
             pendingSelectionTask = nil
             guard !isSuppressed, !isFrontmostAppIgnored else { return }
 
-            var dragDistance: CGFloat = 0
-            if let downPoint = mouseDownPoint {
+            let dragDistance = mouseDownPoint.map { downPoint -> CGFloat in
                 let dx = point.x - downPoint.x
                 let dy = point.y - downPoint.y
-                dragDistance = sqrt(dx * dx + dy * dy)
-            }
+                return sqrt(dx * dx + dy * dy)
+            } ?? 0
             mouseDownPoint = nil
             let origin = dragOrigin
             dragOrigin = nil
 
-            let wasDragOrMultiClick = clickCount >= 2 || dragDistance > 5
-            guard wasDragOrMultiClick || isShiftClick else { return }
+            guard clickCount >= 2 || dragDistance > 5 || isShiftClick else { return }
 
             pendingSelectionTask = Task { @MainActor [weak self] in
                 guard let self else { return }

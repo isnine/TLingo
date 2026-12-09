@@ -15,7 +15,6 @@ private struct DownloadLanguagesGuideContent {
 struct DownloadLanguagesGuideView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorScheme) private var colorScheme
 
     @ThemeColors private var colors: AppColorPalette
 
@@ -102,10 +101,10 @@ struct DownloadLanguagesGuideView: View {
                 Text("Open Settings")
                     .font(.system(size: 15, weight: .semibold))
             }
-            .foregroundColor(.white)
+            .foregroundStyle(colors.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(colors.accent)
+            .background(colors.accentFill)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -115,16 +114,16 @@ struct DownloadLanguagesGuideView: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 28))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .frame(width: 40)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                 Text(subtitle)
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
         }
     }
@@ -133,14 +132,14 @@ struct DownloadLanguagesGuideView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundStyle(colors.onAccent)
                 .frame(width: 24, height: 24)
-                .background(colors.accent)
+                .background(colors.accentFill)
                 .clipShape(Circle())
 
             Text(text)
                 .font(.system(size: 15))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

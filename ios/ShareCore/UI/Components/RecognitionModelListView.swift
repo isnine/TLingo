@@ -195,40 +195,28 @@ public struct RecognitionModelListView: View {
 
     /// Gemini Live recognizes and translates in one cloud model, replacing the local recognizer and translator.
     private var geminiLiveRow: some View {
-        Button {
-            selectGeminiLive()
-        } label: {
-            HStack(spacing: 6) {
-                Text(RealtimeTranslationProvider.geminiLiveTranslate.title)
-                    .foregroundStyle(Color.primary)
-                Image(systemName: "crown.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-                Spacer(minLength: 8)
-                if usesGeminiLive {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .disabled(isDisabled)
-        .accessibilityAddTraits(usesGeminiLive ? .isSelected : [])
+        cloudRow(
+            RealtimeTranslationProvider.geminiLiveTranslate.title,
+            isSelected: usesGeminiLive,
+            action: selectGeminiLive
+        )
     }
 
     private var geminiTranscribeRow: some View {
         let model = RecognitionModelDescriptor.geminiTranscribeLive
-        let isSelected = isSelected(model) && !usesGeminiLive
-        return Button {
+        return cloudRow(model.title, isSelected: isSelected(model) && !usesGeminiLive) {
             guard StoreManager.shared.isPremium else {
                 onPremiumRequired?()
                 return
             }
             use(model)
-        } label: {
+        }
+    }
+
+    private func cloudRow(_ title: String, isSelected: Bool, action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 6) {
-                Text(model.title)
+                Text(title)
                     .foregroundStyle(Color.primary)
                 Image(systemName: "crown.fill")
                     .font(.footnote)
@@ -320,14 +308,12 @@ public struct RecognitionModelListView: View {
         guard isAvailable(model) else { return }
         if isDownloading(model) {
             cancelDownload(model)
-        } else if !isCached(model) {
-            if hasDownloadError(model) {
-                download(model)
-            } else {
-                pendingDownload = model
-            }
-        } else {
+        } else if isCached(model) {
             use(model)
+        } else if hasDownloadError(model) {
+            download(model)
+        } else {
+            pendingDownload = model
         }
     }
 

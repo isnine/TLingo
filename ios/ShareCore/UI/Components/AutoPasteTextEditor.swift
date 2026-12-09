@@ -50,11 +50,7 @@ private let languageShortcutLogger = os.Logger(
             textView.isHorizontallyResizable = false
             textView.textContainer?.widthTracksTextView = true
             textView.string = text
-            textView.onPaste = onPaste
-            textView.onImagePaste = onImagePaste
-            textView.onSubmit = onSubmit
-            textView.onSwapLanguages = onSwapLanguages
-            textView.hidePlaceholderWhenFocused = hidePlaceholderWhenFocused
+            applyCallbacks(to: textView)
             textView.languageShortcutContext = "main"
             textView.placeholderAttributedString = makePlaceholderAttributedString()
 
@@ -83,26 +79,30 @@ private let languageShortcutLogger = os.Logger(
                 return
             }
 
-            context.coordinator.update(parent: self)
+            context.coordinator.parent = self
 
             // Overwriting during IME composition (e.g. Pinyin) discards the marked text.
             if !textView.hasMarkedText(), textView.string != text {
                 textView.string = text
             }
 
-            textView.onPaste = onPaste
-            textView.onImagePaste = onImagePaste
-            textView.onSubmit = onSubmit
-            textView.onSwapLanguages = onSwapLanguages
-            textView.hidePlaceholderWhenFocused = hidePlaceholderWhenFocused
+            applyCallbacks(to: textView)
             if textView.placeholderAttributedString?.string != placeholder {
                 textView.placeholderAttributedString = makePlaceholderAttributedString()
             }
             context.coordinator.reportContentHeight(for: textView)
         }
 
+        private func applyCallbacks(to textView: PastingTextView) {
+            textView.onPaste = onPaste
+            textView.onImagePaste = onImagePaste
+            textView.onSubmit = onSubmit
+            textView.onSwapLanguages = onSwapLanguages
+            textView.hidePlaceholderWhenFocused = hidePlaceholderWhenFocused
+        }
+
         final class Coordinator: NSObject, NSTextViewDelegate {
-            private var parent: AutoPasteTextEditor
+            var parent: AutoPasteTextEditor
             private var lastReportedContentHeight: CGFloat = 0
             private var eventMonitor: Any?
             weak var textView: PastingTextView?
@@ -126,13 +126,9 @@ private let languageShortcutLogger = os.Logger(
                 }
             }
 
-            func update(parent: AutoPasteTextEditor) {
-                self.parent = parent
-            }
-
             deinit {
-                if let monitor = eventMonitor {
-                    NSEvent.removeMonitor(monitor)
+                if let eventMonitor {
+                    NSEvent.removeMonitor(eventMonitor)
                 }
             }
 
@@ -282,8 +278,7 @@ private let languageShortcutLogger = os.Logger(
             // Fall through to text paste
             super.paste(sender)
             let current = string
-            let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
+            guard !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             onPaste?(current)
             needsDisplay = true
         }
@@ -326,14 +321,12 @@ private let languageShortcutLogger = os.Logger(
                 return
             }
 
-            let inset = textContainerInset
             let padding = textContainer?.lineFragmentPadding ?? 0
             // Draw placeholder at top-left (text cursor position), not vertically centered
-            let origin = CGPoint(
-                x: inset.width + padding,
-                y: inset.height
-            )
-            placeholder.draw(at: origin)
+            placeholder.draw(at: CGPoint(
+                x: textContainerInset.width + padding,
+                y: textContainerInset.height
+            ))
         }
 
         override func becomeFirstResponder() -> Bool {
@@ -379,10 +372,7 @@ private let languageShortcutLogger = os.Logger(
             textView.backgroundColor = .clear
             textView.textContainerInset = UIEdgeInsets(top: 8, left: 4, bottom: 8, right: 4)
             textView.text = text
-            textView.onPaste = onPaste
-            textView.onImagePaste = onImagePaste
-            textView.onSubmit = onSubmit
-            textView.onSwapLanguages = onSwapLanguages
+            applyCallbacks(to: textView)
             textView.languageShortcutContext = "main"
             textView.isScrollEnabled = true
             textView.alwaysBounceVertical = true
@@ -401,27 +391,27 @@ private let languageShortcutLogger = os.Logger(
         }
 
         func updateUIView(_ uiView: PastingTextView, context: Context) {
-            context.coordinator.update(parent: self)
+            context.coordinator.parent = self
             // Overwriting during IME composition (e.g. Pinyin) discards the marked text.
             if uiView.markedTextRange == nil, uiView.text != text {
                 uiView.text = text
             }
-            uiView.onPaste = onPaste
-            uiView.onImagePaste = onImagePaste
-            uiView.onSubmit = onSubmit
-            uiView.onSwapLanguages = onSwapLanguages
+            applyCallbacks(to: uiView)
             context.coordinator.reportContentHeight(for: uiView)
         }
 
+        private func applyCallbacks(to textView: PastingTextView) {
+            textView.onPaste = onPaste
+            textView.onImagePaste = onImagePaste
+            textView.onSubmit = onSubmit
+            textView.onSwapLanguages = onSwapLanguages
+        }
+
         final class Coordinator: NSObject, UITextViewDelegate {
-            private var parent: AutoPasteTextEditor
+            var parent: AutoPasteTextEditor
             private var lastReportedContentHeight: CGFloat = 0
 
             init(parent: AutoPasteTextEditor) {
-                self.parent = parent
-            }
-
-            func update(parent: AutoPasteTextEditor) {
                 self.parent = parent
             }
 
@@ -502,11 +492,11 @@ private let languageShortcutLogger = os.Logger(
             // Fall through to text paste
             super.paste(sender)
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                let current = self.text ?? ""
-                let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { return }
-                self.onPaste?(current)
+                guard let self,
+                      let current = text,
+                      !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                else { return }
+                onPaste?(current)
             }
         }
     }

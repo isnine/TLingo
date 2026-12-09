@@ -8,6 +8,7 @@ import SwiftUI
 
 struct VoiceRecordingView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var speechService = SpeechRecognitionService()
     let onComplete: (String) -> Void
     let onCancel: () -> Void
@@ -78,16 +79,16 @@ struct VoiceRecordingView: View {
         VStack(spacing: 24) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 44))
-                .foregroundColor(.green)
+                .foregroundStyle(colors.success)
 
             VStack(spacing: 8) {
                 Text("Here's what I heard:", comment: "Transcript confirmation header")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
 
                 Text(transcript)
                     .font(.system(size: 15))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
             }
@@ -99,7 +100,7 @@ struct VoiceRecordingView: View {
                 } label: {
                     Text("Re-record", comment: "Re-record voice")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 12)
                         .background(
@@ -113,7 +114,7 @@ struct VoiceRecordingView: View {
                 } label: {
                     Text("Continue", comment: "Confirm transcript and continue")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 12)
                         .background(
@@ -151,9 +152,9 @@ struct VoiceRecordingView: View {
                 Circle()
                     .fill(micButtonGradient)
                     .frame(width: 80, height: 80)
-                    .scaleEffect(speechService.state == .recording ? 1.1 : 1.0)
+                    .scaleEffect(speechService.state == .recording && !reduceMotion ? 1.1 : 1.0)
                     .animation(
-                        .easeInOut(duration: 0.8).repeatForever(autoreverses: true),
+                        reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true),
                         value: speechService.state == .recording
                     )
 
@@ -163,7 +164,7 @@ struct VoiceRecordingView: View {
                 } else {
                     Image(systemName: speechService.state == .recording ? "stop.fill" : "mic.fill")
                         .font(.system(size: 32))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                 }
             }
         }
@@ -174,7 +175,7 @@ struct VoiceRecordingView: View {
     private var micButtonGradient: LinearGradient {
         if speechService.state == .recording {
             LinearGradient(
-                colors: [.red, .orange],
+                colors: [colors.error, colors.error.opacity(0.8)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -213,7 +214,7 @@ struct VoiceRecordingView: View {
                 if let error = speechService.error {
                     Text(error.localizedDescription)
                         .font(.system(size: 14))
-                        .foregroundColor(colors.error)
+                        .foregroundStyle(colors.error)
                         .multilineTextAlignment(.center)
                 } else {
                     VStack(spacing: 12) {
@@ -224,7 +225,7 @@ struct VoiceRecordingView: View {
                             .font(.system(size: 13, weight: .medium))
                             .italic()
                             .multilineTextAlignment(.center)
-                            .foregroundColor(colors.textSecondary.opacity(0.6))
+                            .foregroundStyle(colors.textSecondary.opacity(0.6))
                         Text("Tap the mic to start", comment: "Voice recording idle hint")
                             .font(.system(size: 13))
                             .padding(.top, 4)
@@ -234,13 +235,13 @@ struct VoiceRecordingView: View {
                 EmptyView()
             }
         }
-        .foregroundColor(colors.textSecondary)
+        .foregroundStyle(colors.textSecondary)
     }
 
     private var guidanceLabel: some View {
         Text("Describe what you want the action to do — the more detail, the better.", comment: "Voice recording guidance")
             .font(.system(size: 13))
-            .foregroundColor(colors.textSecondary.opacity(0.7))
+            .foregroundStyle(colors.textSecondary.opacity(0.7))
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
     }
@@ -253,7 +254,7 @@ struct VoiceRecordingView: View {
             } label: {
                 Text("Cancel", comment: "Cancel voice recording")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)
                     .background(
@@ -270,7 +271,7 @@ struct VoiceRecordingView: View {
                 } label: {
                     Text("Done", comment: "Finish voice recording")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 12)
                         .background(

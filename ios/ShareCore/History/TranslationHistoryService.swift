@@ -159,13 +159,7 @@ public final class TranslationHistoryService {
             duration: duration
         ) : nil
 
-        // Try to find existing record for this request
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        if let existing = try persistentContext.fetch(descriptor).first {
+        if let existing = try Self.record(requestID: requestID, in: persistentContext) {
             if let newResult {
                 var results = try existing.decodedModelResults()
                 results.append(newResult)
@@ -187,12 +181,7 @@ public final class TranslationHistoryService {
             persistentContext.insert(record)
         }
 
-        do {
-            try persistentContext.save()
-        } catch {
-            persistentContext.rollback()
-            throw error
-        }
+        try Self.commit(persistentContext)
         logger.debug("Saved translation record for request \(requestID.uuidString.prefix(8), privacy: .public)")
         NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
     }
@@ -207,13 +196,7 @@ public final class TranslationHistoryService {
             duration: session.duration
         )
 
-        let requestID = session.requestID
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        if let existing = try persistentContext.fetch(descriptor).first {
+        if let existing = try Self.record(requestID: session.requestID, in: persistentContext) {
             let session = try Self.mergingRealtimeAutosave(session, into: existing.decodedRealtimeSession())
             existing.sourceText = session.sourceText
             existing.actionName = TranslationRecord.realtimeActionName
@@ -235,39 +218,58 @@ public final class TranslationHistoryService {
             persistentContext.insert(record)
         }
 
-        do {
-            try persistentContext.save()
-        } catch {
-            persistentContext.rollback()
-            throw error
-        }
+        try Self.commit(persistentContext)
         logger.debug("Saved realtime session for request \(session.requestID.uuidString.prefix(8), privacy: .public)")
         NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
     }
 
     public func updateRealtimeGeneratedTitle(requestID: UUID, title: String) throws {
+        try updateRealtimeSession(requestID: requestID) { $0.generatedTitle = title }
+    }
+
+    /// Applies `update` to the realtime session stored for `requestID`, then saves and notifies.
+    @discardableResult
+    private func updateRealtimeSession(
+        requestID: UUID,
+        _ update: (inout RealtimeHistorySession) -> Void
+    ) throws -> RealtimeHistorySession {
         guard let persistentContext else { throw TranslationHistoryPersistenceError.historyUnavailable }
-
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        guard let record = try persistentContext.fetch(descriptor).first,
+        guard let record = try Self.record(requestID: requestID, in: persistentContext),
               var session = record.realtimeSession
         else {
             throw TranslationHistoryPersistenceError.recordNotFound
         }
-
-        session.generatedTitle = title
+        update(&session)
         record.realtimeSession = session
+        try Self.commit(persistentContext)
+        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
+        return session
+    }
+
+    private static func record(requestID: UUID, in context: ModelContext) throws -> TranslationRecord? {
+        var descriptor = FetchDescriptor<TranslationRecord>(
+            predicate: #Predicate { $0.requestID == requestID }
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    private static func record(id: UUID, in context: ModelContext) throws -> TranslationRecord? {
+        var descriptor = FetchDescriptor<TranslationRecord>(
+            predicate: #Predicate { $0.id == id }
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// Saves `context`, rolling back its pending changes when the save fails.
+    private static func commit(_ context: ModelContext) throws {
         do {
-            try persistentContext.save()
+            try context.save()
         } catch {
-            persistentContext.rollback()
+            context.rollback()
             throw error
         }
-        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
     }
 
     static func mergingRealtimeAutosave(
@@ -300,21 +302,16 @@ public final class TranslationHistoryService {
             let extraCurrentOrder = current.audioRecordings.map(\.id).filter { !incomingRecordingOrder.contains($0) }
             merged.audioRecordings = (incomingRecordingOrder + extraCurrentOrder).compactMap { recordingsByID[$0] }
         }
-        if merged.delayedTranscriptSegments.isEmpty {
-            merged.delayedTranscriptSegments = current.delayedTranscriptSegments
+        func fillIfEmpty<Value: Collection>(_ value: inout Value, from fallback: Value) {
+            if value.isEmpty {
+                value = fallback
+            }
         }
-        if merged.delayedConversationItems.isEmpty {
-            merged.delayedConversationItems = current.delayedConversationItems
-        }
-        if merged.transcriptionModels.isEmpty {
-            merged.transcriptionModels = current.transcriptionModels
-        }
-        if merged.generatedTitle == nil {
-            merged.generatedTitle = current.generatedTitle
-        }
-        if merged.speakerNames.isEmpty {
-            merged.speakerNames = current.speakerNames
-        }
+        fillIfEmpty(&merged.delayedTranscriptSegments, from: current.delayedTranscriptSegments)
+        fillIfEmpty(&merged.delayedConversationItems, from: current.delayedConversationItems)
+        fillIfEmpty(&merged.transcriptionModels, from: current.transcriptionModels)
+        merged.generatedTitle = merged.generatedTitle ?? current.generatedTitle
+        fillIfEmpty(&merged.speakerNames, from: current.speakerNames)
 
         var mergedTracksByID = Dictionary(uniqueKeysWithValues: current.tracks.map { ($0.id, $0) })
         for incomingTrack in merged.tracks {
@@ -330,41 +327,16 @@ public final class TranslationHistoryService {
         let incomingOrder = merged.tracks.map(\.id)
         let preservedOrder = current.tracks.map(\.id).filter { !incomingOrder.contains($0) }
         merged.tracks = (incomingOrder + preservedOrder).compactMap { mergedTracksByID[$0] }
-        if merged.primaryTrackID == nil {
-            merged.primaryTrackID = current.primaryTrackID
-        }
+        merged.primaryTrackID = merged.primaryTrackID ?? current.primaryTrackID
         return merged
     }
 
     public func saveMicrophonePostProcessing(
         _ processedSession: RealtimeHistorySession
     ) throws -> RealtimeHistorySession {
-        guard let persistentContext else { throw TranslationHistoryPersistenceError.historyUnavailable }
-        let requestID = processedSession.requestID
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        guard let record = try persistentContext.fetch(descriptor).first,
-              let currentSession = record.realtimeSession
-        else {
-            throw TranslationHistoryPersistenceError.recordNotFound
+        try updateRealtimeSession(requestID: processedSession.requestID) {
+            $0 = RealtimeHistoryAudioPostProcessor.mergingMicrophonePostProcessing(processedSession, into: $0)
         }
-
-        let mergedSession = RealtimeHistoryAudioPostProcessor.mergingMicrophonePostProcessing(
-            processedSession,
-            into: currentSession
-        )
-        record.realtimeSession = mergedSession
-        do {
-            try persistentContext.save()
-        } catch {
-            persistentContext.rollback()
-            throw error
-        }
-        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
-        return mergedSession
     }
 
     public func saveAnnotation(
@@ -373,15 +345,10 @@ public final class TranslationHistoryService {
         markdown: String
     ) throws {
         guard let persistentContext else { throw TranslationHistoryAnnotationError.recordNotFound }
-        let trimmedMarkdown = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedMarkdown = markdown.whitespaceTrimmed
         guard !trimmedMarkdown.isEmpty else { throw TranslationHistoryAnnotationError.emptyMarkdown }
 
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.id == recordID }
-        )
-        descriptor.fetchLimit = 1
-
-        guard let record = try persistentContext.fetch(descriptor).first else {
+        guard let record = try Self.record(id: recordID, in: persistentContext) else {
             throw TranslationHistoryAnnotationError.recordNotFound
         }
         guard record.annotationTargetIDs.contains(targetID) else {
@@ -393,24 +360,19 @@ public final class TranslationHistoryService {
         record.historyAnnotations = annotations
 
         do {
-            try persistentContext.save()
-            NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
+            try Self.commit(persistentContext)
         } catch {
-            persistentContext.rollback()
             logger.error("Annotation save failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
+        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
     }
 
     // MARK: - Fetch
 
     public func fetchRecord(id: UUID) -> TranslationRecord? {
         guard let persistentContext else { return nil }
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.id == id }
-        )
-        descriptor.fetchLimit = 1
-        return try? persistentContext.fetch(descriptor).first
+        return try? Self.record(id: id, in: persistentContext)
     }
 
     public func fetchAll() -> [TranslationRecord] {
@@ -452,13 +414,8 @@ public final class TranslationHistoryService {
     @discardableResult
     public func delete(_ record: TranslationRecord) -> Bool {
         guard let persistentContext else { return false }
-        let recordID = record.id
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.id == recordID }
-        )
-        descriptor.fetchLimit = 1
         do {
-            guard let found = try persistentContext.fetch(descriptor).first else { return false }
+            guard let found = try Self.record(id: record.id, in: persistentContext) else { return false }
             guard found.requestID != activeRealtimeRequestID else {
                 logger.info("Skipped deleting active realtime session")
                 return false
@@ -518,25 +475,13 @@ public final class TranslationHistoryService {
         #if os(macOS)
             // Use Application Support on macOS to avoid the "Access Data from Other Apps"
             // permission dialog that App Group containers trigger.
-            guard let appSupport = FileManager.default.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask
-            ).first else {
-                return nil
-            }
-            return appSupport
-                .appendingPathComponent("History", isDirectory: true)
-                .appendingPathComponent("TranslationHistory.store")
+            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         #else
-            guard let groupContainer = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: appGroupIdentifier
-            ) else {
-                return nil
-            }
-            return groupContainer
-                .appendingPathComponent("History", isDirectory: true)
-                .appendingPathComponent("TranslationHistory.store")
+            let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
         #endif
+        return base?
+            .appendingPathComponent("History", isDirectory: true)
+            .appendingPathComponent("TranslationHistory.store")
     }
 }
 
@@ -547,70 +492,29 @@ extension TranslationHistoryService {
         requestID: UUID,
         names: [String: String]
     ) throws -> RealtimeHistorySession {
-        guard let persistentContext else { throw TranslationHistoryPersistenceError.historyUnavailable }
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        guard let record = try persistentContext.fetch(descriptor).first,
-              var session = record.realtimeSession
-        else {
-            throw TranslationHistoryPersistenceError.recordNotFound
+        try updateRealtimeSession(requestID: requestID) { session in
+            session.speakerNames = names.filter { !$0.value.whitespaceTrimmed.isEmpty }
         }
-
-        session.speakerNames = names.filter {
-            !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        record.realtimeSession = session
-        do {
-            try persistentContext.save()
-        } catch {
-            persistentContext.rollback()
-            throw error
-        }
-        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
-        return session
     }
 
     public func saveRealtimeTrack(
         requestID: UUID,
         track incomingTrack: RealtimeHistoryTrack
     ) throws -> RealtimeHistorySession {
-        guard let persistentContext else { throw TranslationHistoryPersistenceError.historyUnavailable }
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.requestID == requestID }
-        )
-        descriptor.fetchLimit = 1
-
-        guard let record = try persistentContext.fetch(descriptor).first,
-              var session = record.realtimeSession
-        else {
-            throw TranslationHistoryPersistenceError.recordNotFound
+        try updateRealtimeSession(requestID: requestID) { session in
+            var track = incomingTrack
+            if let index = session.tracks.firstIndex(where: { existing in
+                existing.id == track.id ||
+                    existing.audioSource == track.audioSource &&
+                    existing.recognitionModelID == track.recognitionModelID &&
+                    existing.translationProviderID == track.translationProviderID
+            }) {
+                track.id = session.tracks[index].id
+                session.tracks[index] = track
+            } else {
+                session.tracks.append(track)
+            }
         }
-
-        var track = incomingTrack
-        if let index = session.tracks.firstIndex(where: { existing in
-            existing.id == track.id ||
-                existing.audioSource == track.audioSource &&
-                existing.recognitionModelID == track.recognitionModelID &&
-                existing.translationProviderID == track.translationProviderID
-        }) {
-            track.id = session.tracks[index].id
-            session.tracks[index] = track
-        } else {
-            session.tracks.append(track)
-        }
-
-        record.realtimeSession = session
-        do {
-            try persistentContext.save()
-        } catch {
-            persistentContext.rollback()
-            throw error
-        }
-        NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
-        return session
     }
 
     static func openCurrentStore<Store>(

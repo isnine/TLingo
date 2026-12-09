@@ -67,6 +67,73 @@
         }
     }
 
+    /// "IPHONE · IPAD · MAC" capsule at the top of the Pro offer pages.
+    struct DeviceFamilyChip: View {
+        @Environment(\.colorScheme) private var colorScheme
+
+        var body: some View {
+            let isDark = colorScheme == .dark
+            let paper = OnboardingPaperPalette(colorScheme: colorScheme)
+            Text(verbatim: "IPHONE · IPAD · MAC")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(paper.subtitle)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule().fill(
+                        isDark
+                            ? Color.white.opacity(0.07)
+                            : paper.paper.opacity(0.85)
+                    )
+                )
+                .overlay(
+                    Capsule().stroke(
+                        OnboardingPaperPalette.rule.opacity(isDark ? 0.25 : 0.45),
+                        lineWidth: 1
+                    )
+                )
+        }
+    }
+
+    /// Title and SF Symbol for a Pro feature id from `OnboardingFeaturesService`; nil for ids this build doesn't show.
+    func proFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
+        switch id {
+        case "live_speech": ("Live speech translation", "mic")
+        case "unlimited_translations": ("Unlimited translations", "text.alignleft")
+        case "premium_models": ("Premium AI models", "sparkles")
+        default: nil
+        }
+    }
+
+    /// One Pro benefit on a receipt: accent symbol, title and the models it covers.
+    struct ProFeatureRow: View {
+        let symbol: String
+        let title: LocalizedStringKey
+        let models: [String]
+
+        var body: some View {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(OnboardingPaperPalette.accent)
+                    .frame(width: 20, alignment: .center)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(OnboardingPaperPalette.ink)
+                    if !models.isEmpty {
+                        Text(verbatim: models.joined(separator: " · "))
+                            .font(.system(size: 11))
+                            .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Receipt
 
     /// Paper with scalloped tear-off edges, like a till receipt.

@@ -33,7 +33,7 @@ public struct RealtimeHistoryExportDocument: FileDocument {
     func makeFileWrapper() throws -> FileWrapper {
         let audioWrappers = try audioDirectoryWrappers()
         var wrappers = [
-            "transcript.md": FileWrapper(regularFileWithContents: markdownData()),
+            "transcript.md": FileWrapper(regularFileWithContents: Data(markdown().utf8)),
             "audio": FileWrapper(directoryWithFileWrappers: audioWrappers),
         ]
         let trackWrappers = trackDirectoryWrappers()
@@ -47,14 +47,13 @@ public struct RealtimeHistoryExportDocument: FileDocument {
         var wrappers: [String: FileWrapper] = [:]
         for recording in session.audioRecordings.filter(\.hasPlayableAudio) {
             let data = try mergedAudioData(for: recording)
-            if !data.isEmpty {
-                wrappers[recording.source.exportAudioFilename(format: recording.format)] = FileWrapper(
-                    regularFileWithContents: data
-                )
-                let lrcData = lrcData(for: recording.source)
-                if !lrcData.isEmpty {
-                    wrappers[recording.source.exportLRCFilename] = FileWrapper(regularFileWithContents: lrcData)
-                }
+            guard !data.isEmpty else { continue }
+            wrappers[recording.source.exportAudioFilename(format: recording.format)] = FileWrapper(
+                regularFileWithContents: data
+            )
+            let lrc = lrcText(for: recording.source)
+            if !lrc.isEmpty {
+                wrappers[recording.source.exportLRCFilename] = FileWrapper(regularFileWithContents: Data(lrc.utf8))
             }
         }
         return wrappers
@@ -109,18 +108,10 @@ public struct RealtimeHistoryExportDocument: FileDocument {
         }
     }
 
-    private func markdownData() -> Data {
-        Data(markdown().utf8)
-    }
-
-    private func lrcData(for source: RealtimeHistoryAudioSource) -> Data {
-        Data(lrcText(for: source).utf8)
-    }
-
     private func lrcText(for source: RealtimeHistoryAudioSource) -> String {
         let blocks = lrcItems(for: source).compactMap { item -> String? in
-            let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let translatedText = item.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = item.text.whitespaceTrimmed
+            let translatedText = item.translatedText.whitespaceTrimmed
             guard !text.isEmpty || !translatedText.isEmpty else { return nil }
             let firstLine = "[\(Self.lrcTimestamp(for: item.offset))]\(text.isEmpty ? translatedText : text)"
             let lines = translatedText.isEmpty || text.isEmpty ? [firstLine] : [firstLine, translatedText]
@@ -133,13 +124,13 @@ public struct RealtimeHistoryExportDocument: FileDocument {
     private func lrcItems(for source: RealtimeHistoryAudioSource) -> [RealtimeHistoryConversationItem] {
         let delayedSegments = session.delayedTranscriptSegments.filter { $0.source == source }
         if !delayedSegments.isEmpty {
-            return delayedSegments.map { segment in
+            return delayedSegments.map {
                 RealtimeHistoryConversationItem(
-                    id: segment.id,
-                    source: segment.source,
-                    offset: segment.offset,
-                    text: segment.text,
-                    translatedText: segment.translatedText
+                    id: $0.id,
+                    source: $0.source,
+                    offset: $0.offset,
+                    text: $0.text,
+                    translatedText: $0.translatedText
                 )
             }
             .sorted { $0.offset < $1.offset }
@@ -150,21 +141,17 @@ public struct RealtimeHistoryExportDocument: FileDocument {
             return delayedItems.sorted { $0.offset < $1.offset }
         }
 
-        guard source == primaryAudioSource else { return [] }
-        return session.segments.map { segment in
+        guard source == session.primaryAudioSource else { return [] }
+        return session.segments.map {
             RealtimeHistoryConversationItem(
-                id: segment.id,
+                id: $0.id,
                 source: source,
-                offset: segment.offset,
-                text: segment.sourceText,
-                translatedText: segment.translatedText
+                offset: $0.offset,
+                text: $0.sourceText,
+                translatedText: $0.translatedText
             )
         }
         .sorted { $0.offset < $1.offset }
-    }
-
-    private var primaryAudioSource: RealtimeHistoryAudioSource {
-        session.primaryAudioSource
     }
 
     private func markdown() -> String {
@@ -179,32 +166,18 @@ public struct RealtimeHistoryExportDocument: FileDocument {
                 for segment in track.segments.sorted(by: { $0.offset < $1.offset }) {
                     let time = "\(segment.offsetLabel)-\(segment.endOffset.clockLabel)"
                     let speaker = segment.speakerID.map { " · Speaker \($0)" } ?? ""
-                    lines.append("### \(time)\(speaker)")
-                    lines.append("")
-                    if !segment.sourceText.isEmpty {
-                        lines.append(segment.sourceText)
-                        lines.append("")
-                    }
-                    if !segment.translatedText.isEmpty {
-                        lines.append(segment.translatedText)
-                        lines.append("")
+                    lines += ["### \(time)\(speaker)", ""]
+                    for text in [segment.sourceText, segment.translatedText] where !text.isEmpty {
+                        lines += [text, ""]
                     }
                 }
                 return lines
             }
         }
 
-        var lines: [String] = []
-
-        for segment in session.segments.sorted(by: { $0.offset < $1.offset }) {
-            lines.append("### \(segment.offsetLabel)")
-            lines.append("")
-            lines.append(segment.sourceText)
-            lines.append("")
-            lines.append(segment.translatedText)
-            lines.append("")
+        return session.segments.sorted(by: { $0.offset < $1.offset }).flatMap {
+            ["### \($0.offsetLabel)", "", $0.sourceText, "", $0.translatedText, ""]
         }
-        return lines
     }
 
     private func trackDirectoryWrappers() -> [String: FileWrapper] {
@@ -222,8 +195,8 @@ public struct RealtimeHistoryExportDocument: FileDocument {
 
     private func trackLRCText(_ track: RealtimeHistoryTrack) -> String {
         let blocks = track.segments.sorted(by: { $0.offset < $1.offset }).compactMap { segment -> String? in
-            let source = segment.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let translation = segment.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let source = segment.sourceText.whitespaceTrimmed
+            let translation = segment.translatedText.whitespaceTrimmed
             guard !source.isEmpty || !translation.isEmpty else { return nil }
             let timestamp = "[\(Self.lrcTimestamp(for: segment.offset))]"
             let speaker = segment.speakerID.map { "[Speaker \($0)] " } ?? ""

@@ -70,7 +70,7 @@
                     title: Text(permissionTitle(for: missingPermissionKind)),
                     message: Text(permissionMessage(for: missingPermissionKind)),
                     action: RealtimeNotice.Action(
-                        title: permissionButtonTitle(for: missingPermissionKind),
+                        title: "Set Up",
                         systemImage: "gearshape",
                         perform: handleMissingPermission
                     )
@@ -111,15 +111,11 @@
             default:
                 break
             }
-
             let needsSpeechRecognitionPermission = store.laneConfigurations.contains {
                 $0.recognitionModel.runtime == .appleSpeech
             }
-            if needsSpeechRecognitionPermission, !permissionManager.speechRecognition.isGranted {
-                return .speechRecognition
-            }
-
-            return nil
+            guard needsSpeechRecognitionPermission, !permissionManager.speechRecognition.isGranted else { return nil }
+            return .speechRecognition
         }
 
         private var setupRequirement: RealtimeSetupPromptRequirement {
@@ -143,51 +139,35 @@
 
         private func permissionTitle(for kind: RealtimePermissionKind) -> LocalizedStringKey {
             switch kind {
-            case .speechRecognition:
-                return "Speech Recognition Permission Required"
-            case .microphone:
-                return "Microphone Permission Required"
-            case .screenAndSystemAudio:
-                return "Screen & System Audio Recording Required"
+            case .speechRecognition: "Speech Recognition Permission Required"
+            case .microphone: "Microphone Permission Required"
+            case .screenAndSystemAudio: "Screen & System Audio Recording Required"
             }
-        }
-
-        private func permissionButtonTitle(for _: RealtimePermissionKind) -> LocalizedStringKey {
-            "Set Up"
         }
 
         private func permissionMessage(for kind: RealtimePermissionKind) -> LocalizedStringKey {
             switch kind {
-            case .speechRecognition:
-                return "Realtime captions need Speech Recognition access to transcribe audio."
-            case .microphone:
-                return "Microphone input needs microphone access before realtime captions can start."
+            case .speechRecognition: "Realtime captions need Speech Recognition access to transcribe audio."
+            case .microphone: "Microphone input needs microphone access before realtime captions can start."
             case .screenAndSystemAudio:
-                return "Mac Audio needs Screen & System Audio Recording access. Look for TLingo in the list."
+                "Mac Audio needs Screen & System Audio Recording access. Look for TLingo in the list."
             }
         }
 
         private func permissionSystemImage(for kind: RealtimePermissionKind) -> String {
             switch kind {
-            case .speechRecognition:
-                return "captions.bubble"
-            case .microphone:
-                return "mic.fill"
-            case .screenAndSystemAudio:
-                return "display.and.arrow.down"
+            case .speechRecognition: "captions.bubble"
+            case .microphone: "mic.fill"
+            case .screenAndSystemAudio: "display.and.arrow.down"
             }
         }
 
         private func startBlockerSystemImage(for blocker: RealtimeStartBlocker) -> String {
             switch blocker {
-            case .importedAudioRequired:
-                return "waveform.badge.plus"
-            case .memoryPressure, .tooManyLocalRecognitionModels:
-                return "memorychip"
-            case .missingLanguageSelection:
-                return "globe"
-            default:
-                return "exclamationmark.triangle.fill"
+            case .importedAudioRequired: "waveform.badge.plus"
+            case .memoryPressure, .tooManyLocalRecognitionModels: "memorychip"
+            case .missingLanguageSelection: "globe"
+            default: "exclamationmark.triangle.fill"
             }
         }
 
@@ -212,24 +192,8 @@
         let systemImage: String
         let title: Text
         let message: Text
-        let progress: Double?
+        var progress: Double?
         let action: Action?
-
-        init(
-            id: String,
-            systemImage: String,
-            title: Text,
-            message: Text,
-            progress: Double? = nil,
-            action: Action?
-        ) {
-            self.id = id
-            self.systemImage = systemImage
-            self.title = title
-            self.message = message
-            self.progress = progress
-            self.action = action
-        }
     }
 
     /// Shared inline notice for realtime setup, permission, and start-blocker states.
@@ -282,9 +246,7 @@
             .padding(.vertical, 10)
             .tlingoGlassSurface(
                 cornerRadius: 12,
-                tint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10),
-                fallbackTint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10),
-                fallbackStroke: Color.orange.opacity(0.28)
+                tint: Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.10)
             )
         }
     }

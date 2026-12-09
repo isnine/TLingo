@@ -3,7 +3,6 @@ import SwiftUI
 
 /// Displays system context, user bubbles, and transparent assistant responses.
 public struct MessageBubbleView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var ttsService = TTSPreviewService.shared
     @State private var isSystemExpanded: Bool = false
 
@@ -35,7 +34,7 @@ public struct MessageBubbleView: View {
     private var systemBubble: some View {
         Text(message.content)
             .font(.system(size: 12))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .lineLimit(isSystemExpanded ? nil : 1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,7 +93,7 @@ public struct MessageBubbleView: View {
                         } label: {
                             Image(systemName: isSpeakingThis ? "stop.fill" : "speaker.wave.2.fill")
                                 .font(.system(size: 11))
-                                .foregroundColor(isSpeakingThis ? colors.error : colors.textSecondary)
+                                .foregroundStyle(isSpeakingThis ? colors.error : colors.textSecondary)
                         }
                         .buttonStyle(.plain)
                         .help(isSpeakingThis ? "Stop Speaking" : "Speak")
@@ -105,7 +104,7 @@ public struct MessageBubbleView: View {
                         } label: {
                             Image(systemName: "doc.on.doc")
                                 .font(.system(size: 11))
-                                .foregroundColor(colors.textSecondary)
+                                .foregroundStyle(colors.textSecondary)
                         }
                         .buttonStyle(.plain)
                         .help("Copy")
@@ -121,7 +120,6 @@ public struct MessageBubbleView: View {
 
 /// Streaming assistant text rendered on the conversation background.
 public struct StreamingBubbleView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var fontLibrary = ResultFontLibrary.shared
 
     let reasoningText: String
@@ -180,7 +178,6 @@ public struct StreamingBubbleView: View {
 }
 
 private struct ThinkingDisclosureView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isExpanded: Bool
 
     let text: String
@@ -249,6 +246,7 @@ private struct ThinkingDisclosureView: View {
 private struct StreamingIndicator: View {
     let colors: AppColorPalette
     @State private var opacity: Double = 0.3
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
@@ -256,6 +254,10 @@ private struct StreamingIndicator: View {
             .frame(width: 6, height: 6)
             .opacity(opacity)
             .onAppear {
+                guard !reduceMotion else {
+                    opacity = 1
+                    return
+                }
                 withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) {
                     opacity = 1.0
                 }

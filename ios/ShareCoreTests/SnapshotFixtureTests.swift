@@ -26,13 +26,12 @@ struct SnapshotFixtureTests {
     func multiModelTranslationUsesSupportedServicesAndModelFamilies() {
         let displayNames = SnapshotFixtureData.resultModels(for: .multiModelTranslation).map(\.displayName)
 
-        #expect(displayNames.contains("Apple Translate"))
-        #expect(displayNames.contains("Microsoft Translate"))
-        #expect(displayNames.contains("GPT-5.4"))
-        #expect(displayNames.contains("DeepSeek V4 Pro"))
-        #expect(displayNames.contains("Kimi K2.6"))
-        #expect(!displayNames.contains { $0.localizedCaseInsensitiveContains("Claude") })
-        #expect(!displayNames.contains { $0.localizedCaseInsensitiveContains("Gemini") })
+        for name in ["Apple Translate", "Microsoft Translate", "GPT-5.4", "DeepSeek V4 Pro", "Kimi K2.6"] {
+            #expect(displayNames.contains(name), "\(name)")
+        }
+        for family in ["Claude", "Gemini"] {
+            #expect(!displayNames.contains { $0.localizedCaseInsensitiveContains(family) }, "\(family)")
+        }
     }
 
     @Test("Snapshot translation catalog is complete")
@@ -40,9 +39,9 @@ struct SnapshotFixtureTests {
         try SnapshotLocaleCatalog.validate()
 
         #expect(SnapshotLocaleCatalog.supportedIDs.count == 19)
-        #expect(SnapshotLocaleCatalog.sourceText.contains("iPhone, iPad, and Mac"))
-        #expect(SnapshotLocaleCatalog.sourceText.contains("multiple AI models"))
-        #expect(SnapshotLocaleCatalog.sourceText.contains("real-time bilingual voice captions"))
+        for phrase in ["iPhone, iPad, and Mac", "multiple AI models", "real-time bilingual voice captions"] {
+            #expect(SnapshotLocaleCatalog.sourceText.contains(phrase), "\(phrase)")
+        }
         #expect(SnapshotLocaleCatalog.grammarSourceText.contains("Our team are preparing"))
         #expect(SnapshotLocaleCatalog.grammarCorrectedText.contains("Our team is preparing"))
     }
@@ -50,50 +49,32 @@ struct SnapshotFixtureTests {
     @Test("Each snapshot model has a distinct Simplified Chinese translation")
     func simplifiedChineseTranslationsAreDistinct() {
         let locale = SnapshotLocaleCatalog.configuration(for: "zh-Hans")
-        let translations = SnapshotFixtureData.resultModels(for: .multiModelTranslation).map {
-            locale.translation(for: $0.id)
-        }
-        let extensionTranslations = SnapshotFixtureData.resultModels(for: .multiModelTranslation).map {
-            locale.translation(for: $0.id, extensionPreview: true)
-        }
+        let models = SnapshotFixtureData.resultModels(for: .multiModelTranslation)
+        let translations = models.map { locale.translation(for: $0.id) }
+        let extensionTranslations = models.map { locale.translation(for: $0.id, extensionPreview: true) }
 
         #expect(translations.count == 5)
         #expect(Set(translations).count == translations.count)
-        #expect(translations.allSatisfy {
-            $0.contains("TLingo")
-                && $0.contains("iPhone")
-                && $0.contains("iPad")
-                && $0.contains("Mac")
-                && (
-                    $0.contains("多个 AI 模型")
-                        || $0.contains("多种 AI 模型")
-                        || $0.contains("多模型")
-                )
+        #expect(translations.allSatisfy { translation in
+            ["TLingo", "iPhone", "iPad", "Mac"].allSatisfy { translation.contains($0) }
+                && ["多个 AI 模型", "多种 AI 模型", "多模型"].contains { translation.contains($0) }
         })
         #expect(locale.sourceText.contains("multiple AI models"))
         #expect(locale.extensionSourceText.contains("local offline recognition"))
         #expect(Set(extensionTranslations).count == extensionTranslations.count)
-        #expect(extensionTranslations.allSatisfy {
-            $0.contains("TLingo")
-                && $0.contains("本地离线识别")
-                && $0.contains("语音识别")
-                && $0.contains("实时双语字幕")
+        #expect(extensionTranslations.allSatisfy { translation in
+            ["TLingo", "本地离线识别", "语音识别", "实时双语字幕"].allSatisfy { translation.contains($0) }
         })
     }
 
-    @Test("Offline translation fixture only shows Apple Translate result")
+    @Test("Offline translation fixture only shows Apple Translate with explicit source and target language controls")
     func offlineTranslationOnlyShowsAppleTranslateResult() {
         let modelIDs = SnapshotFixtureData.resultModels(for: .offlineAppleTranslation).map(\.id)
 
         #expect(modelIDs == [ModelConfig.appleTranslateID])
-    }
-
-    @Test("Offline translation fixture shows explicit source and target language controls")
-    func offlineTranslationUsesExplicitLanguageControls() {
         let dependencies = PromptSubstitution.languageDependencies(
             in: SnapshotFixtureData.translatePrompt(for: .offlineAppleTranslation)
         )
-
         #expect(dependencies.usesSourceLanguage)
         #expect(dependencies.usesTargetLanguage)
     }

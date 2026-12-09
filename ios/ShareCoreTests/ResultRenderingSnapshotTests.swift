@@ -76,8 +76,22 @@ final class ResultRenderingSnapshotTests: XCTestCase {
 
     #if os(macOS)
         func testConversationSidebarLayout() {
-            assertConversationSidebarSnapshot(colorScheme: .light, named: "macOS-light")
-            assertConversationSidebarSnapshot(colorScheme: .dark, named: "macOS-dark")
+            let content = ConversationSidebarSnapshotContent(session: Self.conversationSession)
+            let variants: [(ColorScheme, NSAppearance.Name, String)] = [
+                (.light, .aqua, "macOS-light"),
+                (.dark, .darkAqua, "macOS-dark"),
+            ]
+            for (colorScheme, appearance, name) in variants {
+                assertHostedSnapshot(
+                    SnapshotHost(content: content, colorScheme: colorScheme),
+                    size: CGSize(width: 320, height: 640),
+                    appearance: appearance,
+                    named: name,
+                    file: #filePath,
+                    testName: #function,
+                    line: #line
+                )
+            }
         }
     #endif
 
@@ -111,20 +125,11 @@ final class ResultRenderingSnapshotTests: XCTestCase {
                 line: line
             )
         #elseif os(macOS)
-            let hostingView = NSHostingView(rootView: SnapshotHost(content: content))
-            hostingView.frame = CGRect(origin: .zero, size: size)
-            hostingView.appearance = NSAppearance(named: .aqua)
-            hostingView.layoutSubtreeIfNeeded()
-
-            assertSnapshot(
-                of: hostingView,
-                as: .image(
-                    precision: 0.99,
-                    perceptualPrecision: 0.98,
-                    size: size
-                ),
+            assertHostedSnapshot(
+                SnapshotHost(content: content),
+                size: size,
+                appearance: .aqua,
                 named: "macOS",
-                timeout: 10,
                 file: file,
                 testName: testName,
                 line: line
@@ -133,18 +138,18 @@ final class ResultRenderingSnapshotTests: XCTestCase {
     }
 
     #if os(macOS)
-        private func assertConversationSidebarSnapshot(
-            colorScheme: ColorScheme,
+        private func assertHostedSnapshot<Content: View>(
+            _ rootView: Content,
+            size: CGSize,
+            appearance: NSAppearance.Name,
             named: String,
-            file: StaticString = #filePath,
-            testName: String = #function,
-            line: UInt = #line
+            file: StaticString,
+            testName: String,
+            line: UInt
         ) {
-            let size = CGSize(width: 320, height: 640)
-            let content = ConversationSidebarSnapshotContent(session: Self.conversationSession)
-            let hostingView = NSHostingView(rootView: SnapshotHost(content: content, colorScheme: colorScheme))
+            let hostingView = NSHostingView(rootView: rootView)
             hostingView.frame = CGRect(origin: .zero, size: size)
-            hostingView.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+            hostingView.appearance = NSAppearance(named: appearance)
             hostingView.layoutSubtreeIfNeeded()
 
             assertSnapshot(
@@ -203,14 +208,10 @@ final class ResultRenderingSnapshotTests: XCTestCase {
 
     private static var diffRun: HomeViewModel.ModelRunViewState? {
         guard let diff = diffPresentation else { return nil }
+        let text = "Please send the quarterly report tomorrow morning. It is clear and actionable."
         return HomeViewModel.ModelRunViewState(
             model: snapshotModel,
-            status: .success(.init(
-                text: "Please send the quarterly report tomorrow morning. It is clear and actionable.",
-                copyText: "Please send the quarterly report tomorrow morning. It is clear and actionable.",
-                duration: 0.9,
-                diff: diff
-            ))
+            status: .success(.init(text: text, copyText: text, duration: 0.9, diff: diff))
         )
     }
 
@@ -332,7 +333,7 @@ private struct ResultCardSnapshotContent: View {
                 Spacer(minLength: 0)
 
                 Divider()
-                    .foregroundColor(colors.divider)
+                    .foregroundStyle(colors.divider)
 
                 ConversationInputSnapshotBar()
             }
@@ -351,7 +352,7 @@ private struct ResultCardSnapshotContent: View {
             HStack(spacing: 8) {
                 Image(systemName: "plus")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(colors.cardBackground.opacity(colorScheme == .dark ? 0.16 : 0.72)))
                     .overlay(Circle().stroke(colors.divider, lineWidth: 1))
@@ -359,13 +360,13 @@ private struct ResultCardSnapshotContent: View {
                 HStack(spacing: 4) {
                     Text("Ask for follow-up changes")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary.opacity(0.75))
+                        .foregroundStyle(colors.textSecondary.opacity(0.75))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 12)
 
                     Image(systemName: "arrow.up")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(colors.textSecondary.opacity(0.45))
+                        .foregroundStyle(colors.textSecondary.opacity(0.45))
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(colors.chipSecondaryBackground.opacity(0.45)))
                         .padding(4)

@@ -22,33 +22,21 @@
         }
 
         var body: some View {
-            popupGlassContainer
-                .sheet(isPresented: $showDataConsent) {
-                    DataConsentView {
-                        AppPreferences.shared.setHasAcceptedDataSharing(true)
-                        viewModel.performSelectedAction(
-                            refreshEntitlement: false,
-                            allowModelFallback: true
-                        )
-                    }
-                    .interactiveDismissDisabled()
-                }
-                .onChange(of: viewModel.showDataConsentRequest) { _, requested in
-                    if requested {
-                        showDataConsent = true
-                        viewModel.showDataConsentRequest = false
-                    }
-                }
-        }
-
-        @ViewBuilder
-        private var popupGlassContainer: some View {
-            if #available(macOS 26.0, *) {
-                GlassEffectContainer(spacing: 10) {
-                    popupContent
-                }
-            } else {
+            GlassEffectContainer(spacing: 10) {
                 popupContent
+            }
+            .sheet(isPresented: $showDataConsent) {
+                DataConsentView {
+                    AppPreferences.shared.setHasAcceptedDataSharing(true)
+                    performSelectedAction()
+                }
+                .interactiveDismissDisabled()
+            }
+            .onChange(of: viewModel.showDataConsentRequest) { _, requested in
+                if requested {
+                    showDataConsent = true
+                    viewModel.showDataConsentRequest = false
+                }
             }
         }
 
@@ -88,7 +76,7 @@
             HStack(alignment: .center, spacing: 8) {
                 Text(viewModel.inputText)
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .textSelection(.enabled)
@@ -111,7 +99,7 @@
             } label: {
                 Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 11))
-                    .foregroundColor(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
+                    .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.textSecondary)
             }
             .buttonStyle(.plain)
             .help(viewModel.isSpeakingInputText ? "Stop speaking" : "Speak text")
@@ -141,12 +129,7 @@
                 onAlternativeTarget: { viewModel.selectAlternativeTarget($0) },
                 hasTemporaryTarget: viewModel.hasCurrentTextTarget,
                 onSourceChanged: { viewModel.clearDetectedSourceLanguage() },
-                onSelectionChanged: {
-                    viewModel.performSelectedAction(
-                        refreshEntitlement: false,
-                        allowModelFallback: true
-                    )
-                }
+                onSelectionChanged: { performSelectedAction() }
             )
         }
 
@@ -166,10 +149,7 @@
                 verticalPadding: 6
             ) { action in
                 if viewModel.selectAction(action) {
-                    viewModel.performSelectedAction(
-                        refreshEntitlement: false,
-                        allowModelFallback: true
-                    )
+                    performSelectedAction()
                 }
             }
         }
@@ -183,6 +163,10 @@
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.primary.opacity(0.06))
             }
+        }
+
+        private func performSelectedAction() {
+            viewModel.performSelectedAction(refreshEntitlement: false, allowModelFallback: true)
         }
     }
 #endif

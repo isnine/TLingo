@@ -105,8 +105,8 @@ public final class AppPreferences: ObservableObject {
 
         RetiredRealtimeAzureMigration.cleanup(defaults: defaults)
 
-        targetLanguage = AppPreferences.readTargetLanguage(from: defaults)
-        sourceLanguage = AppPreferences.readSourceLanguage(from: defaults)
+        targetLanguage = defaults.storedOption(TargetLanguageOption.storageKey, default: .appLanguage)
+        sourceLanguage = defaults.storedOption(SourceLanguageOption.storageKey, default: .auto)
         currentConfigName = defaults.string(forKey: StorageKeys.currentConfigName)
         useICloudForConfig = defaults.bool(forKey: StorageKeys.useICloudForConfig)
         voiceActionHintDismissed = defaults.bool(forKey: StorageKeys.voiceActionHintDismissed)
@@ -123,8 +123,8 @@ public final class AppPreferences: ObservableObject {
         hasSeenDefaultTranslationOnboarding = defaults.bool(forKey: StorageKeys.hasSeenDefaultTranslationOnboarding)
         hasCompletedDefaultTranslationTrial = defaults.bool(forKey: StorageKeys.hasCompletedDefaultTranslationTrial)
         lastDefaultTranslationTrialAt = defaults.object(forKey: StorageKeys.lastDefaultTranslationTrialAt) as? Date
-        accentTheme = AppPreferences.readAccentTheme(from: defaults)
-        appleTranslateInstalledLanguages = AppPreferences.readInstalledLanguages(from: defaults)
+        accentTheme = defaults.storedOption(StorageKeys.accentTheme, default: .default)
+        appleTranslateInstalledLanguages = defaults.storedSet(StorageKeys.appleTranslateInstalledLanguages)
 
         // Clean up stale custom directory bookmark data from previous versions
         defaults.removeObject(forKey: "custom_config_directory")
@@ -137,31 +137,36 @@ public final class AppPreferences: ObservableObject {
             selectionPopupWidth = storedSelectionSize.width
             selectionPopupHeight = storedSelectionSize.height
             selectionPopupOrigin = AppPreferences.readSelectionPopupOrigin(from: defaults)
-            realtimeCaptionWindowMode = AppPreferences.readRealtimeCaptionWindowMode(from: defaults)
-            realtimeCaptionPrivacyModeEnabled = AppPreferences.readRealtimeCaptionPrivacyModeEnabled(from: defaults)
+            realtimeCaptionWindowMode = defaults.storedOption(StorageKeys.realtimeCaptionWindowMode, default: .floating)
+            realtimeCaptionPrivacyModeEnabled = defaults.storedBool(
+                StorageKeys.realtimeCaptionPrivacyModeEnabled,
+                default: true
+            )
         #endif
 
         realtimeTargetLanguage = AppPreferences.readRealtimeTargetLanguage(
             from: defaults,
             preferredLanguages: preferredLanguages
         )
-        realtimeSourceLanguage = AppPreferences.readRealtimeSourceLanguage(from: defaults)
+        realtimeSourceLanguage = defaults.storedOption(StorageKeys.realtimeSourceLanguage, default: .english)
         realtimeTranslationProvider = AppPreferences.readRealtimeTranslationProvider(from: defaults)
-        realtimeRecognitionEngine = AppPreferences.readRealtimeRecognitionEngine(from: defaults)
+        realtimeRecognitionEngine = defaults.storedOption(StorageKeys.realtimeRecognitionEngine, default: .default)
         realtimeRecognitionModelID = AppPreferences.readRealtimeRecognitionModelID(from: defaults)
-        realtimeShowCaptions = AppPreferences.readRealtimeShowCaptions(from: defaults)
+        realtimeShowCaptions = defaults.storedBool(StorageKeys.realtimeShowCaptions, default: true)
         realtimeDualInputHistoryRecordingEnabled = defaults.bool(
             forKey: StorageKeys.realtimeDualInputHistoryRecordingEnabled
         )
-        realtimeCaptionDisplayMode = defaults.string(forKey: StorageKeys.realtimeCaptionDisplayMode)
-            .flatMap(RealtimeCaptionDisplayMode.init(rawValue:)) ?? .bilingual
-        realtimeSentenceBySentenceEnabled = AppPreferences.readRealtimeSentenceBySentenceEnabled(from: defaults)
+        realtimeCaptionDisplayMode = defaults.storedOption(StorageKeys.realtimeCaptionDisplayMode, default: .bilingual)
+        realtimeSentenceBySentenceEnabled = defaults
+            .object(forKey: StorageKeys.realtimeSentenceBySentenceEnabled) as? Bool ?? false
         realtimeCaptionAppearance = AppPreferences.readRealtimeCaptionAppearance(from: defaults)
         #if os(iOS)
             realtimePictureInPictureEnabled = defaults
                 .object(forKey: StorageKeys.realtimePictureInPictureEnabled) as? Bool ?? true
-            realtimePictureInPictureSize = defaults.string(forKey: StorageKeys.realtimePictureInPictureSize)
-                .flatMap(RealtimePictureInPictureSize.init(rawValue:)) ?? .standard
+            realtimePictureInPictureSize = defaults.storedOption(
+                StorageKeys.realtimePictureInPictureSize,
+                default: .standard
+            )
             realtimeSpeechPlaybackEnabled = defaults.bool(forKey: StorageKeys.realtimeSpeechPlaybackEnabled)
         #endif
 
@@ -640,8 +645,13 @@ public final class AppPreferences: ObservableObject {
         sync(\.modelListOrder, AppPreferences.readModelListOrder(from: d))
         sync(\.wordLookupEnabled, d.object(forKey: StorageKeys.wordLookupEnabled) as? Bool ?? true)
         sync(\.defaultsToSentencePairs, d.bool(forKey: StorageKeys.defaultsToSentencePairs))
-        syncLanguage(\.targetLanguage, AppPreferences.readTargetLanguage(from: d), field: "targetLanguage")
-        syncLanguage(\.sourceLanguage, AppPreferences.readSourceLanguage(from: d), field: "sourceLanguage")
+        let storedTarget: TargetLanguageOption = d.storedOption(TargetLanguageOption.storageKey, default: .appLanguage)
+        syncLanguage(\.targetLanguage, storedTarget, field: "targetLanguage")
+        syncLanguage(
+            \.sourceLanguage,
+            d.storedOption(SourceLanguageOption.storageKey, default: .auto),
+            field: "sourceLanguage"
+        )
         sync(\.currentConfigName, d.string(forKey: StorageKeys.currentConfigName))
         sync(\.useICloudForConfig, d.bool(forKey: StorageKeys.useICloudForConfig))
 
@@ -657,10 +667,10 @@ public final class AppPreferences: ObservableObject {
                 selectionPopupHeight = storedSelectionSize.height
             }
             sync(\.selectionPopupOrigin, AppPreferences.readSelectionPopupOrigin(from: d))
-            sync(\.realtimeCaptionWindowMode, AppPreferences.readRealtimeCaptionWindowMode(from: d))
+            sync(\.realtimeCaptionWindowMode, d.storedOption(StorageKeys.realtimeCaptionWindowMode, default: .floating))
             sync(
                 \.realtimeCaptionPrivacyModeEnabled,
-                AppPreferences.readRealtimeCaptionPrivacyModeEnabled(from: d)
+                d.storedBool(StorageKeys.realtimeCaptionPrivacyModeEnabled, default: true)
             )
         #endif
 
@@ -671,25 +681,24 @@ public final class AppPreferences: ObservableObject {
         )
         syncLanguage(
             \.realtimeSourceLanguage,
-            AppPreferences.readRealtimeSourceLanguage(from: d),
+            d.storedOption(StorageKeys.realtimeSourceLanguage, default: .english),
             field: "realtimeSourceLanguage"
         )
         sync(\.realtimeTranslationProvider, AppPreferences.readRealtimeTranslationProvider(from: d))
-        sync(\.realtimeRecognitionEngine, AppPreferences.readRealtimeRecognitionEngine(from: d))
+        sync(\.realtimeRecognitionEngine, d.storedOption(StorageKeys.realtimeRecognitionEngine, default: .default))
         sync(\.realtimeRecognitionModelID, AppPreferences.readRealtimeRecognitionModelID(from: d))
-        sync(\.realtimeShowCaptions, AppPreferences.readRealtimeShowCaptions(from: d))
+        sync(\.realtimeShowCaptions, d.storedBool(StorageKeys.realtimeShowCaptions, default: true))
         sync(
             \.realtimeDualInputHistoryRecordingEnabled,
             d.bool(forKey: StorageKeys.realtimeDualInputHistoryRecordingEnabled)
         )
         sync(
             \.realtimeCaptionDisplayMode,
-            d.string(forKey: StorageKeys.realtimeCaptionDisplayMode)
-                .flatMap(RealtimeCaptionDisplayMode.init(rawValue:)) ?? .bilingual
+            d.storedOption(StorageKeys.realtimeCaptionDisplayMode, default: RealtimeCaptionDisplayMode.bilingual)
         )
         sync(
             \.realtimeSentenceBySentenceEnabled,
-            AppPreferences.readRealtimeSentenceBySentenceEnabled(from: d)
+            d.object(forKey: StorageKeys.realtimeSentenceBySentenceEnabled) as? Bool ?? false
         )
         sync(\.realtimeCaptionAppearance, AppPreferences.readRealtimeCaptionAppearance(from: d))
         #if os(iOS)
@@ -699,8 +708,7 @@ public final class AppPreferences: ObservableObject {
             )
             sync(
                 \.realtimePictureInPictureSize,
-                d.string(forKey: StorageKeys.realtimePictureInPictureSize)
-                    .flatMap(RealtimePictureInPictureSize.init(rawValue:)) ?? .standard
+                d.storedOption(StorageKeys.realtimePictureInPictureSize, default: RealtimePictureInPictureSize.standard)
             )
             sync(\.realtimeSpeechPlaybackEnabled, d.bool(forKey: StorageKeys.realtimeSpeechPlaybackEnabled))
         #endif
@@ -714,9 +722,9 @@ public final class AppPreferences: ObservableObject {
         sync(\.hasSeenDefaultTranslationOnboarding, d.bool(forKey: StorageKeys.hasSeenDefaultTranslationOnboarding))
         sync(\.hasCompletedDefaultTranslationTrial, d.bool(forKey: StorageKeys.hasCompletedDefaultTranslationTrial))
         sync(\.lastDefaultTranslationTrialAt, d.object(forKey: StorageKeys.lastDefaultTranslationTrialAt) as? Date)
-        sync(\.accentTheme, AppPreferences.readAccentTheme(from: d))
+        sync(\.accentTheme, d.storedOption(StorageKeys.accentTheme, default: .default))
         sync(\.voiceActionHintDismissed, d.bool(forKey: StorageKeys.voiceActionHintDismissed))
-        sync(\.appleTranslateInstalledLanguages, AppPreferences.readInstalledLanguages(from: d))
+        sync(\.appleTranslateInstalledLanguages, d.storedSet(StorageKeys.appleTranslateInstalledLanguages))
     }
 
     /// Publishes `value` only when it differs, so unchanged keys do not re-render observers.
@@ -758,20 +766,6 @@ public final class AppPreferences: ObservableObject {
         logger.debug("\(message, privacy: .public)")
     }
 
-    private static func readTargetLanguage(from defaults: UserDefaults) -> TargetLanguageOption {
-        let stored = defaults.string(forKey: TargetLanguageOption.storageKey)
-        return TargetLanguageOption(rawValue: stored ?? "") ?? .appLanguage
-    }
-
-    private static func readSourceLanguage(from defaults: UserDefaults) -> SourceLanguageOption {
-        let stored = defaults.string(forKey: SourceLanguageOption.storageKey)
-        return SourceLanguageOption(rawValue: stored ?? "") ?? .auto
-    }
-
-    private static func readAccentTheme(from defaults: UserDefaults) -> AccentTheme {
-        AccentTheme(rawValue: defaults.string(forKey: StorageKeys.accentTheme) ?? "") ?? .default
-    }
-
     private static func readEnabledModelIDs(from defaults: UserDefaults) -> Set<String> {
         guard let array = defaults.stringArray(forKey: StorageKeys.enabledModels) else {
             return []
@@ -786,13 +780,6 @@ public final class AppPreferences: ObservableObject {
         guard ids.contains(retiredGoogleTranslateID) else { return ids }
         let remaining = ids.subtracting([retiredGoogleTranslateID])
         return remaining.isEmpty ? [ModelConfig.microsoftTranslateID] : remaining
-    }
-
-    private static func readInstalledLanguages(from defaults: UserDefaults) -> Set<String> {
-        guard let array = defaults.stringArray(forKey: StorageKeys.appleTranslateInstalledLanguages) else {
-            return []
-        }
-        return Set(array)
     }
 
     #if os(macOS)
@@ -833,18 +820,6 @@ public final class AppPreferences: ObservableObject {
             let clampedHeight = min(max(selectionPopupMinSize.height, size.height.rounded()), selectionPopupMaxSize.height)
             return CGSize(width: clampedWidth, height: clampedHeight)
         }
-
-        private static func readRealtimeCaptionWindowMode(from defaults: UserDefaults) -> RealtimeCaptionWindowMode {
-            let stored = defaults.string(forKey: StorageKeys.realtimeCaptionWindowMode)
-            return RealtimeCaptionWindowMode(rawValue: stored ?? "") ?? .floating
-        }
-
-        private static func readRealtimeCaptionPrivacyModeEnabled(from defaults: UserDefaults) -> Bool {
-            guard defaults.object(forKey: StorageKeys.realtimeCaptionPrivacyModeEnabled) != nil else {
-                return true
-            }
-            return defaults.bool(forKey: StorageKeys.realtimeCaptionPrivacyModeEnabled)
-        }
     #endif
 
     private static func readRealtimeTargetLanguage(
@@ -856,20 +831,10 @@ public final class AppPreferences: ObservableObject {
             ?? TargetLanguageOption.defaultRealtimeTargetLanguage(preferredLanguages: preferredLanguages)
     }
 
-    private static func readRealtimeSourceLanguage(from defaults: UserDefaults) -> SourceLanguageOption {
-        let stored = defaults.string(forKey: StorageKeys.realtimeSourceLanguage)
-        return SourceLanguageOption(rawValue: stored ?? "") ?? .english
-    }
-
     private static func readRealtimeTranslationProvider(from defaults: UserDefaults) -> RealtimeTranslationProvider {
         let stored = defaults.string(forKey: StorageKeys.realtimeTranslationProvider)
         let provider = RealtimeTranslationProvider(rawValue: stored ?? "") ?? .default
         return provider.isAvailableOnCurrentOS ? provider : .default
-    }
-
-    private static func readRealtimeRecognitionEngine(from defaults: UserDefaults) -> RealtimeRecognitionEngine {
-        let stored = defaults.string(forKey: StorageKeys.realtimeRecognitionEngine)
-        return RealtimeRecognitionEngine(rawValue: stored ?? "") ?? .default
     }
 
     private static func readRealtimeRecognitionModelID(from defaults: UserDefaults) -> String {
@@ -882,17 +847,20 @@ public final class AppPreferences: ObservableObject {
         }
         return RecognitionModelStore.selectableDescriptor(forModelID: modelID).id
     }
+}
 
-    /// Floating captions default to visible; only an explicit user opt-out is persisted.
-    private static func readRealtimeShowCaptions(from defaults: UserDefaults) -> Bool {
-        guard defaults.object(forKey: StorageKeys.realtimeShowCaptions) != nil else {
-            return true
-        }
-        return defaults.bool(forKey: StorageKeys.realtimeShowCaptions)
+private extension UserDefaults {
+    func storedOption<T: RawRepresentable>(_ key: String, default fallback: T) -> T where T.RawValue == String {
+        T(rawValue: string(forKey: key) ?? "") ?? fallback
     }
 
-    private static func readRealtimeSentenceBySentenceEnabled(from defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: StorageKeys.realtimeSentenceBySentenceEnabled) as? Bool ?? false
+    func storedSet(_ key: String) -> Set<String> {
+        stringArray(forKey: key).map { Set($0) } ?? []
+    }
+
+    /// A missing key reads as `fallback`; e.g. floating captions stay visible until the user opts out.
+    func storedBool(_ key: String, default fallback: Bool) -> Bool {
+        object(forKey: key) == nil ? fallback : bool(forKey: key)
     }
 }
 

@@ -677,7 +677,7 @@ public struct HomeView: View {
                 logger.debug(".translationTask fired, session received")
                 await viewModel.executeAppleTranslation(session: session)
             }
-            .onChange(of: viewModel.appleTranslateTargetLanguage) { newTarget in
+            .onChange(of: viewModel.appleTranslateTargetLanguage) { _, newTarget in
                 logger
                     .debug(
                         "Apple target changed, hasConfig=\(appleTranslationConfig != nil, privacy: .public)"
@@ -749,6 +749,7 @@ public struct HomeView: View {
         .background(colors.background.ignoresSafeArea())
         .scrollIndicators(.hidden)
         #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
             .onTapGesture {
                 hideKeyboard()
             }
@@ -844,6 +845,7 @@ public struct HomeView: View {
             .background(colors.background.ignoresSafeArea())
             .scrollIndicators(.hidden)
             #if os(iOS)
+                .scrollDismissesKeyboard(.interactively)
                 .onTapGesture {
                     hideKeyboard()
                 }

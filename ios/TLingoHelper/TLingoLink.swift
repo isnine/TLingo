@@ -105,9 +105,9 @@ enum TLingoLink {
         )
         event.setParam(NSAppleEventDescriptor(string: url), forKeyword: AEKeyword(keyDirectObject))
         // Targeting the PID delivers the URL without activating TLingo.
-        let options: NSAppleEventDescriptor.SendOptions = waitsForReply
-            ? [.waitForReply, .neverInteract, .dontRecord]
-            : [.noReply, .neverInteract, .dontRecord]
+        let options: NSAppleEventDescriptor.SendOptions = [
+            waitsForReply ? .waitForReply : .noReply, .neverInteract, .dontRecord,
+        ]
         let reply = try event.sendEvent(options: options, timeout: timeout ?? (waitsForReply ? 5 : 1))
         if let error = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value, error != noErr {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(error))

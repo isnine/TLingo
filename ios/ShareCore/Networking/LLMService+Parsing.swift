@@ -126,47 +126,26 @@ final class StreamingSentencePairParser {
     }
 
     private func extractCompletedPairs() -> [SentencePair] {
-        var pairs: [SentencePair] = []
-
-        guard let regex = pairRegex else {
-            return pairs
-        }
-
+        guard let regex = pairRegex else { return [] }
         let nsString = buffer as NSString
         let searchRange = NSRange(location: scanOffset, length: nsString.length - scanOffset)
-        let matches = regex.matches(in: buffer, options: [], range: searchRange)
-
-        for match in matches {
-            let matchString = nsString.substring(with: match.range)
-            if let pair = parseSinglePair(matchString) {
-                pairs.append(pair)
-            }
+        return regex.matches(in: buffer, options: [], range: searchRange).compactMap { match in
             // Advance scan offset past this match
             scanOffset = match.range.upperBound
+            return Self.parseSinglePair(nsString.substring(with: match.range))
         }
-
-        return pairs
     }
 
-    private func parseSinglePair(_ jsonString: String) -> SentencePair? {
+    private static func parseSinglePair(_ jsonString: String) -> SentencePair? {
         guard let data = jsonString.data(using: .utf8),
               let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String],
-              let original = dict["original"],
-              let translation = dict["translation"]
+              let original = dict["original"]?.whitespaceTrimmed,
+              let translation = dict["translation"]?.whitespaceTrimmed,
+              !original.isEmpty, !translation.isEmpty
         else {
             return nil
         }
-
-        let trimmedOriginal = original.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedTranslation = translation.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedOriginal.isEmpty, !trimmedTranslation.isEmpty else {
-            return nil
-        }
-
-        return SentencePair(
-            original: trimmedOriginal,
-            translation: trimmedTranslation
-        )
+        return SentencePair(original: original, translation: translation)
     }
 }
 
@@ -406,18 +385,10 @@ extension LLMService {
         mutating func append(_ deltas: [ChatCompletionsStreamChunk.Choice.Delta.ToolCallDelta]) {
             for delta in deltas {
                 var partial = partials[delta.index] ?? PartialToolCall()
-                if let id = delta.id {
-                    partial.id = id
-                }
-                if let type = delta.type {
-                    partial.type = type
-                }
-                if let name = delta.function?.name {
-                    partial.name += name
-                }
-                if let arguments = delta.function?.arguments {
-                    partial.arguments += arguments
-                }
+                partial.id = delta.id ?? partial.id
+                partial.type = delta.type ?? partial.type
+                partial.name += delta.function?.name ?? ""
+                partial.arguments += delta.function?.arguments ?? ""
                 partials[delta.index] = partial
             }
         }
@@ -508,11 +479,8 @@ extension LLMService.JSONValue {
             return String(value)
         case let .bool(value):
             return value ? "true" : "false"
-        case let .object(value):
-            guard let data = try? JSONEncoder.llmEncoder.encode(value) else { return nil }
-            return String(data: data, encoding: .utf8)
-        case let .array(value):
-            guard let data = try? JSONEncoder.llmEncoder.encode(value) else { return nil }
+        case .object, .array:
+            guard let data = try? JSONEncoder.llmEncoder.encode(self) else { return nil }
             return String(data: data, encoding: .utf8)
         case .null:
             return nil
@@ -540,27 +508,12 @@ extension LLMService.ChatCompletionsResponse.Message {
             return JSONValue.dictionary(from: text)
         case let .parts(parts):
             for part in parts {
-                if let json = part.json?.objectValue {
-                    return json
-                }
-                if let schema = part.jsonSchema {
-                    if let output = schema.output?.objectValue {
-                        return output
-                    }
-                    if let result = schema.result?.objectValue {
-                        return result
-                    }
-                    if let json = schema.json?.objectValue {
-                        return json
-                    }
-                }
-                if let text = part.text,
-                   let dictionary = JSONValue.dictionary(from: text)
-                {
-                    return dictionary
-                }
-                if let content = part.content,
-                   let dictionary = JSONValue.dictionary(from: content)
+                if let dictionary = part.json?.objectValue
+                    ?? part.jsonSchema?.output?.objectValue
+                    ?? part.jsonSchema?.result?.objectValue
+                    ?? part.jsonSchema?.json?.objectValue
+                    ?? part.text.flatMap(JSONValue.dictionary(from:))
+                    ?? part.content.flatMap(JSONValue.dictionary(from:))
                 {
                     return dictionary
                 }
@@ -573,45 +526,21 @@ extension LLMService.ChatCompletionsResponse.Message {
         guard let content else { return "" }
         switch content {
         case let .text(text):
-            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.whitespaceTrimmed
         case let .parts(parts):
-            var fragments: [String] = []
-            for part in parts {
-                if let text = part.text?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !text.isEmpty
-                {
-                    fragments.append(text)
-                }
-                if let content = part.content?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !content.isEmpty
-                {
-                    fragments.append(content)
-                }
-                if let data = part.data?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !data.isEmpty
-                {
-                    fragments.append(data)
-                }
-                if let json = part.json?.renderedString?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !json.isEmpty
-                {
-                    fragments.append(json)
-                }
-                if let output = part.jsonSchema?.output?.renderedString?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !output.isEmpty
-                {
-                    fragments.append(output)
-                }
-                if let result = part.jsonSchema?.result?.renderedString?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !result.isEmpty
-                {
-                    fragments.append(result)
-                }
+            let fragments = parts.flatMap { part in
+                [
+                    part.text,
+                    part.content,
+                    part.data,
+                    part.json?.renderedString,
+                    part.jsonSchema?.output?.renderedString,
+                    part.jsonSchema?.result?.renderedString,
+                ]
+                .compactMap { $0?.whitespaceTrimmed }
+                .filter { !$0.isEmpty }
             }
-            return fragments.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            return fragments.joined(separator: "\n").whitespaceTrimmed
         }
     }
 
@@ -636,32 +565,26 @@ extension ConversationResponse {
             return .init(reasoning: reasoning, content: "")
         }
 
+        func finalized(_ reasoning: String, _ content: String) -> ConversationResponse {
+            isFinal
+                ? ConversationResponse(reasoning: reasoning.whitespaceTrimmed, content: content.whitespaceTrimmed)
+                : ConversationResponse(reasoning: reasoning, content: content)
+        }
+
         guard candidate.hasPrefix(openingTag) else {
-            return .init(
-                reasoning: isFinal ? reasoning.trimmingCharacters(in: .whitespacesAndNewlines) : reasoning,
-                content: isFinal ? content.trimmingCharacters(in: .whitespacesAndNewlines) : content
-            )
+            return finalized(reasoning, content)
         }
 
-        let reasoningStart = candidate.index(candidate.startIndex, offsetBy: openingTag.count)
-        let remainder = candidate[reasoningStart...]
+        let remainder = candidate.dropFirst(openingTag.count)
         guard let closingRange = remainder.range(of: "</think>") else {
-            let embeddedReasoning = String(remainder)
-            return .init(
-                reasoning: [reasoning, embeddedReasoning].filter { !$0.isEmpty }.joined(separator: "\n\n"),
-                content: ""
-            )
+            return .init(reasoning: Self.joined(reasoning, String(remainder)), content: "")
         }
-
         let embeddedReasoning = String(remainder[..<closingRange.lowerBound])
-        let answer = String(remainder[closingRange.upperBound...])
-        let combinedReasoning = [reasoning, embeddedReasoning]
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n\n")
-        return .init(
-            reasoning: isFinal ? combinedReasoning.trimmingCharacters(in: .whitespacesAndNewlines) : combinedReasoning,
-            content: isFinal ? answer.trimmingCharacters(in: .whitespacesAndNewlines) : answer
-        )
+        return finalized(Self.joined(reasoning, embeddedReasoning), String(remainder[closingRange.upperBound...]))
+    }
+
+    private static func joined(_ reasoning: String, _ embeddedReasoning: String) -> String {
+        [reasoning, embeddedReasoning].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }
 
@@ -759,12 +682,17 @@ extension LLMService {
         applyUsageSubject(await UsageSubjectProvider.current(), to: &request)
     }
 
-    func decodeConversationResponse(_ data: Data) throws -> ConversationResponse {
+    /// The first choice's message of a non-streaming chat completions response.
+    static func firstMessage(in data: Data) throws -> ChatCompletionsResponse.Message {
         let response = try JSONDecoder.llmDecoder.decode(ChatCompletionsResponse.self, from: data)
         guard let message = response.choices?.first?.message else {
             throw LLMServiceError.emptyContent
         }
-        let conversationResponse = message.conversationResponse()
+        return message
+    }
+
+    func decodeConversationResponse(_ data: Data) throws -> ConversationResponse {
+        let conversationResponse = try Self.firstMessage(in: data).conversationResponse()
         guard !conversationResponse.content.isEmpty else {
             throw LLMServiceError.emptyContent
         }
@@ -775,30 +703,23 @@ extension LLMService {
         data: Data,
         structuredOutput: ActionConfig.StructuredOutputConfig?
     ) throws -> ParsedResponse {
-        let response = try JSONDecoder.llmDecoder.decode(ChatCompletionsResponse.self, from: data)
-        guard let message = response.choices?.first?.message else {
-            throw LLMServiceError.emptyContent
-        }
+        let message = try Self.firstMessage(in: data)
 
         if let structuredOutput,
            let dictionary = message.structuredDictionary()
         {
+            let trimmedValue = { (value: JSONValue?) in value?.renderedString?.whitespaceTrimmed ?? "" }
             let sentencePairsField = ActionConfig.StructuredOutputConfig.sentencePairsFieldName
             if structuredOutput.primaryField == sentencePairsField,
-               let pairsValue = dictionary[sentencePairsField],
-               case let .array(pairsArray) = pairsValue
+               case let .array(pairsArray)? = dictionary[sentencePairsField]
             {
                 let pairs = pairsArray.compactMap { item -> SentencePair? in
-                    guard case let .object(obj) = item,
-                          let originalValue = obj["original"],
-                          let translationValue = obj["translation"],
-                          let original = originalValue.renderedString?.trimmingCharacters(in: .whitespacesAndNewlines),
-                          let translation = translationValue.renderedString?.trimmingCharacters(in: .whitespacesAndNewlines),
-                          !original.isEmpty, !translation.isEmpty
-                    else {
-                        return nil
-                    }
-                    return SentencePair(original: original, translation: translation)
+                    guard case let .object(obj) = item else { return nil }
+                    let original = trimmedValue(obj["original"])
+                    let translation = trimmedValue(obj["translation"])
+                    return original.isEmpty || translation.isEmpty
+                        ? nil
+                        : SentencePair(original: original, translation: translation)
                 }
 
                 if !pairs.isEmpty {
@@ -814,31 +735,17 @@ extension LLMService {
             }
 
             // Standard structured output handling
-            if let primaryValue = dictionary[structuredOutput.primaryField]?.renderedString?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-               !primaryValue.isEmpty
-            {
-                var supplemental: [String] = []
-                for field in structuredOutput.additionalFields {
-                    guard let value = dictionary[field]?.renderedString?
-                        .trimmingCharacters(in: .whitespacesAndNewlines),
-                        !value.isEmpty
-                    else {
-                        continue
-                    }
-                    supplemental.append(value)
-                }
-                var sections = [primaryValue]
-                sections.append(contentsOf: supplemental)
-                let combined = sections.joined(separator: "\n\n")
-                if !combined.isEmpty {
-                    return ParsedResponse(
-                        message: combined,
-                        diffSource: primaryValue,
-                        supplementalTexts: supplemental,
-                        sentencePairs: []
-                    )
-                }
+            let primaryValue = trimmedValue(dictionary[structuredOutput.primaryField])
+            if !primaryValue.isEmpty {
+                let supplemental = structuredOutput.additionalFields
+                    .map { trimmedValue(dictionary[$0]) }
+                    .filter { !$0.isEmpty }
+                return ParsedResponse(
+                    message: ([primaryValue] + supplemental).joined(separator: "\n\n"),
+                    diffSource: primaryValue,
+                    supplementalTexts: supplemental,
+                    sentencePairs: []
+                )
             }
         }
 

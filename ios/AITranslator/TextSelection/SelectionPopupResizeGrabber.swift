@@ -42,10 +42,8 @@
                 ZStack {
                     // Diagonal grip lines, subtle.
                     Path { path in
-                        path.move(to: CGPoint(x: 12, y: 2))
-                        path.addLine(to: CGPoint(x: 2, y: 12))
-                        path.move(to: CGPoint(x: 12, y: 7))
-                        path.addLine(to: CGPoint(x: 7, y: 12))
+                        path.addLines([CGPoint(x: 12, y: 2), CGPoint(x: 2, y: 12)])
+                        path.addLines([CGPoint(x: 12, y: 7), CGPoint(x: 7, y: 12)])
                     }
                     .stroke(
                         Color.secondary.opacity(isHovering || isDragging ? 0.7 : 0.4),
@@ -57,9 +55,7 @@
                 .tlingoGlassSurface(
                     cornerRadius: 8,
                     tint: Color.secondary.opacity(isHovering || isDragging ? 0.16 : 0.08),
-                    interactive: true,
-                    fallbackTint: Color.primary.opacity(isHovering || isDragging ? 0.10 : 0.06),
-                    fallbackStroke: Color.secondary.opacity(isHovering || isDragging ? 0.32 : 0.18)
+                    interactive: true
                 )
             }
             .padding(2)

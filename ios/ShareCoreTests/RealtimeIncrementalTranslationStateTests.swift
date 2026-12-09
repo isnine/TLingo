@@ -3,24 +3,68 @@ import Testing
 
 @testable import ShareCore
 
+private func appleResult(_ text: String, pairs: [SentencePair] = []) -> ModelExecutionResult {
+    ModelExecutionResult(
+        modelID: ModelConfig.appleTranslateID,
+        duration: 0,
+        response: .success(text),
+        sentencePairs: pairs
+    )
+}
+
+private func finalTranscript(_ text: String) -> RealtimeRecognitionResult {
+    RealtimeRecognitionResult(text: text, confidence: 0.9, state: .final)
+}
+
+/// English → Simplified Chinese Apple Translation requests and results.
+private extension RealtimeIncrementalTranslationState {
+    mutating func finalRequests() -> [RealtimeTextTranslationRequest] {
+        makeFinalTranslationRequests(
+            provider: .appleTranslator,
+            sourceLanguage: .english,
+            source: SourceLanguageOption.english.localeLanguage,
+            targetLanguage: .simplifiedChinese
+        )
+    }
+
+    mutating func partialRequest() -> RealtimeTextTranslationRequest? {
+        makePartialTranslationRequest(
+            provider: .appleTranslator,
+            sourceLanguage: .english,
+            source: SourceLanguageOption.english.localeLanguage,
+            targetLanguage: .simplifiedChinese
+        )
+    }
+
+    @discardableResult
+    mutating func applyFinal(
+        _ text: String,
+        pairs: [SentencePair] = [],
+        for request: RealtimeTextTranslationRequest
+    ) -> Bool {
+        applyFinalTranslationSuccess(appleResult(text, pairs: pairs), request: request)
+    }
+
+    mutating func applyPartial(_ text: String, for request: RealtimeTextTranslationRequest) -> Bool {
+        applyPartialTranslationSuccess(appleResult(text), request: request)
+    }
+
+    /// Applies `text` as the final translation of each request, prefixed with "翻译 ".
+    mutating func translateAll(_ requests: [RealtimeTextTranslationRequest]) -> [Bool] {
+        requests.map { applyFinal("翻译 \($0.translationText)", for: $0) }
+    }
+}
+
 @Suite("RealtimeIncrementalTranslationState")
 struct RealtimeIncrementalTranslationStateTests {
     @Test("Schedules Apple translation for the current partial sentence")
     func schedulesAppleTranslationForCurrentPartialSentence() throws {
         var transcript = RealtimeTranscriptAccumulator()
         _ = transcript.append("hello wor", afterLongSilence: false)
-
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(from: transcript)
-
-        let partialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-        let request = try #require(partialRequest)
-
+        let scheduledRequest = state.partialRequest()
+        let request = try #require(scheduledRequest)
         #expect(request.translationText == "hello wor")
         #expect(state.translationSourceText == "")
         #expect(state.pendingSourceText == "hello wor")
@@ -30,54 +74,26 @@ struct RealtimeIncrementalTranslationStateTests {
     @Test("Keeps committed translation while translating only the latest partial sentence")
     func keepsCommittedTranslationWhileTranslatingOnlyLatestPartialSentence() throws {
         var transcript = RealtimeTranscriptAccumulator()
-        _ = transcript.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
-
+        _ = transcript.append(finalTranscript("hello world"), afterLongSilence: false)
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(from: transcript)
-
-        let finalRequest = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
+        let finalRequests = state.finalRequests()
+        let finalRequest = try #require(finalRequests.first)
         #expect(finalRequest.translationText == "hello world")
-
-        let finalResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("你好世界"),
-            sentencePairs: [SentencePair(original: "hello world", translation: "你好世界")]
-        )
-        let appliedFinalTranslation = state.applyFinalTranslationSuccess(finalResult, request: finalRequest)
+        let pairs = [SentencePair(original: "hello world", translation: "你好世界")]
+        let appliedFinalTranslation = state.applyFinal("你好世界", pairs: pairs, for: finalRequest)
         #expect(appliedFinalTranslation)
         #expect(state.translatedText == "你好世界")
 
         _ = transcript.append("good mor", afterLongSilence: false)
         state.updateSources(from: transcript)
-
-        let scheduledPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let scheduledPartialRequest = state.partialRequest()
         let partialRequest = try #require(scheduledPartialRequest)
-
         #expect(partialRequest.translationText == "good mor")
         #expect(state.translationSourceText == "hello world")
         #expect(state.pendingSourceText == "good mor")
         #expect(state.translatedText == "你好世界")
-
-        let partialResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("早上好")
-        )
-        let appliedPartialTranslation = state.applyPartialTranslationSuccess(partialResult, request: partialRequest)
+        let appliedPartialTranslation = state.applyPartial("早上好", for: partialRequest)
         #expect(appliedPartialTranslation)
         #expect(state.translatedText == "你好世界")
         #expect(state.pendingTranslatedText == "早上好")
@@ -90,14 +106,7 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "First. Second? Third!\n\n第四句。第五句？",
             pendingText: ""
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-
+        let requests = state.finalRequests()
         #expect(requests.map(\.translationText) == ["First.", "Second?", "Third!", "第四句。", "第五句？"])
         #expect(state.sourceSegments == ["First.", "Second?", "Third!", "第四句。", "第五句？"])
     }
@@ -109,14 +118,7 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "First. Second? unfinished"
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-
+        let requests = state.finalRequests()
         #expect(state.translationSourceText == "First.\n\nSecond?")
         #expect(state.pendingSourceText == "unfinished")
         #expect(state.sourceSegments == ["First.", "Second?"])
@@ -130,23 +132,9 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "First. Second? unfinished"
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-        for request in requests {
-            let result = ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .success("翻译 \(request.translationText)")
-            )
-            let applied = state.applyFinalTranslationSuccess(result, request: request)
-            #expect(applied)
-        }
-
+        let requests = state.finalRequests()
+        let applied = state.translateAll(requests)
+        #expect(applied == [true, true])
         #expect(state.sentencePairs == [
             SentencePair(original: "First.", translation: "翻译 First."),
             SentencePair(original: "Second?", translation: "翻译 Second?"),
@@ -160,32 +148,13 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "First. Second? unfinished"
         )
-
-        let initialRequests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-        for request in initialRequests {
-            let result = ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .success("翻译 \(request.translationText)")
-            )
-            _ = state.applyFinalTranslationSuccess(result, request: request)
-        }
-
+        let initialRequests = state.finalRequests()
+        _ = state.translateAll(initialRequests)
         state.updateSources(
             committedText: "",
             pendingText: "First. Second? Third. unfinished"
         )
-        let followUpRequests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let followUpRequests = state.finalRequests()
 
         #expect(followUpRequests.map(\.translationText) == ["Third."])
     }
@@ -197,31 +166,14 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "This is the Sec sauce."
         )
-
-        let oldRequest = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-        let oldResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("旧翻译")
-        )
-        _ = state.applyFinalTranslationSuccess(oldResult, request: oldRequest)
-
+        let oldRequests = state.finalRequests()
+        let oldRequest = try #require(oldRequests.first)
+        state.applyFinal("旧翻译", for: oldRequest)
         state.updateSources(
             committedText: "",
             pendingText: "This is the secret sauce."
         )
-        let correctedRequests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-
+        let correctedRequests = state.finalRequests()
         #expect(state.sentencePairs == [
             SentencePair(original: "This is the secret sauce.", translation: "旧翻译"),
         ])
@@ -235,34 +187,15 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "Today I'm going to talk about the big things in the US."
         )
-
-        let request = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-        let applied = state.applyFinalTranslationSuccess(
-            ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .success("今天我要聊聊美国的大事物")
-            ),
-            request: request
-        )
+        let requests = state.finalRequests()
+        let request = try #require(requests.first)
+        let applied = state.applyFinal("今天我要聊聊美国的大事物", for: request)
         #expect(applied)
-
         state.updateSources(
             committedText: "",
             pendingText: "Today, I'm going to talk about the big things in the US."
         )
-        let followUpRequests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-
+        let followUpRequests = state.finalRequests()
         #expect(state.sentencePairs.count == 1)
         #expect(state.translatedText == "今天我要聊聊美国的大事物")
         #expect(followUpRequests.isEmpty)
@@ -275,28 +208,14 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "People like to joke about how big things are."
         )
-
-        let request = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-        let applied = state.applyFinalTranslationSuccess(
-            ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .success("人们喜欢拿东西很大来开玩笑")
-            ),
-            request: request
-        )
+        let requests = state.finalRequests()
+        let request = try #require(requests.first)
+        let applied = state.applyFinal("人们喜欢拿东西很大来开玩笑", for: request)
         #expect(applied)
-
         state.updateSources(
             committedText: "",
             pendingText: "People like to joke about this, about how big things are"
         )
-
         #expect(state.translationSourceText.isEmpty)
         #expect(state.pendingSourceText == "People like to joke about this, about how big things are")
         #expect(state.pendingTranslatedText == "人们喜欢拿东西很大来开玩笑")
@@ -305,26 +224,14 @@ struct RealtimeIncrementalTranslationStateTests {
     @Test("Keeps stable source segments unchanged while partial text changes")
     func keepsStableSourceSegmentsUnchangedWhilePartialTextChanges() throws {
         var state = RealtimeIncrementalTranslationState()
-        state.updateSources(
-            committedText: "First sentence.",
-            pendingText: "Sec"
-        )
-
-        #expect(state.sourceSegments == ["First sentence."])
-
-        state.updateSources(
-            committedText: "First sentence.",
-            pendingText: "Second sentence"
-        )
-
-        #expect(state.sourceSegments == ["First sentence."])
-
-        state.updateSources(
-            committedText: "First sentence.\n\nSecond sentence.",
-            pendingText: ""
-        )
-
-        #expect(state.sourceSegments == ["First sentence.", "Second sentence."])
+        for (committed, pending, expected) in [
+            ("First sentence.", "Sec", ["First sentence."]),
+            ("First sentence.", "Second sentence", ["First sentence."]),
+            ("First sentence.\n\nSecond sentence.", "", ["First sentence.", "Second sentence."]),
+        ] {
+            state.updateSources(committedText: committed, pendingText: pending)
+            #expect(state.sourceSegments == expected, "\(committed) + \(pending)")
+        }
     }
 
     @Test("Keeps translation text aligned to the source segment")
@@ -334,27 +241,14 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "First. Second?",
             pendingText: ""
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let requests = state.finalRequests()
         #expect(requests.map(\.translationText) == ["First.", "Second?"])
-
         let firstRequest = try #require(requests.first)
-        let firstResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("第一句。拆开的补充。"),
-            sentencePairs: [
-                SentencePair(original: "First.", translation: "第一句。"),
-                SentencePair(original: "Extra.", translation: "拆开的补充。"),
-            ]
-        )
-        let appliedFirstTranslation = state.applyFinalTranslationSuccess(firstResult, request: firstRequest)
-
+        let pairs = [
+            SentencePair(original: "First.", translation: "第一句。"),
+            SentencePair(original: "Extra.", translation: "拆开的补充。"),
+        ]
+        let appliedFirstTranslation = state.applyFinal("第一句。拆开的补充。", pairs: pairs, for: firstRequest)
         #expect(appliedFirstTranslation)
         #expect(state.sentencePairs == [
             SentencePair(original: "First.", translation: "第一句。 拆开的补充。"),
@@ -366,22 +260,11 @@ struct RealtimeIncrementalTranslationStateTests {
     func keepsTranslationUnderSourceWhenASRChangesPunctuation() throws {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(committedText: "So doesn't lend you money to buy a home.", pendingText: "")
-        let request = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-
+        let requests = state.finalRequests()
+        let request = try #require(requests.first)
         // The final ASR result adds a comma before the in-flight translation lands.
         state.updateSources(committedText: "So, doesn't lend you money to buy a home.", pendingText: "")
-        let result = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("所以不要借钱给你买房子。")
-        )
-        _ = state.applyFinalTranslationSuccess(result, request: request)
-
+        state.applyFinal("所以不要借钱给你买房子。", for: request)
         let lines = RealtimeCaptionDisplay.lines(
             from: state.sentencePairs,
             translatedSourceSegments: state.sourceSegments,
@@ -394,114 +277,52 @@ struct RealtimeIncrementalTranslationStateTests {
     @Test("Keeps partial translation preview until final translation replaces it")
     func keepsPartialTranslationPreviewUntilFinalTranslationReplacesIt() throws {
         var transcript = RealtimeTranscriptAccumulator()
-        _ = transcript.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
-
+        _ = transcript.append(finalTranscript("hello world"), afterLongSilence: false)
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(from: transcript)
-
-        let firstFinalRequest = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-        let firstFinalResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("你好世界")
-        )
-        let appliedFirstFinalTranslation = state.applyFinalTranslationSuccess(firstFinalResult, request: firstFinalRequest)
+        let firstFinalRequests = state.finalRequests()
+        let firstFinalRequest = try #require(firstFinalRequests.first)
+        let appliedFirstFinalTranslation = state.applyFinal("你好世界", for: firstFinalRequest)
         #expect(appliedFirstFinalTranslation)
 
         _ = transcript.append("good mor", afterLongSilence: false)
         state.updateSources(from: transcript)
-
-        let scheduledPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
-        let partialRequest = try #require(scheduledPartialRequest)
-        let partialResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("早上好")
-        )
-        let appliedPartialTranslation = state.applyPartialTranslationSuccess(partialResult, request: partialRequest)
+        let scheduledPreviewRequest = state.partialRequest()
+        let previewRequest = try #require(scheduledPreviewRequest)
+        let appliedPartialTranslation = state.applyPartial("早上好", for: previewRequest)
         #expect(appliedPartialTranslation)
 
-        _ = transcript.append(
-            RealtimeRecognitionResult(text: "good morning", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
+        _ = transcript.append(finalTranscript("good morning"), afterLongSilence: false)
         state.updateSources(from: transcript)
-
+        let previewPairs = [
+            SentencePair(original: "hello world", translation: "你好世界"),
+            SentencePair(original: "good morning", translation: "早上好"),
+        ]
         #expect(state.pendingSourceText.isEmpty)
         #expect(state.translationSourceText == "hello world\n\ngood morning")
         #expect(state.pendingTranslatedText.isEmpty)
-        #expect(state.sentencePairs == [
-            SentencePair(original: "hello world", translation: "你好世界"),
-            SentencePair(original: "good morning", translation: "早上好"),
-        ])
+        #expect(state.sentencePairs == previewPairs)
         #expect(state.translatedText == "你好世界\n早上好")
 
-        let secondFinalRequest = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
+        let secondFinalRequests = state.finalRequests()
+        let secondFinalRequest = try #require(secondFinalRequests.first)
         #expect(secondFinalRequest.translationText == "good morning")
-        let emptyPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let emptyPartialRequest = state.partialRequest()
         #expect(emptyPartialRequest == nil)
         #expect(state.pendingTranslatedText.isEmpty)
 
         _ = transcript.append("next", afterLongSilence: false)
         state.updateSources(from: transcript)
         #expect(state.pendingSourceText == "next")
-        #expect(state.sentencePairs == [
-            SentencePair(original: "hello world", translation: "你好世界"),
-            SentencePair(original: "good morning", translation: "早上好"),
-        ])
-
-        let scheduledNextPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        #expect(state.sentencePairs == previewPairs)
+        let scheduledNextPartialRequest = state.partialRequest()
         let nextPartialRequest = try #require(scheduledNextPartialRequest)
-        let nextPartialResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("下一句")
-        )
-        let appliedNextPartialTranslation = state.applyPartialTranslationSuccess(
-            nextPartialResult,
-            request: nextPartialRequest
-        )
+        let appliedNextPartialTranslation = state.applyPartial("下一句", for: nextPartialRequest)
         #expect(appliedNextPartialTranslation)
         #expect(state.pendingTranslatedText == "下一句")
-        #expect(state.sentencePairs == [
-            SentencePair(original: "hello world", translation: "你好世界"),
-            SentencePair(original: "good morning", translation: "早上好"),
-        ])
+        #expect(state.sentencePairs == previewPairs)
 
-        let secondFinalResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("早安")
-        )
-        let appliedSecondFinalTranslation = state.applyFinalTranslationSuccess(secondFinalResult, request: secondFinalRequest)
+        let appliedSecondFinalTranslation = state.applyFinal("早安", for: secondFinalRequest)
         #expect(appliedSecondFinalTranslation)
         #expect(state.translatedText == "你好世界\n早安")
         #expect(state.pendingTranslatedText == "下一句")
@@ -514,48 +335,21 @@ struct RealtimeIncrementalTranslationStateTests {
     @Test("Does not promote preview while partial source is still changing")
     func doesNotPromotePreviewWhilePartialSourceIsStillChanging() throws {
         var transcript = RealtimeTranscriptAccumulator()
-        _ = transcript.append(
-            RealtimeRecognitionResult(text: "hello world", confidence: 0.9, state: .final),
-            afterLongSilence: false
-        )
-
+        _ = transcript.append(finalTranscript("hello world"), afterLongSilence: false)
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(from: transcript)
-
-        let finalRequest = try #require(state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        ).first)
-        let finalResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("你好世界")
-        )
-        let appliedFinalTranslation = state.applyFinalTranslationSuccess(finalResult, request: finalRequest)
+        let finalRequests = state.finalRequests()
+        let finalRequest = try #require(finalRequests.first)
+        let appliedFinalTranslation = state.applyFinal("你好世界", for: finalRequest)
         #expect(appliedFinalTranslation)
-
         _ = transcript.append("good mor", afterLongSilence: false)
         state.updateSources(from: transcript)
-        let scheduledPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let scheduledPartialRequest = state.partialRequest()
         let partialRequest = try #require(scheduledPartialRequest)
-        let partialResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("早上")
-        )
-        let appliedPartialTranslation = state.applyPartialTranslationSuccess(partialResult, request: partialRequest)
+        let appliedPartialTranslation = state.applyPartial("早上", for: partialRequest)
         #expect(appliedPartialTranslation)
-
         _ = transcript.append("good morn", afterLongSilence: false)
         state.updateSources(from: transcript)
-
         #expect(state.pendingSourceText == "good morn")
         #expect(state.pendingTranslatedText == "早上")
         #expect(state.sentencePairs == [
@@ -571,26 +365,14 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "",
             pendingText: "First. unfinished"
         )
-        let scheduledPartialRequest = state.makePartialTranslationRequest(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let scheduledPartialRequest = state.partialRequest()
         let partialRequest = try #require(scheduledPartialRequest)
-        let partialResult = ModelExecutionResult(
-            modelID: ModelConfig.appleTranslateID,
-            duration: 0,
-            response: .success("未完成")
-        )
-        let appliedPartialTranslation = state.applyPartialTranslationSuccess(partialResult, request: partialRequest)
+        let appliedPartialTranslation = state.applyPartial("未完成", for: partialRequest)
         #expect(appliedPartialTranslation)
-
         state.updateSources(
             committedText: "",
             pendingText: "First. Second? unfinished"
         )
-
         #expect(state.pendingSourceText == "unfinished")
         #expect(state.pendingTranslatedText == "未完成")
         #expect(!state.sentencePairs.contains(SentencePair(original: "Second?", translation: "未完成")))
@@ -603,13 +385,7 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: "Cool. Cool. Cool.",
             pendingText: ""
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let requests = state.finalRequests()
 
         #expect(requests.map(\.translationText) == ["Cool."])
     }
@@ -623,40 +399,22 @@ struct RealtimeIncrementalTranslationStateTests {
             committedText: sentences.joined(separator: " "),
             pendingText: ""
         )
-
-        let requests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let requests = state.finalRequests()
         #expect(requests.count == segmentCount)
-
         for request in requests {
-            let result = ModelExecutionResult(
-                modelID: ModelConfig.appleTranslateID,
-                duration: 0,
-                response: .success("译文 \(request.translationText)"),
-                sentencePairs: [SentencePair(
-                    original: request.translationText,
-                    translation: "译文 \(request.translationText)"
-                )]
+            let translation = "译文 \(request.translationText)"
+            state.applyFinal(
+                translation,
+                pairs: [SentencePair(original: request.translationText, translation: translation)],
+                for: request
             )
-            _ = state.applyFinalTranslationSuccess(result, request: request)
         }
-
         // Every sentence stays displayed even though the cache evicted the earliest entries...
         #expect(state.sentencePairs.count == segmentCount)
         #expect(state.sentencePairs.map(\.original) == sentences)
         #expect(state.sentencePairs.allSatisfy { $0.translation == "译文 \($0.original)" })
-
         // ...and a fresh scheduling pass does not re-translate already-displayed sentences.
-        let followUpRequests = state.makeFinalTranslationRequests(
-            provider: .appleTranslator,
-            sourceLanguage: .english,
-            source: SourceLanguageOption.english.localeLanguage,
-            targetLanguage: .simplifiedChinese
-        )
+        let followUpRequests = state.finalRequests()
         #expect(followUpRequests.isEmpty)
     }
 }

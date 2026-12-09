@@ -14,7 +14,6 @@
 
     /// A compact view for iOS Translation Extension, mirroring the Mac MenuBarPopoverView style
     public struct ExtensionCompactView: View {
-        @Environment(\.colorScheme) private var colorScheme
         @Environment(\.openURL) private var openURL
         @StateObject private var viewModel: HomeViewModel
         @ObservedObject private var preferences = AppPreferences.shared
@@ -149,7 +148,7 @@
                     Text("Open in TLingo", comment: "Button in extension to open selected text in the main app")
                         .font(.system(size: 14, weight: .medium))
                 }
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(

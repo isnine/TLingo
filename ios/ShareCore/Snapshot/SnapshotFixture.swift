@@ -88,24 +88,13 @@ public enum SnapshotFixtureData {
     ]
 
     public static func cloudModels(for fixture: SnapshotFixture) -> [ModelConfig] {
-        switch fixture {
-        case .offlineAppleTranslation:
-            return []
-        case .multiModelTranslation, .realtimeBilingualLive, .realtimeAppleValidation,
-             .aiModels, .macRealtimeMultiLane,
-             .macRichConversation, .macHistoryChat:
-            return cloudModels
-        }
+        fixture == .offlineAppleTranslation ? [] : cloudModels
     }
 
     public static func translatePrompt(for fixture: SnapshotFixture) -> String {
-        switch fixture {
-        case .offlineAppleTranslation, .multiModelTranslation:
-            return directionalTranslatePrompt
-        case .realtimeBilingualLive, .realtimeAppleValidation, .aiModels,
-             .macRealtimeMultiLane, .macRichConversation, .macHistoryChat:
-            return defaultTranslatePrompt
-        }
+        [.offlineAppleTranslation, .multiModelTranslation].contains(fixture)
+            ? directionalTranslatePrompt
+            : defaultTranslatePrompt
     }
 
     public static func resultModels(for fixture: SnapshotFixture) -> [ModelConfig] {
@@ -117,8 +106,7 @@ public enum SnapshotFixtureData {
             return extensionShowcaseModels
         case .offlineAppleTranslation:
             return [ModelConfig.appleTranslate]
-        case .realtimeBilingualLive, .realtimeAppleValidation, .aiModels,
-             .macRealtimeMultiLane, .macHistoryChat:
+        default:
             return []
         }
     }
@@ -144,8 +132,7 @@ public enum SnapshotFixtureData {
             )
         case .offlineAppleTranslation:
             return locale.translation(for: ModelConfig.appleTranslateID)
-        case .realtimeBilingualLive, .realtimeAppleValidation, .aiModels,
-             .macRealtimeMultiLane, .macHistoryChat:
+        default:
             return ""
         }
     }
@@ -153,12 +140,11 @@ public enum SnapshotFixtureData {
     public static func realtimeFixture(for fixture: SnapshotFixture) -> SnapshotRealtimeBilingualLiveFixture? {
         switch fixture {
         case .realtimeBilingualLive:
-            return realtimeBilingualLive()
+            realtimeBilingualLive()
         case .realtimeAppleValidation:
-            return realtimeAppleValidation()
-        case .multiModelTranslation, .offlineAppleTranslation, .aiModels, .macRealtimeMultiLane,
-             .macRichConversation, .macHistoryChat:
-            return nil
+            realtimeAppleValidation()
+        default:
+            nil
         }
     }
 
@@ -169,10 +155,6 @@ public enum SnapshotFixtureData {
             guard let provider = RealtimeTranslationProvider(rawValue: fixture.translationProviderID) else {
                 preconditionFailure("Invalid snapshot realtime provider: \(fixture.translationProviderID)")
             }
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: fixture.recognitionModelID,
-                translationProvider: provider
-            )
             let pairs = fixture.segments.map {
                 SentencePair(original: $0.source, translation: $0.translation)
             }
@@ -188,7 +170,10 @@ public enum SnapshotFixtureData {
                 mode: .bilingual
             )
             return RealtimeLaneSnapshot(
-                configuration: configuration,
+                configuration: RealtimeLaneConfiguration(
+                    recognitionModelID: fixture.recognitionModelID,
+                    translationProvider: provider
+                ),
                 phase: .translating,
                 sourceText: sourceText,
                 translatedText: translatedText,
@@ -216,58 +201,13 @@ public enum SnapshotFixtureData {
         var sources = SnapshotLocaleCatalog.realtimeSourceTexts
         let scene = SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE")
         let usesSpanishForEnglishStore = locale.id == "en-US" && scene != nil
-        if locale.id == "es-ES" || locale.id == "zh-Hans" || usesSpanishForEnglishStore {
-            switch scene {
-            case "video":
-                if SnapshotLaunchArguments.value(after: "-SNAPSHOT_VARIANT") == "video-followup" {
-                    sources = [
-                        "The trail follows the river.",
-                        "We'll reach the village before sunset.",
-                        "Let's take a closer look.",
-                    ]
-                    translations = locale.id == "zh-Hans" ? [
-                        "这条小路沿着河流延伸。",
-                        "我们会在日落前到达村庄。",
-                        "让我们走近看看。",
-                    ] : [
-                        "El sendero sigue el río.",
-                        "Llegaremos al pueblo antes del atardecer.",
-                        "Vamos a verlo más de cerca.",
-                    ]
-                } else {
-                    sources = [
-                        "Wait for me by the old bridge.",
-                        "There's something I need to tell you.",
-                        "We'll find our way home.",
-                    ]
-                    translations = locale.id == "zh-Hans" ? [
-                        "在那座老桥边等我。",
-                        "我有话要告诉你。",
-                        "我们会找到回家的路。",
-                    ] : [
-                        "Espérame junto al viejo puente.",
-                        "Hay algo que necesito decirte.",
-                        "Encontraremos el camino a casa.",
-                    ]
-                }
-            case "travel":
-                sources = [
-                    "Where is the nearest train station?",
-                    "Does this train go to the city center?",
-                    "Thank you for your help.",
-                ]
-                translations = locale.id == "zh-Hans" ? [
-                    "最近的火车站在哪里？",
-                    "这趟火车到市中心吗？",
-                    "谢谢你的帮助。",
-                ] : [
-                    "¿Dónde está la estación de tren más cercana?",
-                    "¿Este tren va al centro de la ciudad?",
-                    "Gracias por tu ayuda.",
-                ]
-            default:
-                break
-            }
+        let isVideoFollowup = scene == "video"
+            && SnapshotLaunchArguments.value(after: "-SNAPSHOT_VARIANT") == "video-followup"
+        if locale.id == "es-ES" || locale.id == "zh-Hans" || usesSpanishForEnglishStore,
+           let lines = isVideoFollowup ? Optional(videoFollowupLines) : scene.flatMap({ storeSceneLines[$0] })
+        {
+            sources = lines.english
+            translations = locale.id == "zh-Hans" ? lines.chinese : lines.spanish
         }
         return SnapshotRealtimeBilingualLiveFixture(
             translationProvider: .appleTranslator,
@@ -290,6 +230,63 @@ public enum SnapshotFixtureData {
             translatedTextOverride: nil
         )
     }
+
+    private typealias StoreSceneLines = (english: [String], chinese: [String], spanish: [String])
+
+    private static let videoFollowupLines: StoreSceneLines = (
+        [
+            "The trail follows the river.",
+            "We'll reach the village before sunset.",
+            "Let's take a closer look.",
+        ],
+        [
+            "这条小路沿着河流延伸。",
+            "我们会在日落前到达村庄。",
+            "让我们走近看看。",
+        ],
+        [
+            "El sendero sigue el río.",
+            "Llegaremos al pueblo antes del atardecer.",
+            "Vamos a verlo más de cerca.",
+        ]
+    )
+
+    private static let storeSceneLines: [String: StoreSceneLines] = [
+        "video": (
+            [
+                "Wait for me by the old bridge.",
+                "There's something I need to tell you.",
+                "We'll find our way home.",
+            ],
+            [
+                "在那座老桥边等我。",
+                "我有话要告诉你。",
+                "我们会找到回家的路。",
+            ],
+            [
+                "Espérame junto al viejo puente.",
+                "Hay algo que necesito decirte.",
+                "Encontraremos el camino a casa.",
+            ]
+        ),
+        "travel": (
+            [
+                "Where is the nearest train station?",
+                "Does this train go to the city center?",
+                "Thank you for your help.",
+            ],
+            [
+                "最近的火车站在哪里？",
+                "这趟火车到市中心吗？",
+                "谢谢你的帮助。",
+            ],
+            [
+                "¿Dónde está la estación de tren más cercana?",
+                "¿Este tren va al centro de la ciudad?",
+                "Gracias por tu ayuda.",
+            ]
+        ),
+    ]
 
     public static func realtimeAppleValidation() -> SnapshotRealtimeBilingualLiveFixture {
         let source =
@@ -331,36 +328,39 @@ public struct SnapshotStoreScene {
                 results: Dictionary(uniqueKeysWithValues: zip(localizedModelOrder, results))
             )
         }
+        let english: (input: String, results: [String])
         switch scene {
         case "compare":
-            return SnapshotStoreScene(
-                sourceLanguage: .spanish,
-                targetLanguage: .english,
-                input: "Los tacos de este sitio están de muerte. Tengo que volver sí o sí.",
-                results: [
-                    ModelConfig.appleTranslateID: "The tacos of this place are to death. I have to return yes or yes.",
-                    "microsoft-translate": "The tacos at this site are deadly. I have to come back yes or yes.",
-                    "gpt-5.4": "The tacos here are to die for. I'm coming back no matter what.",
-                    "DeepSeek-V4-Pro": "This place's tacos are amazing. I have to come back for sure.",
-                    "Kimi-K2.6": "These tacos are killer. I'm definitely coming back.",
+            english = (
+                "Los tacos de este sitio están de muerte. Tengo que volver sí o sí.",
+                [
+                    "The tacos of this place are to death. I have to return yes or yes.",
+                    "The tacos at this site are deadly. I have to come back yes or yes.",
+                    "The tacos here are to die for. I'm coming back no matter what.",
+                    "This place's tacos are amazing. I have to come back for sure.",
+                    "These tacos are killer. I'm definitely coming back.",
                 ]
             )
         case "anywhere":
-            return SnapshotStoreScene(
-                sourceLanguage: .spanish,
-                targetLanguage: .english,
-                input: "Nuestro vuelo se ha retrasado, así que movamos la reunión al viernes por la mañana.",
-                results: [
-                    ModelConfig.appleTranslateID: "Our flight has been delayed, so let's move the meeting to Friday morning.",
-                    "microsoft-translate": "Our flight is delayed, so let's move the meeting to Friday morning.",
-                    "gpt-5.4": "Our flight's been delayed, so let's push the meeting to Friday morning.",
-                    "DeepSeek-V4-Pro": "Our flight is delayed. Could we move the meeting to Friday morning?",
-                    "Kimi-K2.6": "Since our flight is delayed, let's move the meeting to Friday morning.",
+            english = (
+                "Nuestro vuelo se ha retrasado, así que movamos la reunión al viernes por la mañana.",
+                [
+                    "Our flight has been delayed, so let's move the meeting to Friday morning.",
+                    "Our flight is delayed, so let's move the meeting to Friday morning.",
+                    "Our flight's been delayed, so let's push the meeting to Friday morning.",
+                    "Our flight is delayed. Could we move the meeting to Friday morning?",
+                    "Since our flight is delayed, let's move the meeting to Friday morning.",
                 ]
             )
         default:
             return nil
         }
+        return SnapshotStoreScene(
+            sourceLanguage: .spanish,
+            targetLanguage: .english,
+            input: english.input,
+            results: Dictionary(uniqueKeysWithValues: zip(localizedModelOrder, english.results))
+        )
     }
 }
 

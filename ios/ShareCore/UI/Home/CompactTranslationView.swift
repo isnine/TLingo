@@ -18,7 +18,6 @@
     import SwiftUI
 
     public struct CompactTranslationView<TrailingFooter: View>: View {
-        @Environment(\.colorScheme) private var colorScheme
         @ObservedObject private var viewModel: HomeViewModel
 
         private let onReplace: ((String) -> Void)?
@@ -131,9 +130,10 @@
                 } label: {
                     Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(viewModel.isSpeakingInputText ? colors.error : colors.accent)
+                        .foregroundStyle(viewModel.isSpeakingInputText ? colors.error : colors.accent)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
             }
         }
 
@@ -147,9 +147,10 @@
                 } label: {
                     Image(systemName: "text.bubble")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Chat")
             }
         }
 
@@ -195,7 +196,7 @@
         private var hintLabel: some View {
             Text(viewModel.placeholderHint)
                 .font(.system(size: 13))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 8)
         }
@@ -274,20 +275,20 @@
                     }
                 }
                 .font(.system(size: 14))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(run.modelDisplayName)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .lineLimit(1)
                     .layoutPriority(1)
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
             .padding(.horizontal, usesCompactSnapshotMetrics ? TLingoSpacing.xs : TLingoSpacing.md)
             .padding(.vertical, 12)
@@ -306,11 +307,11 @@
             case .success:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 13))
-                    .foregroundColor(colors.success)
+                    .foregroundStyle(colors.success)
             case .failure:
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.system(size: 13))
-                    .foregroundColor(colors.error)
+                    .foregroundStyle(colors.error)
             }
         }
 

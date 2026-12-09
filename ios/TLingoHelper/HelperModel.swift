@@ -51,9 +51,7 @@ final class HelperModel: ObservableObject {
     }
 
     var state: State {
-        if !isEnabled {
-            return .paused
-        }
+        guard isEnabled else { return .paused }
         return isAccessibilityGranted ? .ready : .needsAccessibility
     }
 
@@ -76,18 +74,16 @@ final class HelperModel: ObservableObject {
             self?.selectionMonitor.suppressBriefly()
         }
         triggerIconController.onCaptureFailed = { [weak self] in
-            guard let self else { return }
-            showNotice(
-                unavailableMessage ?? String(localized: "Couldn't read the selected text. Select it again and retry.")
+            self?.showUnavailableNotice(
+                or: String(localized: "Couldn't read the selected text. Select it again and retry.")
             )
         }
         triggerIconController.onCaptureStarted = { [weak self] in
             self?.notice.show(String(localized: "Reading selected text…"), isProgress: true)
         }
         triggerIconController.onCaptureCancelled = { [weak self] in
-            guard let self else { return }
-            showNotice(
-                unavailableMessage ?? String(localized: "Selection capture was cancelled. Select the text again and retry.")
+            self?.showUnavailableNotice(
+                or: String(localized: "Selection capture was cancelled. Select the text again and retry.")
             )
         }
         triggerIconController.onTranslateRequested = { [weak self] selection, actionID in
@@ -191,6 +187,10 @@ final class HelperModel: ObservableObject {
             return String(localized: "Grant TLingoHelper Accessibility access, then try again.")
         }
         return nil
+    }
+
+    private func showUnavailableNotice(or fallback: String) {
+        showNotice(unavailableMessage ?? fallback)
     }
 
     func openTLingo() {

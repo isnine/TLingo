@@ -10,14 +10,31 @@ import Testing
 
 @Suite("HomeViewModel target language resolution")
 struct HomeViewModelLanguageResolutionTests {
+    private let japaneseText = "2時まで仕事してその後準備して6時に山中湖ってあたまおかしすぎるって"
+
+    private func resolve(
+        _ text: String,
+        source: SourceLanguageOption = .auto,
+        preferred: TargetLanguageOption = .appLanguage,
+        override: TargetLanguageOption? = nil,
+        candidates: [TargetLanguageOption] = [.simplifiedChinese, .english]
+    ) -> HomeViewModel.LanguageResolution {
+        HomeViewModel.resolveLanguages(
+            text: text,
+            sourcePreference: source,
+            preferredTarget: preferred,
+            override: override,
+            matchCandidates: candidates
+        )
+    }
+
     @Test("Automatic target preferences do not exclude Japanese source text", arguments: [false, true])
     func automaticTargetDetectsJapanese(usesOverride: Bool) {
-        let result = HomeViewModel.resolveLanguages(
-            text: "2時まで仕事してその後準備して6時に山中湖ってあたまおかしすぎるって",
-            sourcePreference: .auto,
-            preferredTarget: usesOverride ? .english : .appLanguage,
+        let result = resolve(
+            japaneseText,
+            preferred: usesOverride ? .english : .appLanguage,
             override: usesOverride ? .appLanguage : nil,
-            matchCandidates: [.simplifiedChinese, .englishUnitedStates]
+            candidates: [.simplifiedChinese, .englishUnitedStates]
         )
 
         #expect(result.sourceCode == "ja")
@@ -29,110 +46,64 @@ struct HomeViewModelLanguageResolutionTests {
     @Test("A manually selected source still wins over detection")
     func manualSourceWinsOverDetection() throws {
         let source = try #require(SourceLanguageOption(rawValue: "en"))
-        let result = HomeViewModel.resolveLanguages(
-            text: "2時まで仕事してその後準備して6時に山中湖ってあたまおかしすぎるって",
-            sourcePreference: source,
-            preferredTarget: .appLanguage,
-            override: nil,
-            matchCandidates: [.simplifiedChinese, .englishUnitedStates]
-        )
+        let result = resolve(japaneseText, source: source, candidates: [.simplifiedChinese, .englishUnitedStates])
 
         #expect(result.sourceCode == "en")
         #expect(result.displaySource == source)
         #expect(result.target == .simplifiedChinese)
     }
 
-    @Test("Manual target is not marked as redirected even when it matches source")
-    func manualTargetDoesNotRedirect() {
-        let result = HomeViewModel.resolveTargetLanguage(
-            preferred: .english,
-            override: nil,
-            sourceCode: "en",
-            matchCandidates: [.english, .simplifiedChinese]
-        )
+    @Test("Manual targets are not redirected, Match resolves away from the source, and a manual override wins")
+    func resolvesTargetLanguage() {
+        let cases: [(
+            preferred: TargetLanguageOption,
+            override: TargetLanguageOption?,
+            sourceCode: String,
+            candidates: [TargetLanguageOption],
+            target: TargetLanguageOption,
+            displayTarget: TargetLanguageOption?
+        )] = [
+            // Manual target is not marked as redirected even when it matches the source.
+            (.english, nil, "en", [.english, .simplifiedChinese], .english, nil),
+            (.appLanguage, nil, "zh-Hans", [.simplifiedChinese, .english], .english, .english),
+            (.appLanguage, .japanese, "ja", [.japanese, .english], .japanese, .japanese),
+        ]
+        for (preferred, override, sourceCode, candidates, target, displayTarget) in cases {
+            let result = HomeViewModel.resolveTargetLanguage(
+                preferred: preferred,
+                override: override,
+                sourceCode: sourceCode,
+                matchCandidates: candidates
+            )
 
-        #expect(result.target == .english)
-        #expect(result.displayTarget == nil)
+            #expect(result.target == target, "\(sourceCode)")
+            #expect(result.displayTarget == displayTarget, "\(sourceCode)")
+        }
     }
 
-    @Test("Match target resolves away from source")
-    func matchTargetRedirectsAwayFromSource() {
-        let result = HomeViewModel.resolveTargetLanguage(
-            preferred: .appLanguage,
-            override: nil,
-            sourceCode: "zh-Hans",
-            matchCandidates: [.simplifiedChinese, .english]
-        )
-
-        #expect(result.target == .english)
-        #expect(result.displayTarget == .english)
-    }
-
-    @Test("Manual override wins over Match resolution")
-    func manualOverrideWinsOverMatch() {
-        let result = HomeViewModel.resolveTargetLanguage(
-            preferred: .appLanguage,
-            override: .japanese,
-            sourceCode: "ja",
-            matchCandidates: [.japanese, .english]
-        )
-
-        #expect(result.target == .japanese)
-        #expect(result.displayTarget == .japanese)
-    }
-
-    @Test("Automatic target flags fallback only when the first language is skipped")
+    @Test("Automatic target flags fallback only when the first language is skipped, never for a manual override")
     func automaticTargetFlagsFallbackWhenFirstLanguageIsSkipped() throws {
         let chinese = try #require(SourceLanguageOption(rawValue: "zh-Hans"))
         let english = try #require(SourceLanguageOption(rawValue: "en"))
 
-        let fallback = HomeViewModel.resolveLanguages(
-            text: "会议改到周四下午了",
-            sourcePreference: chinese,
-            preferredTarget: .appLanguage,
-            override: nil,
-            matchCandidates: [.simplifiedChinese, .english]
-        )
+        let fallback = resolve("会议改到周四下午了", source: chinese)
         #expect(fallback.target == .english)
         #expect(fallback.isMatchFallback)
 
-        let primary = HomeViewModel.resolveLanguages(
-            text: "The meeting moved to Thursday",
-            sourcePreference: english,
-            preferredTarget: .appLanguage,
-            override: nil,
-            matchCandidates: [.simplifiedChinese, .english]
-        )
+        let primary = resolve("The meeting moved to Thursday", source: english)
         #expect(primary.target == .simplifiedChinese)
         #expect(!primary.isMatchFallback)
+
+        let overridden = resolve("会议改到周四下午了", source: chinese, override: .japanese)
+        #expect(overridden.target == .japanese)
+        #expect(!overridden.isMatchFallback)
     }
 
     @Test("Minimal Chinese detection code maps to Simplified Chinese source")
     func minimalChineseCodeMapsToSimplifiedChinese() {
-        let result = HomeViewModel.resolveLanguages(
-            text: "会议改到周四下午了，请大家准时参加",
-            sourcePreference: .auto,
-            preferredTarget: .appLanguage,
-            override: nil,
-            matchCandidates: [.simplifiedChinese, .english]
-        )
+        let result = resolve("会议改到周四下午了，请大家准时参加")
         #expect(result.displaySource == SourceLanguageOption(rawValue: "zh-Hans"))
         #expect(result.target == .english)
-    }
-
-    @Test("Manual override is never reported as an automatic target fallback")
-    func manualOverrideIsNotFallback() throws {
-        let chinese = try #require(SourceLanguageOption(rawValue: "zh-Hans"))
-
-        let result = HomeViewModel.resolveLanguages(
-            text: "会议改到周四下午了",
-            sourcePreference: chinese,
-            preferredTarget: .appLanguage,
-            override: .japanese,
-            matchCandidates: [.simplifiedChinese, .english]
-        )
-        #expect(result.target == .japanese)
-        #expect(!result.isMatchFallback)
     }
 
     @Test("Translation equality preserves Chinese script")

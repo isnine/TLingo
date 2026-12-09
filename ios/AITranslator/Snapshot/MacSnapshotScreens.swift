@@ -13,10 +13,7 @@
         static func current(
             arguments: [String] = ProcessInfo.processInfo.arguments
         ) -> MacSnapshotScene? {
-            guard let value = SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE", in: arguments) else {
-                return nil
-            }
-            return MacSnapshotScene(rawValue: value)
+            SnapshotLaunchArguments.value(after: "-SNAPSHOT_SCENE", in: arguments).flatMap { MacSnapshotScene(rawValue: $0) }
         }
 
         var initialTab: RootTabView.TabItem {
@@ -55,10 +52,9 @@
             let featured = historyRecord(localeID: localeID)
             let sidebarRecords = scenes.history.sidebarRecords.enumerated().map { index, fixture in
                 let timestamp = Date(timeIntervalSince1970: 1_783_842_600 - Double(index * 900))
-                if fixture.kind == "realtime" {
-                    return makeRealtimeRecord(fixture: fixture, timestamp: timestamp)
-                }
-                return makeTextRecord(fixture: fixture, timestamp: timestamp)
+                return fixture.kind == "realtime"
+                    ? makeRealtimeRecord(fixture: fixture, timestamp: timestamp)
+                    : makeTextRecord(fixture: fixture, timestamp: timestamp)
             }
             return [featured] + sidebarRecords
         }

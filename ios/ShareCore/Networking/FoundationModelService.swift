@@ -187,38 +187,15 @@ public final class FoundationModelService: Sendable {
             )
             let session = try Self.makeSession(model: model, instructions: resolved.instructions)
 
-            switch action.outputType {
+            let run = switch action.outputType {
             case .sentencePairs:
-                return try await performSentencePairs(
-                    session: session,
-                    prompt: resolved.prompt,
-                    modelID: model.id,
-                    start: start,
-                    partialHandler: partialHandler
-                )
+                performSentencePairs
             case .grammarCheck:
-                return try await performGrammarCheck(
-                    session: session,
-                    prompt: resolved.prompt,
-                    modelID: model.id,
-                    start: start,
-                    partialHandler: partialHandler
-                )
+                performGrammarCheck
             case .markdown, .diff, .translate:
-                return try await performPlainText(
-                    session: session,
-                    prompt: resolved.prompt,
-                    modelID: model.id,
-                    start: start,
-                    partialHandler: partialHandler
-                )
+                performPlainText
             }
-        } catch is CancellationError {
-            return ModelExecutionResult(
-                modelID: model.id,
-                duration: Date().timeIntervalSince(start),
-                response: .failure(CancellationError())
-            )
+            return try await run(session, resolved.prompt, model.id, start, partialHandler)
         } catch {
             return ModelExecutionResult(
                 modelID: model.id,
@@ -249,7 +226,7 @@ public final class FoundationModelService: Sendable {
             await partialHandler(finalText)
         }
 
-        let trimmed = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = finalText.whitespaceTrimmed
         guard !trimmed.isEmpty else {
             throw FoundationModelServiceError.emptyContent
         }
@@ -317,12 +294,10 @@ public final class FoundationModelService: Sendable {
         for try await snapshot in session.streamResponse(to: prompt) {
             try Task.checkCancellation()
             finalText = snapshot.content
-            if let partialHandler {
-                partialHandler(modelID, .text(finalText))
-            }
+            partialHandler?(modelID, .text(finalText))
         }
 
-        let trimmed = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = finalText.whitespaceTrimmed
         guard !trimmed.isEmpty else {
             throw FoundationModelServiceError.emptyContent
         }
@@ -344,16 +319,16 @@ public final class FoundationModelService: Sendable {
         for try await snapshot in session.streamResponse(to: prompt, generating: GeneratedSentencePairs.self) {
             try Task.checkCancellation()
             finalPairs = snapshot.content.sentencePairs?.compactMap { pair in
-                guard let original = pair.original?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      let translation = pair.translation?.trimmingCharacters(in: .whitespacesAndNewlines),
+                guard let original = pair.original?.whitespaceTrimmed,
+                      let translation = pair.translation?.whitespaceTrimmed,
                       !original.isEmpty, !translation.isEmpty
                 else {
                     return nil
                 }
                 return SentencePair(original: original, translation: translation)
             } ?? []
-            if let partialHandler, !finalPairs.isEmpty {
-                partialHandler(modelID, .sentencePairs(finalPairs))
+            if !finalPairs.isEmpty {
+                partialHandler?(modelID, .sentencePairs(finalPairs))
             }
         }
 
@@ -378,13 +353,11 @@ public final class FoundationModelService: Sendable {
         var additionalText = ""
         for try await snapshot in session.streamResponse(to: prompt, generating: GeneratedGrammarCheck.self) {
             try Task.checkCancellation()
-            revisedText = snapshot.content.revisedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            additionalText = snapshot.content.additionalText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if let partialHandler {
-                let text = [revisedText, additionalText].filter { !$0.isEmpty }.joined(separator: "\n\n")
-                if !text.isEmpty {
-                    partialHandler(modelID, .text(text))
-                }
+            revisedText = snapshot.content.revisedText?.whitespaceTrimmed ?? ""
+            additionalText = snapshot.content.additionalText?.whitespaceTrimmed ?? ""
+            let text = [revisedText, additionalText].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            if !text.isEmpty {
+                partialHandler?(modelID, .text(text))
             }
         }
 

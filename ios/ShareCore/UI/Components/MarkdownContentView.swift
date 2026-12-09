@@ -173,8 +173,20 @@ public struct MarkdownContentView: View {
         textColor ?? colors.textPrimary
     }
 
+    /// Line-limited previews (History rows) re-render on scroll and filtering.
+    @MainActor
+    private static var previewCache: [String: AttributedString] = [:]
+
     private var previewText: AttributedString {
-        (try? AttributedString(markdown: text)) ?? AttributedString(text)
+        if let cached = Self.previewCache[text] {
+            return cached
+        }
+        let parsed = (try? AttributedString(markdown: text)) ?? AttributedString(text)
+        if Self.previewCache.count >= Self.documentCacheLimit {
+            Self.previewCache.removeAll(keepingCapacity: true)
+        }
+        Self.previewCache[text] = parsed
+        return parsed
     }
 
     private var previewFont: Font {

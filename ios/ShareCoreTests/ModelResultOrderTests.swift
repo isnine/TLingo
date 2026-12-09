@@ -16,14 +16,18 @@ struct ModelResultOrderTests {
         return run
     }
 
+    private func sortedIDs(
+        _ runs: [HomeViewModel.ModelRunViewState],
+        _ order: ModelResultOrder,
+        _ catalog: [ModelConfig]
+    ) -> [String] {
+        HomeViewModel.sortModelRuns(runs, order: order, catalog: catalog).map(\.id)
+    }
+
     @Test func completionOrderUsesArrivalNotDurationOrCatalog() {
         let runs = [completed(premium, at: 20), completed(free, at: 10)]
-        #expect(HomeViewModel.sortModelRuns(
-            runs, order: .firstCompletedFirst, catalog: [premium, free]
-        ).map(\.id) == [free.id, premium.id])
-        #expect(HomeViewModel.sortModelRuns(
-            runs, order: .modelList, catalog: [premium, free]
-        ).map(\.id) == [premium.id, free.id])
+        #expect(sortedIDs(runs, .firstCompletedFirst, [premium, free]) == [free.id, premium.id])
+        #expect(sortedIDs(runs, .modelList, [premium, free]) == [premium.id, free.id])
     }
 
     @Test func catalogPreservesOrderWithinEachGroup() {
@@ -53,9 +57,9 @@ struct ModelResultOrderTests {
             + [ModelConfig.microsoftTranslateID, ModelConfig.appleTranslateID]
             + ModelConfig.appleIntelligenceModels.map(\.id))
         let runs = [completed(free, at: 10), completed(premium, at: 20), completed(secondPremium, at: 30)]
-        #expect(HomeViewModel.sortModelRuns(runs, order: .modelList, catalog: catalog).map(\.id)
+        #expect(sortedIDs(runs, .modelList, catalog)
             == [secondPremium.id, premium.id, free.id])
-        #expect(HomeViewModel.sortModelRuns(runs, order: .firstCompletedFirst, catalog: catalog).map(\.id)
+        #expect(sortedIDs(runs, .firstCompletedFirst, catalog)
             == [free.id, premium.id, secondPremium.id])
     }
 
@@ -70,24 +74,23 @@ struct ModelResultOrderTests {
     }
 
     @Test func listOrderPersistsAndRefreshesAcrossPreferenceInstances() throws {
-        let suite = "ModelListOrderTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = AppPreferences(defaults: defaults)
-        #expect(preferences.modelListOrder == ModelListOrder())
-        var order = ModelListOrder()
-        order.sections = [.ai, .appleIntelligence, .translation]
-        order.modelIDsBySection[ModelListSection.ai.rawValue] = [premium.id]
-        preferences.setModelListOrder(order)
-        let other = AppPreferences(defaults: defaults)
-        #expect(other.modelListOrder == order)
-        order.modelIDsBySection[ModelListSection.ai.rawValue] = [free.id, premium.id]
-        other.setModelListOrder(order)
-        preferences.refreshFromDefaults()
-        #expect(preferences.modelListOrder == order)
-        defaults.set(Data("invalid".utf8), forKey: "model_list_order")
-        preferences.refreshFromDefaults()
-        #expect(preferences.modelListOrder == ModelListOrder())
+        try withTemporaryDefaults("ModelListOrderTests") { defaults in
+            let preferences = AppPreferences(defaults: defaults)
+            #expect(preferences.modelListOrder == ModelListOrder())
+            var order = ModelListOrder()
+            order.sections = [.ai, .appleIntelligence, .translation]
+            order.modelIDsBySection[ModelListSection.ai.rawValue] = [premium.id]
+            preferences.setModelListOrder(order)
+            let other = AppPreferences(defaults: defaults)
+            #expect(other.modelListOrder == order)
+            order.modelIDsBySection[ModelListSection.ai.rawValue] = [free.id, premium.id]
+            other.setModelListOrder(order)
+            preferences.refreshFromDefaults()
+            #expect(preferences.modelListOrder == order)
+            defaults.set(Data("invalid".utf8), forKey: "model_list_order")
+            preferences.refreshFromDefaults()
+            #expect(preferences.modelListOrder == ModelListOrder())
+        }
     }
 
     @Test func pendingAndFailuresRemainBelowResultsForArrivalOrders() {
@@ -96,25 +99,17 @@ struct ModelResultOrderTests {
             model: ModelConfig.appleTranslate,
             status: .failure(message: "Failed", duration: 0)
         )
-        #expect(HomeViewModel.sortModelRuns(
-            [failed, pending, completed(free, at: 10)],
-            order: .firstCompletedFirst,
-            catalog: [premium, free, ModelConfig.appleTranslate]
-        ).map(\.id) == [free.id, premium.id, ModelConfig.appleTranslateID])
-        #expect(HomeViewModel.sortModelRuns(
-            [failed, pending, completed(free, at: 10)],
-            order: .modelList, catalog: [ModelConfig.appleTranslate, premium, free]
-        ).map(\.id) == [premium.id, free.id, ModelConfig.appleTranslateID])
+        let runs = [failed, pending, completed(free, at: 10)]
+        #expect(sortedIDs(runs, .firstCompletedFirst, [premium, free, ModelConfig.appleTranslate])
+            == [free.id, premium.id, ModelConfig.appleTranslateID])
+        #expect(sortedIDs(runs, .modelList, [ModelConfig.appleTranslate, premium, free])
+            == [premium.id, free.id, ModelConfig.appleTranslateID])
     }
 
     @Test func equalTimesAndUnknownModelsHaveStableOrder() {
         let runs = [completed(free, at: 10), completed(premium, at: 10)]
-        #expect(HomeViewModel.sortModelRuns(
-            runs, order: .firstCompletedFirst, catalog: []
-        ).map(\.id) == runs.map(\.id))
-        #expect(HomeViewModel.sortModelRuns(
-            runs, order: .modelList, catalog: [premium, free]
-        ).map(\.id) == [premium.id, free.id])
+        #expect(sortedIDs(runs, .firstCompletedFirst, []) == runs.map(\.id))
+        #expect(sortedIDs(runs, .modelList, [premium, free]) == [premium.id, free.id])
     }
 
     @Test func retryUsesNewCompletionTime() {
@@ -122,33 +117,27 @@ struct ModelResultOrderTests {
         retried.status = .running(start: Date())
         retried.firstOutputAt = nil
         let other = completed(premium, at: 20)
-        #expect(HomeViewModel.sortModelRuns(
-            [retried, other], order: .firstCompletedFirst, catalog: [free, premium]
-        ).map(\.id) == [premium.id, free.id])
+        #expect(sortedIDs([retried, other], .firstCompletedFirst, [free, premium]) == [premium.id, free.id])
         retried = completed(free, at: 30)
-        #expect(HomeViewModel.sortModelRuns(
-            [retried, other], order: .firstCompletedFirst, catalog: [free, premium]
-        ).map(\.id) == [premium.id, free.id])
+        #expect(sortedIDs([retried, other], .firstCompletedFirst, [free, premium]) == [premium.id, free.id])
     }
 
     @Test func preferenceDefaultsPersistsAndRefreshes() throws {
-        let suite = "ModelResultOrderTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = AppPreferences(defaults: defaults)
-        #expect(preferences.modelResultOrder == .firstCompletedFirst)
-        for order in ModelResultOrder.allCases {
-            preferences.setModelResultOrder(order)
-            #expect(AppPreferences(defaults: defaults).modelResultOrder == order)
+        try withTemporaryDefaults("ModelResultOrderTests") { defaults in
+            let preferences = AppPreferences(defaults: defaults)
+            #expect(preferences.modelResultOrder == .firstCompletedFirst)
+            for order in ModelResultOrder.allCases {
+                preferences.setModelResultOrder(order)
+                #expect(AppPreferences(defaults: defaults).modelResultOrder == order)
+            }
+            // A retired value and an invalid one both fall back to the default.
+            for stored in ["lastCompletedFirst", "invalid"] {
+                preferences.setModelResultOrder(.modelList)
+                defaults.set(stored, forKey: "model_result_order")
+                preferences.refreshFromDefaults()
+                #expect(preferences.modelResultOrder == .firstCompletedFirst, "\(stored)")
+            }
         }
-        preferences.setModelResultOrder(.modelList)
-        defaults.set("lastCompletedFirst", forKey: "model_result_order")
-        preferences.refreshFromDefaults()
-        #expect(preferences.modelResultOrder == .firstCompletedFirst)
-        preferences.setModelResultOrder(.modelList)
-        defaults.set("invalid", forKey: "model_result_order")
-        preferences.refreshFromDefaults()
-        #expect(preferences.modelResultOrder == .firstCompletedFirst)
     }
 
     @Test func bestResultFirstOrdersByRecommendedScoreDefectiveAndFailures() {
@@ -169,11 +158,8 @@ struct ModelResultOrderTests {
         )
 
         // Pre-evaluation fallback matches arrival order (A, B, C, pending D, failed E).
-        #expect(HomeViewModel.sortModelRuns(
-            [failedE, pendingD, runC, runB, runA],
-            order: .bestResultFirst,
-            catalog: catalog
-        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
+        let arrivalOrder = [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id]
+        #expect(sortedIDs([failedE, pendingD, runC, runB, runA], .bestResultFirst, catalog) == arrivalOrder)
 
         // Post-evaluation: C recommended (even if score tie/lower), B healthy higher score, A defective.
         runA.evaluation = ModelRunEvaluation(
@@ -189,22 +175,12 @@ struct ModelResultOrderTests {
             accuracy: 0.95, naturalness: 0.9, choiceProbability: 0.70, defectProbability: 0.02
         )
 
-        #expect(HomeViewModel.sortModelRuns(
-            [failedE, pendingD, runA, runB, runC],
-            order: .bestResultFirst,
-            catalog: catalog
-        ).map(\.id) == [modelC.id, modelB.id, modelD.id, modelA.id, modelE.id])
+        #expect(sortedIDs([failedE, pendingD, runA, runB, runC], .bestResultFirst, catalog)
+            == [modelC.id, modelB.id, modelD.id, modelA.id, modelE.id])
 
         // Other orderings remain unaffected by evaluation.
-        #expect(HomeViewModel.sortModelRuns(
-            [failedE, pendingD, runC, runB, runA],
-            order: .firstCompletedFirst,
-            catalog: catalog
-        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
-        #expect(HomeViewModel.sortModelRuns(
-            [failedE, pendingD, runC, runB, runA],
-            order: .modelList,
-            catalog: catalog
-        ).map(\.id) == [modelA.id, modelB.id, modelC.id, modelD.id, modelE.id])
+        for order: ModelResultOrder in [.firstCompletedFirst, .modelList] {
+            #expect(sortedIDs([failedE, pendingD, runC, runB, runA], order, catalog) == arrivalOrder, "\(order)")
+        }
     }
 }

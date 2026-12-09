@@ -426,11 +426,6 @@ extension RealtimeSessionStore {
         translationState.updateSources(from: transcriptAccumulator)
     }
 
-    func updateTranscriptPresentation() {
-        updateTranslationSources()
-        syncTranslationStatePresentation()
-    }
-
     func enqueueFinalTranslationRequests(
         provider: RealtimeTranslationProvider,
         sourceLanguage: SourceLanguageOption,
@@ -632,19 +627,44 @@ extension RealtimeSessionStore {
     }
 }
 
-extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
-    nonisolated func realtimeLiveSpeechTranscriber(
-        _: RealtimeLiveSpeechTranscriber,
+extension RealtimeSessionStore {
+    /// Runs `handle` on the main actor for a callback of the current session; `stop()` drains these first.
+    nonisolated func deliverCallback(
         sessionID: UUID,
-        didRecognize result: RealtimeRecognitionResult
+        _ handle: @escaping @MainActor @Sendable (RealtimeSessionStore) -> Void
     ) {
         let callbackDrain = callbackDrain
         callbackDrain.enter()
         Task { @MainActor [weak self] in
             defer { callbackDrain.leave() }
             guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-            handleRecognized(result)
+            handle(self)
         }
+    }
+
+    nonisolated func deliverRecognitionFailure(_ error: Error, sessionID: UUID, context: String) {
+        let callbackDrain = callbackDrain
+        callbackDrain.untrackedMainActorTask { [weak self] in
+            guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+            await handleRuntimeFailure(error, context: context)
+        }
+    }
+
+    nonisolated func autosaveHistoryIfSegmentCompleted(_ completedAudioSegment: Bool) {
+        guard completedAudioSegment else { return }
+        Task { @MainActor [weak self] in
+            self?.autosaveRealtimeHistoryIfNeeded()
+        }
+    }
+}
+
+extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
+    nonisolated func realtimeLiveSpeechTranscriber(
+        _: RealtimeLiveSpeechTranscriber,
+        sessionID: UUID,
+        didRecognize result: RealtimeRecognitionResult
+    ) {
+        deliverCallback(sessionID: sessionID) { $0.handleRecognized(result) }
     }
 
     nonisolated func realtimeLiveSpeechTranscriber(
@@ -652,11 +672,7 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
         sessionID: UUID,
         didFail error: Error
     ) {
-        let callbackDrain = callbackDrain
-        callbackDrain.untrackedMainActorTask { [weak self] in
-            guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-            await handleRuntimeFailure(error, context: "speech")
-        }
+        deliverRecognitionFailure(error, sessionID: sessionID, context: "speech")
     }
 }
 
@@ -667,13 +683,9 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             sessionID: UUID,
             didRecognize result: RealtimeRecognitionResult
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.enter()
-            Task { @MainActor [weak self] in
-                defer { callbackDrain.leave() }
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                noteGeminiTranscribeSpeech()
-                handleRecognized(result)
+            deliverCallback(sessionID: sessionID) {
+                $0.noteGeminiTranscribeSpeech()
+                $0.handleRecognized(result)
             }
         }
 
@@ -682,11 +694,7 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             sessionID: UUID,
             didFail error: Error
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.untrackedMainActorTask { [weak self] in
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                await handleRuntimeFailure(error, context: "geminiTranscribe")
-            }
+            deliverRecognitionFailure(error, sessionID: sessionID, context: "geminiTranscribe")
         }
     }
 #endif
@@ -698,13 +706,7 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             sessionID: UUID,
             didRecognize result: RealtimeRecognitionResult
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.enter()
-            Task { @MainActor [weak self] in
-                defer { callbackDrain.leave() }
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                handleRecognized(result)
-            }
+            deliverCallback(sessionID: sessionID) { $0.handleRecognized(result) }
         }
 
         nonisolated func realtimeFluidAudioRecognizer(
@@ -712,11 +714,7 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             sessionID: UUID,
             didFail error: Error
         ) {
-            let callbackDrain = callbackDrain
-            callbackDrain.untrackedMainActorTask { [weak self] in
-                guard let self, shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
-                await handleRuntimeFailure(error, context: "fluidAudio")
-            }
+            deliverRecognitionFailure(error, sessionID: sessionID, context: "fluidAudio")
         }
     }
 #endif
@@ -728,22 +726,12 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
             didOutput sampleBuffer: CMSampleBuffer
         ) {
             if capture === secondarySystemAudioCapture {
-                let completedAudioSegment = secondaryAudioHistoryRecorder.append(sampleBuffer)
-                if completedAudioSegment {
-                    Task { @MainActor [weak self] in
-                        self?.autosaveRealtimeHistoryIfNeeded()
-                    }
-                }
+                autosaveHistoryIfSegmentCompleted(secondaryAudioHistoryRecorder.append(sampleBuffer))
                 return
             }
 
             realtimePipelineAudioFanout.append(sampleBuffer)
-            let completedAudioSegment = audioHistoryRecorder.append(sampleBuffer)
-            if completedAudioSegment {
-                Task { @MainActor [weak self] in
-                    self?.autosaveRealtimeHistoryIfNeeded()
-                }
-            }
+            autosaveHistoryIfSegmentCompleted(audioHistoryRecorder.append(sampleBuffer))
         }
 
         nonisolated func realtimeSystemAudioCapture(
@@ -777,48 +765,27 @@ extension RealtimeSessionStore: RealtimeMicrophoneAudioCaptureDelegate {
     ) {
         #if os(macOS)
             if capture === secondaryMicrophoneAudioCapture {
-                let completedAudioSegment = secondaryAudioHistoryRecorder.append(sampleBuffer)
-                if completedAudioSegment {
-                    Task { @MainActor [weak self] in
-                        self?.autosaveRealtimeHistoryIfNeeded()
-                    }
-                }
+                autosaveHistoryIfSegmentCompleted(secondaryAudioHistoryRecorder.append(sampleBuffer))
                 return
             }
-        #endif
-
-        #if os(macOS)
             realtimePipelineAudioFanout.append(sampleBuffer)
         #else
             activeRecognizer.append(sampleBuffer)
         #endif
-        let completedAudioSegment = audioHistoryRecorder.append(sampleBuffer)
-        if completedAudioSegment {
-            Task { @MainActor [weak self] in
-                self?.autosaveRealtimeHistoryIfNeeded()
-            }
-        }
+        autosaveHistoryIfSegmentCompleted(audioHistoryRecorder.append(sampleBuffer))
     }
 
     nonisolated func realtimeMicrophoneAudioCapture(
         _ capture: RealtimeMicrophoneAudioCapture,
         didOutput pcmBuffer: AVAudioPCMBuffer
     ) {
-        #if os(macOS)
-            if capture === secondaryMicrophoneAudioCapture {
-                let completedAudioSegment = secondaryAudioHistoryRecorder.append(pcmBuffer)
-                if completedAudioSegment {
-                    Task { @MainActor [weak self] in
-                        self?.autosaveRealtimeHistoryIfNeeded()
-                    }
-                }
-                return
-            }
-        #endif
-
         // Recognition first; the capture tap delivers a fresh buffer, so AAC encoding can
         // run on the recorder's queue instead of the realtime audio thread.
         #if os(macOS)
+            if capture === secondaryMicrophoneAudioCapture {
+                autosaveHistoryIfSegmentCompleted(secondaryAudioHistoryRecorder.append(pcmBuffer))
+                return
+            }
             realtimePipelineAudioFanout.append(pcmBuffer)
         #else
             activeRecognizer.append(pcmBuffer)

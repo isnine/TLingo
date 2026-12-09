@@ -8,6 +8,42 @@ import Testing
 
 @testable import ShareCore
 
+/// Microphone echo of "Hello from the meeting." followed by a real microphone question.
+private var microphoneEchoAndQuestion: [RealtimeHistoryTranscriptSegment] {
+    [
+        RealtimeHistoryTranscriptSegment(
+            source: .microphone,
+            offset: 0.4,
+            duration: 5,
+            text: "hello from the meeting",
+            translatedText: "Hola desde la reunion."
+        ),
+        RealtimeHistoryTranscriptSegment(
+            source: .microphone,
+            offset: 7,
+            duration: 4,
+            text: "I have a question.",
+            translatedText: "Tengo una pregunta."
+        ),
+    ]
+}
+
+private let meetingSegment = RealtimeHistorySegment(
+    offset: 0,
+    sourceText: "Hello from the meeting.",
+    translatedText: "Hola desde la reunion."
+)
+
+private let legacySessionJSON = """
+  "startedAt": 100,
+  "endedAt": 112,
+  "duration": 12,
+  "sourceLanguage": "English",
+  "targetLanguage": "Spanish",
+  "modelID": "apple-translate",
+  "modelDisplayName": "Apple Translate",
+"""
+
 @Suite("TranslationRecord realtime history")
 struct TranslationRecordRealtimeHistoryTests {
     @Test("Decodes model result JSON, ignoring any legacy realtime session field")
@@ -46,19 +82,11 @@ struct TranslationRecordRealtimeHistoryTests {
                 ),
             ]
         )
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 112),
+        let session = makeHistorySession(
+            requestID: fixtureID(2),
             duration: 12,
             inputSource: "Microphone",
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(offset: 12, sourceText: "Hello.", translatedText: "Hola."),
-            ],
+            segments: [RealtimeHistorySegment(offset: 12, sourceText: "Hello.", translatedText: "Hola.")],
             audioRecording: audioRecording
         )
 
@@ -80,16 +108,9 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Uses a generated title and decodes legacy sessions without one")
     func realtimeHistoryDisplayTitle() throws {
-        var session = RealtimeHistorySession(
-            requestID: UUID(),
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 112),
+        var session = makeHistorySession(
             duration: 12,
             inputSource: "Microphone",
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
             segments: [
                 RealtimeHistorySegment(
                     offset: 0,
@@ -117,14 +138,8 @@ struct TranslationRecordRealtimeHistoryTests {
         let data = Data("""
         {
           "requestID": "00000000-0000-0000-0000-000000000003",
-          "startedAt": 100,
-          "endedAt": 112,
-          "duration": 12,
+        \(legacySessionJSON)
           "inputSource": "Microphone",
-          "sourceLanguage": "English",
-          "targetLanguage": "Spanish",
-          "modelID": "apple-translate",
-          "modelDisplayName": "Apple Translate",
           "segments": [
             {
               "id": "00000000-0000-0000-0000-000000000004",
@@ -148,14 +163,8 @@ struct TranslationRecordRealtimeHistoryTests {
         let data = Data("""
         {
           "requestID": "00000000-0000-0000-0000-000000000005",
-          "startedAt": 100,
-          "endedAt": 112,
-          "duration": 12,
+        \(legacySessionJSON)
           "inputSource": "Mac Audio",
-          "sourceLanguage": "English",
-          "targetLanguage": "Spanish",
-          "modelID": "apple-translate",
-          "modelDisplayName": "Apple Translate",
           "segments": [
             {
               "id": "00000000-0000-0000-0000-000000000006",
@@ -192,29 +201,14 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Conversation builder removes microphone duplicates of Mac audio")
     func conversationBuilderRemovesMicrophoneDuplicatesOfMacAudio() {
-        let items = RealtimeHistoryConversationBuilder.build(from: [
-            RealtimeHistoryTranscriptSegment(
-                source: .macAudio,
-                offset: 0,
-                duration: 5,
-                text: "Hello from the meeting.",
-                translatedText: "Hola desde la reunion."
-            ),
-            RealtimeHistoryTranscriptSegment(
-                source: .microphone,
-                offset: 0.4,
-                duration: 5,
-                text: "hello from the meeting",
-                translatedText: "Hola desde la reunion."
-            ),
-            RealtimeHistoryTranscriptSegment(
-                source: .microphone,
-                offset: 7,
-                duration: 4,
-                text: "I have a question.",
-                translatedText: "Tengo una pregunta."
-            ),
-        ])
+        let macSegment = RealtimeHistoryTranscriptSegment(
+            source: .macAudio,
+            offset: 0,
+            duration: 5,
+            text: "Hello from the meeting.",
+            translatedText: "Hola desde la reunion."
+        )
+        let items = RealtimeHistoryConversationBuilder.build(from: [macSegment] + microphoneEchoAndQuestion)
 
         #expect(items.map(\.source) == [.macAudio, .microphone])
         #expect(items.map(\.text) == ["Hello from the meeting.", "I have a question."])
@@ -222,19 +216,11 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Conversation builder merges realtime history and microphone transcript by offset")
     func conversationBuilderMergesRealtimeHistoryAndMicrophoneTranscriptByOffset() {
-        let firstID = UUID(uuidString: "00000000-0000-0000-0000-000000000011")!
-        let secondID = UUID(uuidString: "00000000-0000-0000-0000-000000000012")!
-        let microphoneID = UUID(uuidString: "00000000-0000-0000-0000-000000000013")!
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000009")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
+        let firstID = fixtureID(11)
+        let secondID = fixtureID(12)
+        let microphoneID = fixtureID(13)
+        let session = makeHistorySession(
+            requestID: fixtureID(9),
             segments: [
                 RealtimeHistorySegment(id: firstID, offset: 0, sourceText: "Welcome.", translatedText: "Bienvenido."),
                 RealtimeHistorySegment(id: secondID, offset: 10, sourceText: "Let's continue.", translatedText: "Continuemos."),
@@ -261,39 +247,10 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Conversation builder folds microphone echo when building from session")
     func conversationBuilderFoldsMicrophoneEchoWhenBuildingFromSession() {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000010")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(
-                    offset: 0,
-                    sourceText: "Hello from the meeting.",
-                    translatedText: "Hola desde la reunion."
-                ),
-            ],
-            delayedTranscriptSegments: [
-                RealtimeHistoryTranscriptSegment(
-                    source: .microphone,
-                    offset: 0.4,
-                    duration: 5,
-                    text: "hello from the meeting",
-                    translatedText: "Hola desde la reunion."
-                ),
-                RealtimeHistoryTranscriptSegment(
-                    source: .microphone,
-                    offset: 7,
-                    duration: 4,
-                    text: "I have a question.",
-                    translatedText: "Tengo una pregunta."
-                ),
-            ]
+        let session = makeHistorySession(
+            requestID: fixtureID(10),
+            segments: [meetingSegment],
+            delayedTranscriptSegments: microphoneEchoAndQuestion
         )
 
         let items = RealtimeHistoryConversationBuilder.build(from: session)
@@ -304,17 +261,8 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Copy text prefixes each realtime line with offset and source")
     func copyTextPrefixesEachRealtimeLineWithOffsetAndSource() {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000012")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [],
+        let session = makeHistorySession(
+            requestID: fixtureID(12),
             delayedConversationItems: [
                 RealtimeHistoryConversationItem(
                     source: .macAudio,
@@ -352,19 +300,10 @@ struct TranslationRecordRealtimeHistoryTests {
 
     @Test("Microphone post processor reports missing microphone recording before requesting speech")
     func microphonePostProcessorReportsMissingMicrophoneRecording() async {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000011")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 112),
+        let session = makeHistorySession(
+            requestID: fixtureID(11),
             duration: 12,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(offset: 0, sourceText: "Hello.", translatedText: "Hola."),
-            ]
+            segments: [RealtimeHistorySegment(offset: 0, sourceText: "Hello.", translatedText: "Hola.")]
         )
 
         do {
@@ -389,12 +328,10 @@ private enum RealtimeHistoryTranslationTestError: Error {
 struct RealtimeHistoryMicTranslationTests {
     @Test("Retries a failed segment and keeps translating later segments")
     func retriesFailedSegmentAndContinues() async throws {
-        let segments = [
-            microphoneTranslationSegment("Retry this.", offset: 0),
-            microphoneTranslationSegment("Translate later.", offset: 5),
-            microphoneTranslationSegment("Broken segment.", offset: 10),
-            microphoneTranslationSegment("Translate after failure.", offset: 15),
-        ]
+        let texts = ["Retry this.", "Translate later.", "Broken segment.", "Translate after failure."]
+        let segments = texts.enumerated().map { index, text in
+            microphoneTranslationSegment(text, offset: TimeInterval(index * 5))
+        }
         var attempts: [String: Int] = [:]
 
         let translated = try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
@@ -476,12 +413,22 @@ struct RealtimeHistoryMicTranslationTests {
     @Test("Microphone processing merges owned fields into the latest session")
     func microphoneProcessingMergesIntoLatestSession() {
         let requestID = UUID()
-        var staleProcessed = realtimeHistorySession(
-            requestID: requestID,
-            sourceText: "Old primary",
-            translatedText: "Old translation",
-            duration: 10
-        )
+        let session = { (label: String, duration: TimeInterval) in
+            makeHistorySession(
+                requestID: requestID,
+                duration: duration,
+                inputSource: "Mac Audio",
+                inputSourceID: .macAudio,
+                segments: [
+                    RealtimeHistorySegment(
+                        offset: 0,
+                        sourceText: "\(label) primary",
+                        translatedText: "\(label) translation"
+                    ),
+                ]
+            )
+        }
+        var staleProcessed = session("Old", 10)
         staleProcessed.delayedTranscriptSegments = [
             microphoneTranslationSegment("Microphone text", offset: 3),
         ]
@@ -493,12 +440,7 @@ struct RealtimeHistoryMicTranslationTests {
             ),
         ]
 
-        let latest = realtimeHistorySession(
-            requestID: requestID,
-            sourceText: "New primary",
-            translatedText: "New translation",
-            duration: 20
-        )
+        let latest = session("New", 20)
         let merged = RealtimeHistoryAudioPostProcessor.mergingMicrophonePostProcessing(
             staleProcessed,
             into: latest
@@ -515,66 +457,14 @@ private func microphoneTranslationSegment(_ text: String, offset: TimeInterval) 
     RealtimeHistoryTranscriptSegment(source: .microphone, offset: offset, duration: 4, text: text)
 }
 
-private func realtimeHistorySession(
-    requestID: UUID,
-    sourceText: String,
-    translatedText: String,
-    duration: TimeInterval
-) -> RealtimeHistorySession {
-    RealtimeHistorySession(
-        requestID: requestID,
-        startedAt: Date(timeIntervalSince1970: 100),
-        endedAt: Date(timeIntervalSince1970: 100 + duration),
-        duration: duration,
-        inputSource: "Mac Audio",
-        inputSourceID: .macAudio,
-        sourceLanguage: "English",
-        targetLanguage: "Spanish",
-        modelID: "apple-translate",
-        modelDisplayName: "Apple Translate",
-        segments: [
-            RealtimeHistorySegment(offset: 0, sourceText: sourceText, translatedText: translatedText),
-        ]
-    )
-}
-
 @Suite("Realtime history source captions")
 struct RealtimeHistorySourceCaptionTests {
     @Test("Source caption builder keeps microphone text without deduplication")
     func sourceCaptionBuilderKeepsMicrophoneTextWithoutDeduplication() {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000014")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(
-                    offset: 0,
-                    sourceText: "Hello from the meeting.",
-                    translatedText: "Hola desde la reunion."
-                ),
-            ],
-            delayedTranscriptSegments: [
-                RealtimeHistoryTranscriptSegment(
-                    source: .microphone,
-                    offset: 0.4,
-                    duration: 5,
-                    text: "hello from the meeting",
-                    translatedText: "Hola desde la reunion."
-                ),
-                RealtimeHistoryTranscriptSegment(
-                    source: .microphone,
-                    offset: 7,
-                    duration: 4,
-                    text: "I have a question.",
-                    translatedText: "Tengo una pregunta."
-                ),
-            ]
+        let session = makeHistorySession(
+            requestID: fixtureID(14),
+            segments: [meetingSegment],
+            delayedTranscriptSegments: microphoneEchoAndQuestion
         )
 
         let macItems = RealtimeHistoryConversationBuilder.build(from: session, source: .macAudio)
@@ -587,23 +477,9 @@ struct RealtimeHistorySourceCaptionTests {
 
     @Test("Source copy text follows the selected realtime caption source")
     func sourceCopyTextFollowsSelectedRealtimeCaptionSource() {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000015")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: RealtimeHistoryAudioSource.macAudio.title,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(
-                    offset: 0,
-                    sourceText: "Welcome.",
-                    translatedText: "Bienvenido."
-                ),
-            ],
+        let session = makeHistorySession(
+            requestID: fixtureID(15),
+            segments: [RealtimeHistorySegment(offset: 0, sourceText: "Welcome.", translatedText: "Bienvenido.")],
             delayedTranscriptSegments: [
                 RealtimeHistoryTranscriptSegment(
                     source: .microphone,
@@ -625,19 +501,10 @@ struct RealtimeHistorySourceCaptionTests {
 
     @Test("iPhone audio history defaults to microphone captions")
     func iPhoneAudioHistoryDefaultsToMicrophoneCaptions() {
-        let session = RealtimeHistorySession(
-            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000016")!,
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
+        let session = makeHistorySession(
+            requestID: fixtureID(16),
             inputSource: "iPhone Audio",
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: [
-                RealtimeHistorySegment(offset: 0, sourceText: "Welcome.", translatedText: "Bienvenido."),
-            ]
+            segments: [RealtimeHistorySegment(offset: 0, sourceText: "Welcome.", translatedText: "Bienvenido.")]
         )
 
         #expect(session.primaryAudioSource == .microphone)
@@ -646,19 +513,7 @@ struct RealtimeHistorySourceCaptionTests {
 
     @Test("Stable input source identity does not depend on localized display text")
     func stableInputSourceIdentityIgnoresDisplayText() throws {
-        let session = RealtimeHistorySession(
-            requestID: UUID(),
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: "Audio du Mac",
-            inputSourceID: .macAudio,
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: "apple-translate",
-            modelDisplayName: "Apple Translate",
-            segments: []
-        )
+        let session = makeHistorySession(inputSource: "Audio du Mac", inputSourceID: .macAudio)
 
         let decoded = try JSONDecoder().decode(
             RealtimeHistorySession.self,

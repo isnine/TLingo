@@ -6,7 +6,6 @@
     import UniformTypeIdentifiers
 
     struct RealtimeView: View {
-        @Environment(\.colorScheme) private var colorScheme
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @ObservedObject private var preferences = AppPreferences.shared
         @ObservedObject private var store: RealtimeSessionStore
@@ -251,8 +250,8 @@
                 preferences: preferences,
                 isInspectorPresented: $isInspectorPresented,
                 isStarting: isRealtimeSessionStarting,
-                canStart: canStartRealtimeSession,
-                startHelp: startButtonHelp,
+                canStart: startBlocker == nil,
+                startHelp: startBlocker?.localizedDescription ?? String(localized: "Start realtime translation"),
                 onStart: {
                     Task { await toggleRealtimeSession() }
                 },
@@ -318,17 +317,6 @@
             )
         }
 
-        private var startButtonHelp: String {
-            if let startBlocker {
-                return startBlocker.localizedDescription
-            }
-            return String(localized: "Start realtime translation")
-        }
-
-        private var canStartRealtimeSession: Bool {
-            startBlocker == nil
-        }
-
         private var startBlocker: RealtimeStartBlocker? {
             if store.isStopping {
                 return .stopping
@@ -339,10 +327,7 @@
             guard store.hasRequiredLanguageSelection else {
                 return .missingLanguageSelection
             }
-            if let blocker = store.laneConfigurationStartBlocker {
-                return blocker
-            }
-            return nil
+            return store.laneConfigurationStartBlocker
         }
 
         private var realtimeDualInputHistoryRecordingBinding: Binding<Bool> {
@@ -378,8 +363,7 @@
 
         private func handleAudioImport(_ result: Result<[URL], Error>) {
             do {
-                let url = try result.get().first
-                guard let url else { return }
+                guard let url = try result.get().first else { return }
                 let accessed = url.startAccessingSecurityScopedResource()
                 defer {
                     if accessed {

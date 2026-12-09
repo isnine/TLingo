@@ -16,24 +16,11 @@ struct ConfigurationPersistenceTests {
         let harness = try TestHarness()
         defer { harness.cleanup() }
 
-        try harness.manager.saveConfiguration(
-            AppConfiguration(actions: [
-                .init(name: "Fallback Action", prompt: "Fallback"),
-            ]),
-            name: "Configuration"
-        )
-        try harness.manager.saveConfiguration(
-            AppConfiguration(actions: [
-                .init(name: "Restored Action", prompt: "Restored"),
-            ]),
-            name: "Work"
-        )
+        try harness.save("Configuration", actions: [.init(name: "Fallback Action", prompt: "Fallback")])
+        try harness.save("Work", actions: [.init(name: "Restored Action", prompt: "Restored")])
         harness.preferences.setCurrentConfigName("Work")
 
-        let store = AppConfigurationStore(
-            preferences: harness.preferences,
-            configFileManager: harness.manager
-        )
+        let store = harness.makeStore()
 
         #expect(store.currentConfigurationName == "Work")
         #expect(store.customActions.map(\.name) == ["Restored Action"])
@@ -45,18 +32,10 @@ struct ConfigurationPersistenceTests {
         let harness = try TestHarness()
         defer { harness.cleanup() }
 
-        try harness.manager.saveConfiguration(
-            AppConfiguration(actions: [
-                .init(name: "Fallback Action", prompt: "Fallback"),
-            ]),
-            name: "Configuration"
-        )
+        try harness.save("Configuration", actions: [.init(name: "Fallback Action", prompt: "Fallback")])
         harness.preferences.setCurrentConfigName("Missing")
 
-        let store = AppConfigurationStore(
-            preferences: harness.preferences,
-            configFileManager: harness.manager
-        )
+        let store = harness.makeStore()
 
         #expect(store.currentConfigurationName == "Configuration")
         #expect(store.customActions.map(\.name) == ["Fallback Action"])
@@ -67,11 +46,7 @@ struct ConfigurationPersistenceTests {
     func configurationFilesRoundTripAtomically() throws {
         let harness = try TestHarness()
         defer { harness.cleanup() }
-        let config = AppConfiguration(actions: [
-            .init(name: "Custom", prompt: "Prompt"),
-        ])
-
-        try harness.manager.saveConfiguration(config, name: "Atomic")
+        try harness.save("Atomic", actions: [.init(name: "Custom", prompt: "Prompt")])
         let loaded = try harness.manager.loadConfiguration(named: "Atomic")
 
         #expect(loaded.actions.map(\.name) == ["Custom"])
@@ -86,17 +61,14 @@ struct ConfigurationPersistenceTests {
         let subscription = harness.manager.fileChangePublisher.sink { events.append($0) }
         defer { subscription.cancel() }
 
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Atomic")
+        try harness.save("Atomic")
         harness.manager.startMonitoring(configurationNamed: "Atomic")
 
         for index in 0 ..< 3 {
-            try harness.manager.saveConfiguration(
-                AppConfiguration(actions: [.init(name: "Action \(index)", prompt: "Prompt")]),
-                name: "Atomic"
-            )
+            try harness.save("Atomic", actions: [.init(name: "Action \(index)", prompt: "Prompt")])
             let event = try #require(events.next())
             #expect(event.name == "Atomic")
-            #expect(harness.manager.isMonitoring(url: harness.manager.configurationURL(forName: "Atomic")))
+            #expect(harness.isMonitoring("Atomic"))
             guard case .modified = event.changeType else {
                 Issue.record("Atomic replacement must be reported as modification")
                 return
@@ -112,7 +84,7 @@ struct ConfigurationPersistenceTests {
         let subscription = harness.manager.fileChangePublisher.sink { events.append($0) }
         defer { subscription.cancel() }
 
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Deleted")
+        try harness.save("Deleted")
         harness.manager.startMonitoring(configurationNamed: "Deleted")
         try harness.manager.deleteConfiguration(named: "Deleted")
         let event = try #require(events.next())
@@ -120,11 +92,11 @@ struct ConfigurationPersistenceTests {
             Issue.record("Removing the path must be reported as deletion")
             return
         }
-        #expect(!harness.manager.isMonitoring(url: harness.manager.configurationURL(forName: "Deleted")))
+        #expect(!harness.isMonitoring("Deleted"))
 
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Deleted")
+        try harness.save("Deleted")
         harness.manager.startMonitoring(configurationNamed: "Deleted")
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Deleted")
+        try harness.save("Deleted")
         let replacement = try #require(events.next())
         guard case .modified = replacement.changeType else {
             Issue.record("A recreated configuration must support a new watcher")
@@ -140,15 +112,15 @@ struct ConfigurationPersistenceTests {
         let subscription = harness.manager.fileChangePublisher.sink { events.append($0) }
         defer { subscription.cancel() }
 
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Stopped")
+        try harness.save("Stopped")
         harness.manager.startMonitoring(configurationNamed: "Stopped")
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Stopped")
+        try harness.save("Stopped")
         harness.manager.stopMonitoring(configurationNamed: "Stopped")
 
         // Let an already accepted event finish before checking future writes.
         while events.next(timeout: 0.2) != nil {}
-        #expect(!harness.manager.isMonitoring(url: harness.manager.configurationURL(forName: "Stopped")))
-        try harness.manager.saveConfiguration(AppConfiguration(actions: []), name: "Stopped")
+        #expect(!harness.isMonitoring("Stopped"))
+        try harness.save("Stopped")
         #expect(events.next(timeout: 0.3) == nil)
     }
 
@@ -157,10 +129,7 @@ struct ConfigurationPersistenceTests {
     func reportsSaveFailure() throws {
         let harness = try TestHarness(blockDirectory: true)
         defer { harness.cleanup() }
-        let store = AppConfigurationStore(
-            preferences: harness.preferences,
-            configFileManager: harness.manager
-        )
+        let store = harness.makeStore()
 
         switch store.forceSaveConfiguration() {
         case .success:
@@ -221,6 +190,19 @@ private final class TestHarness {
             try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         }
         manager = ConfigurationFileManager(configurationsDirectory: rootURL)
+    }
+
+    func save(_ name: String, actions: [AppConfiguration.ActionEntry] = []) throws {
+        try manager.saveConfiguration(AppConfiguration(actions: actions), name: name)
+    }
+
+    func isMonitoring(_ name: String) -> Bool {
+        manager.isMonitoring(url: manager.configurationURL(forName: name))
+    }
+
+    @MainActor
+    func makeStore() -> AppConfigurationStore {
+        AppConfigurationStore(preferences: preferences, configFileManager: manager)
     }
 
     func cleanup() {

@@ -112,10 +112,8 @@
         private var eventMonitor: Any?
         private var rightClickMonitor: Any?
 
-        private let configurationStore: AppConfigurationStore
-
         override private init() {
-            configurationStore = .shared
+            _ = AppConfigurationStore.shared
             super.init()
 
             // Listen for toggle popover notification from HotKeyManager
@@ -159,11 +157,11 @@
         func teardown() {
             closePopover()
             AppleTranslationWindowManager.shared.teardown()
-            if let rightClickMonitor = rightClickMonitor {
+            if let rightClickMonitor {
                 NSEvent.removeMonitor(rightClickMonitor)
                 self.rightClickMonitor = nil
             }
-            if let statusItem = statusItem {
+            if let statusItem {
                 NSStatusBar.system.removeStatusItem(statusItem)
             }
             statusItem = nil
@@ -198,18 +196,26 @@
         /// status item button. Falls back to the main screen, then to a sane
         /// constant if no screen is available.
         var maxPopoverHeight: CGFloat {
-            let screen = statusItem?.button?.window?.screen ?? NSScreen.main
-            let visible = screen?.visibleFrame.height ?? 900
-            return max(AppPreferences.menuBarPopoverMinHeight, floor(visible * 0.8))
+            max(AppPreferences.menuBarPopoverMinHeight, floor((popoverScreen?.visibleFrame.height ?? 900) * 0.8))
+        }
+
+        private var popoverScreen: NSScreen? {
+            statusItem?.button?.window?.screen ?? NSScreen.main
         }
 
         /// Maximum allowed popover width, clamped to 80% of the active
         /// screen's visible width so the popover never spills off the menu
         /// bar edge.
         var maxPopoverWidth: CGFloat {
-            let screen = statusItem?.button?.window?.screen ?? NSScreen.main
-            let visible = screen?.visibleFrame.width ?? 1440
-            return max(AppPreferences.menuBarPopoverMinWidth, floor(visible * 0.8))
+            max(AppPreferences.menuBarPopoverMinWidth, floor((popoverScreen?.visibleFrame.width ?? 1440) * 0.8))
+        }
+
+        private func clampedHeight(_ height: CGFloat) -> CGFloat {
+            min(max(AppPreferences.menuBarPopoverMinHeight, height), maxPopoverHeight)
+        }
+
+        private func clampedWidth(_ width: CGFloat) -> CGFloat {
+            min(max(AppPreferences.menuBarPopoverMinWidth, width), maxPopoverWidth)
         }
 
         /// Called by the SwiftUI drag handle in `MenuBarPopoverView` to resize
@@ -218,7 +224,7 @@
         /// `UserDefaults` synchronously on every drag pixel.
         func setPopoverHeight(_ requested: CGFloat, persist: Bool = true) {
             guard let popover else { return }
-            let clamped = min(max(AppPreferences.menuBarPopoverMinHeight, requested), maxPopoverHeight)
+            let clamped = clampedHeight(requested)
             if abs(popover.contentSize.height - clamped) > 0.5 {
                 popover.contentSize = NSSize(width: popover.contentSize.width, height: clamped)
             }
@@ -228,7 +234,7 @@
         /// See `setPopoverHeight(_:persist:)` — same contract for width.
         func setPopoverWidth(_ requested: CGFloat, persist: Bool = true) {
             guard let popover else { return }
-            let clamped = min(max(AppPreferences.menuBarPopoverMinWidth, requested), maxPopoverWidth)
+            let clamped = clampedWidth(requested)
             if abs(popover.contentSize.width - clamped) > 0.5 {
                 popover.contentSize = NSSize(width: clamped, height: popover.contentSize.height)
             }
@@ -237,15 +243,11 @@
 
         private func setupRightClickMenu() {
             rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
-                guard let self = self,
-                      let button = self.statusItem?.button,
-                      event.window == button.window
-                else {
+                guard let self, let button = statusItem?.button, event.window == button.window else {
                     return event
                 }
-
-                self.closePopover()
-                self.showContextMenu()
+                closePopover()
+                showContextMenu()
                 return nil
             }
         }
@@ -313,10 +315,9 @@
             case .openMainWindow:
                 AppDelegate.shared?.openMainWindow()
             case .toggleRealtimeCaptions:
-                let shouldShow = RealtimeCaptionVisibility.toggledValue(
-                    isVisible: RealtimeFloatingCaptionWindowController.isOpen
+                setRealtimeCaptionsVisible(
+                    RealtimeCaptionVisibility.toggledValue(isVisible: RealtimeFloatingCaptionWindowController.isOpen)
                 )
-                setRealtimeCaptionsVisible(shouldShow)
             case .screenshotTranslate:
                 AppDelegate.shared?.translateScreenshot()
             case .selectionTranslate:
@@ -342,7 +343,7 @@
         }
 
         @objc private func togglePopover(_: Any?) {
-            if let popover = popover, popover.isShown {
+            if let popover, popover.isShown {
                 closePopover()
             } else {
                 showPopover()
@@ -350,8 +351,7 @@
         }
 
         private func showPopover() {
-            guard let button = statusItem?.button,
-                  let popover = popover else { return }
+            guard let button = statusItem?.button, let popover else { return }
 
             // Re-apply the persisted height clamped to the active screen's
             // available space, and persist the clamped value so the SwiftUI
@@ -359,17 +359,11 @@
             // from a large to a smaller display would shrink the NSPopover
             // window while the SwiftUI content kept the larger height,
             // clipping the bottom grabber.
-            let clampedHeight = min(
-                max(AppPreferences.menuBarPopoverMinHeight, AppPreferences.shared.menuBarPopoverHeight),
-                maxPopoverHeight
-            )
-            AppPreferences.shared.setMenuBarPopoverHeight(clampedHeight)
-            let clampedWidth = min(
-                max(AppPreferences.menuBarPopoverMinWidth, AppPreferences.shared.menuBarPopoverWidth),
-                maxPopoverWidth
-            )
-            AppPreferences.shared.setMenuBarPopoverWidth(clampedWidth)
-            popover.contentSize = NSSize(width: clampedWidth, height: clampedHeight)
+            let height = clampedHeight(AppPreferences.shared.menuBarPopoverHeight)
+            AppPreferences.shared.setMenuBarPopoverHeight(height)
+            let width = clampedWidth(AppPreferences.shared.menuBarPopoverWidth)
+            AppPreferences.shared.setMenuBarPopoverWidth(width)
+            popover.contentSize = NSSize(width: width, height: height)
 
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
 
@@ -404,7 +398,7 @@
             // the popover was open won't trigger auto-paste on reopen.
             ClipboardMonitor.shared.recordInternalCopy()
 
-            if let eventMonitor = eventMonitor {
+            if let eventMonitor {
                 NSEvent.removeMonitor(eventMonitor)
                 self.eventMonitor = nil
             }

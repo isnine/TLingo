@@ -57,14 +57,14 @@
             configuredMode = mode
             window = panel
             panel.orderFrontRegardless()
-            notifyVisibilityChanged()
+            Self.notifyVisibilityChanged()
         }
 
         private func close() {
             window?.close()
             window = nil
             configuredMode = nil
-            notifyVisibilityChanged()
+            Self.notifyVisibilityChanged()
         }
 
         func windowWillClose(_ notification: Notification) {
@@ -119,42 +119,25 @@
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             panel.isMovableByWindowBackground = false
             panel.styleMask.remove(.resizable)
-            panel.minSize = NSSize(
-                width: RealtimeNotchCaptionLayout.compactSize.width,
-                height: RealtimeNotchCaptionLayout.compactSize.height
-            )
-        }
-
-        private func positionForFirstOpen(_ panel: NSPanel) {
-            guard let visibleFrame = NSScreen.main?.visibleFrame else { return }
-
-            let frame = panel.frame
-            let xPosition = visibleFrame.midX - frame.width / 2
-            let yPosition = visibleFrame.minY + min(180, visibleFrame.height * 0.18)
-            panel.setFrameOrigin(NSPoint(x: xPosition, y: yPosition))
+            panel.minSize = RealtimeNotchCaptionLayout.compactSize
         }
 
         private func positionForCurrentMode(_ panel: NSPanel) {
             switch preferences.realtimeCaptionWindowMode {
             case .floating:
-                positionForFirstOpen(panel)
+                guard let visibleFrame = NSScreen.main?.visibleFrame else { return }
+                let xPosition = visibleFrame.midX - panel.frame.width / 2
+                let yPosition = visibleFrame.minY + min(180, visibleFrame.height * 0.18)
+                panel.setFrameOrigin(NSPoint(x: xPosition, y: yPosition))
             case .notch:
-                positionForNotch(panel)
+                guard let screen = RealtimeNotchDisplay.preferredScreen() else { return }
+                let size = RealtimeNotchCaptionLayout.expandedSize
+                let origin = NSPoint(
+                    x: RealtimeNotchCaptionLayout.originX(in: screen.frame, isCompact: false),
+                    y: (screen.frame.maxY - size.height).rounded()
+                )
+                panel.setFrame(NSRect(origin: origin, size: size), display: true)
             }
-        }
-
-        private func positionForNotch(_ panel: NSPanel) {
-            guard let screen = targetScreenForNotch() else { return }
-
-            let width = RealtimeNotchCaptionLayout.expandedSize.width
-            let height = RealtimeNotchCaptionLayout.expandedSize.height
-            let xPosition = RealtimeNotchCaptionLayout.originX(in: screen.frame, isCompact: false)
-            let yPosition = (screen.frame.maxY - height).rounded()
-            panel.setFrame(NSRect(x: xPosition, y: yPosition, width: width, height: height), display: true)
-        }
-
-        private func targetScreenForNotch() -> NSScreen? {
-            RealtimeNotchDisplay.preferredScreen()
         }
 
         private func closeOrphanWindows() {
@@ -163,10 +146,6 @@
                     candidate.close()
                 }
             }
-        }
-
-        private func notifyVisibilityChanged() {
-            Self.notifyVisibilityChanged()
         }
 
         private static func notifyVisibilityChanged() {

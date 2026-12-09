@@ -168,32 +168,14 @@ struct SettingsView: View {
         }
         #endif
         .sheet(isPresented: $showLocalLog) {
-            NavigationStack {
+            developerSheet($showLocalLog) {
                 LocalLogView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { showLocalLog = false }
-                        }
-                    }
             }
-            .presentationDetents([.large])
-            #if os(macOS)
-                .frame(minWidth: 600, minHeight: 500)
-            #endif
         }
         .sheet(isPresented: $showNetworkDebug) {
-            NavigationStack {
+            developerSheet($showNetworkDebug) {
                 NetworkDebugView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { showNetworkDebug = false }
-                        }
-                    }
             }
-            .presentationDetents([.large])
-            #if os(macOS)
-                .frame(minWidth: 600, minHeight: 500)
-            #endif
         }
         .onAppear {
             preferences.refreshFromDefaults()
@@ -203,6 +185,24 @@ struct SettingsView: View {
         } message: {
             Text(testFlightAlertMessage)
         }
+    }
+
+    private func developerSheet(
+        _ isPresented: Binding<Bool>,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        NavigationStack {
+            content()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { isPresented.wrappedValue = false }
+                    }
+                }
+        }
+        .presentationDetents([.large])
+        #if os(macOS)
+            .frame(minWidth: 600, minHeight: 500)
+        #endif
     }
 
     // MARK: - Sections
@@ -666,6 +666,8 @@ private extension SettingsView {
                                 .foregroundStyle(colors.textPrimary)
                         }
                         .buttonStyle(.borderless)
+                        .help("Clear")
+                        .accessibilityLabel("Clear")
                     }
                 }
             } label: {
@@ -777,11 +779,6 @@ private extension SettingsView {
     #endif
 }
 
-#Preview {
-    SettingsView(configStore: .makeSnapshotStore())
-        .preferredColorScheme(.dark)
-}
-
 // MARK: - Configuration Editor View
 
 struct ConfigurationEditorView: View {
@@ -815,81 +812,7 @@ struct ConfigurationEditorView: View {
     }
 
     var body: some View {
-        #if os(macOS)
-            macOSEditor
-        #else
-            iOSEditor
-        #endif
-    }
-
-    #if os(macOS)
-        private var macOSEditor: some View {
-            VStack(spacing: 0) {
-                // Header
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(configInfo.name)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(colors.textPrimary)
-                        Text("Edit JSON configuration")
-                            .font(.system(size: 13))
-                            .foregroundColor(colors.textSecondary)
-                    }
-
-                    Spacer()
-
-                    HStack(spacing: 12) {
-                        Button {
-                            showResetConfirmation = true
-                        } label: {
-                            Label("Reset to Default", systemImage: "arrow.counterclockwise")
-                                .font(.system(size: 13))
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundColor(colors.textSecondary)
-
-                        Button("Cancel") {
-                            handleCancel()
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundColor(colors.textSecondary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(colors.inputBackground)
-                        )
-
-                        Button("Save") {
-                            validateAndSave()
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(colors.accent)
-                        )
-                        .disabled(!hasChanges)
-                        .opacity(hasChanges ? 1 : 0.5)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .background(colors.cardBackground)
-
-                Divider()
-
-                // Editor
-                TextEditor(text: $editableText)
-                    .font(.system(size: 13, design: .monospaced))
-                    .scrollContentBackground(.hidden)
-                    .background(colors.background)
-                    .padding(12)
-            }
-            .frame(minWidth: 600, minHeight: 500)
-            .background(colors.background)
+        editor
             .onChange(of: editableText) {
                 hasChanges = editableText != initialText
             }
@@ -914,11 +837,81 @@ struct ConfigurationEditorView: View {
             } message: {
                 Text(validationErrorMessage)
             }
+    }
+
+    #if os(macOS)
+        private var editor: some View {
+            VStack(spacing: 0) {
+                // Header
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(configInfo.name)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(colors.textPrimary)
+                        Text("Edit JSON configuration")
+                            .font(.system(size: 13))
+                            .foregroundStyle(colors.textSecondary)
+                    }
+
+                    Spacer()
+
+                    HStack(spacing: 12) {
+                        Button {
+                            showResetConfirmation = true
+                        } label: {
+                            Label("Reset to Default", systemImage: "arrow.counterclockwise")
+                                .font(.system(size: 13))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(colors.textSecondary)
+
+                        Button("Cancel") {
+                            handleCancel()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(colors.textSecondary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(colors.inputBackground)
+                        )
+
+                        Button("Save") {
+                            validateAndSave()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(colors.onAccent)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(colors.accentFill)
+                        )
+                        .disabled(!hasChanges)
+                        .opacity(hasChanges ? 1 : 0.5)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .background(colors.cardBackground)
+
+                Divider()
+
+                // Editor
+                TextEditor(text: $editableText)
+                    .font(.system(size: 13, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .background(colors.background)
+                    .padding(12)
+            }
+            .frame(minWidth: 600, minHeight: 500)
+            .background(colors.background)
         }
     #endif
 
     #if os(iOS)
-        private var iOSEditor: some View {
+        private var editor: some View {
             NavigationStack {
                 TextEditor(text: $editableText)
                     .font(.system(size: 14, design: .monospaced))
@@ -953,30 +946,6 @@ struct ConfigurationEditorView: View {
                         }
                     }
                     .background(colors.background.ignoresSafeArea())
-            }
-            .onChange(of: editableText) {
-                hasChanges = editableText != initialText
-            }
-            .alert("Discard Changes?", isPresented: $showDiscardAlert) {
-                Button("Cancel", role: .cancel) {}
-                Button("Discard", role: .destructive) {
-                    onDismiss()
-                }
-            } message: {
-                Text("You have unsaved changes. Are you sure you want to discard them?")
-            }
-            .alert("Reset to Default?", isPresented: $showResetConfirmation) {
-                Button("Cancel", role: .cancel) {}
-                Button("Reset", role: .destructive) {
-                    resetToDefaultText()
-                }
-            } message: {
-                Text("This will replace the editor content with the built-in default configuration. Save to apply.")
-            }
-            .alert("Validation Failed", isPresented: $showValidationError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(validationErrorMessage)
             }
         }
     #endif

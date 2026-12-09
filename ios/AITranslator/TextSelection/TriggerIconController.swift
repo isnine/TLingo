@@ -163,7 +163,6 @@
 
         func show(near point: CGPoint) {
             dismissSilently()
-
             anchorPoint = point
 
             let panel = TriggerIconPanel()
@@ -204,12 +203,8 @@
                 if y + size > visibleFrame.maxY {
                     y = point.y - size - offset
                 }
-                if x < visibleFrame.minX {
-                    x = visibleFrame.minX
-                }
-                if y < visibleFrame.minY {
-                    y = visibleFrame.minY
-                }
+                x = max(x, visibleFrame.minX)
+                y = max(y, visibleFrame.minY)
             }
 
             panel.setFrame(NSRect(x: x, y: y, width: size, height: size), display: true)
@@ -229,7 +224,7 @@
 
         func dismiss() {
             guard let panel else { return }
-            cancelAllTimers()
+            cancelAutoDismissTimer()
 
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.15
@@ -254,7 +249,7 @@
                 onCaptureCancelled?()
             }
             guard let panel else { return }
-            cancelAllTimers()
+            cancelAutoDismissTimer()
             panel.contentView = nil
             panel.close()
             cleanup()
@@ -286,13 +281,9 @@
             autoDismissTimer = nil
         }
 
-        private func cancelAllTimers() {
-            cancelAutoDismissTimer()
-        }
-
         private func showActionToolbar() {
             guard let panel else { return }
-            cancelAllTimers()
+            cancelAutoDismissTimer()
             trackingView = nil
 
             let hostingView = FirstMouseHostingView(rootView: TriggerActionToolbar(
@@ -327,8 +318,7 @@
                 onCaptureFailed?()
                 return
             }
-            cancelAllTimers()
-
+            cancelAutoDismissTimer()
             panel.contentView = nil
             panel.close()
             cleanup()

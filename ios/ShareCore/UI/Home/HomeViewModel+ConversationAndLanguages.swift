@@ -44,17 +44,13 @@ public extension HomeViewModel {
         )
 
         allActions = [translateAction, grammarAction, polishAction]
-        actions = [translateAction, grammarAction, polishAction]
+        actions = allActions
         models = SnapshotFixtureData.cloudModels(for: fixture)
 
-        if let actionName = SnapshotLaunchArguments.value(after: "-SNAPSHOT_ACTION") {
-            switch actionName.lowercased() {
-            case "grammar": selectedActionID = grammarAction.id
-            case "polish": selectedActionID = polishAction.id
-            default: selectedActionID = translateAction.id
-            }
-        } else {
-            selectedActionID = translateAction.id
+        switch SnapshotLaunchArguments.value(after: "-SNAPSHOT_ACTION")?.lowercased() {
+        case "grammar": selectedActionID = grammarAction.id
+        case "polish": selectedActionID = polishAction.id
+        default: selectedActionID = translateAction.id
         }
 
         let storeScene = SnapshotStoreScene.current
@@ -86,8 +82,7 @@ public extension HomeViewModel {
 
         currentRequestInputText = inputText
 
-        let wantsDiff = (selectedActionID == polishAction.id)
-        if wantsDiff {
+        if selectedActionID == polishAction.id {
             let polishedResults = SnapshotLocaleCatalog.writingPolishedResults
             let modelIDs = ["gpt-5.4", "DeepSeek-V4-Pro", "Kimi-K2.6"]
             preferences.setEnabledModelIDs(Set(modelIDs))
@@ -152,8 +147,8 @@ public extension HomeViewModel {
         guard let firstRun = modelRuns.first,
               let action = selectedAction else { return nil }
 
-        let fixture = SnapshotLaunchArguments.fixture() ?? .multiModelTranslation
-        let messages = fixture == .macRichConversation
+        let isRich = SnapshotLaunchArguments.fixture() == .macRichConversation
+        let messages = isRich
             ? SnapshotFixtureData.macConversationMessages()
             : [
                 ChatMessage(role: "user", content: SnapshotFixtureData.inputText),
@@ -162,17 +157,13 @@ public extension HomeViewModel {
                     content: SnapshotFixtureData.resultText(for: firstRun.model, fixture: .multiModelTranslation)
                 ),
             ]
-        let conversationModel = fixture == .macRichConversation
+        let conversationModel = isRich
             ? (SnapshotFixtureData.cloudModels.first(where: { $0.id == "gpt-5.4" }) ?? firstRun.model)
             : firstRun.model
-        let conversationModels = fixture == .macRichConversation
-            ? SnapshotFixtureData.cloudModels
-            : models
-
         return ConversationSession(
             model: conversationModel,
             action: action,
-            availableModels: conversationModels,
+            availableModels: isRich ? SnapshotFixtureData.cloudModels : models,
             messages: messages
         )
     }
@@ -233,20 +224,10 @@ public extension HomeViewModel {
         modelRuns = snapshot.modelRuns.map { run in
             switch run.status {
             case .idle, .running, .streaming, .streamingSentencePairs:
-                let elapsed: TimeInterval = {
-                    switch run.status {
-                    case let .running(start),
-                         let .streaming(_, start),
-                         let .streamingSentencePairs(_, start):
-                        return Date().timeIntervalSince(start)
-                    default:
-                        return 0
-                    }
-                }()
                 var copy = run
                 copy.status = .failure(
                     message: NSLocalizedString("Cancelled", comment: "Run cancelled by handoff to main window"),
-                    duration: elapsed,
+                    duration: run.startDate.map { Date().timeIntervalSince($0) } ?? 0,
                     responseBody: nil
                 )
                 return copy
@@ -391,22 +372,14 @@ public extension HomeViewModel {
     }
 
     func hasDiff(for runID: String) -> Bool {
-        guard let run = modelRuns.first(where: { $0.id == runID }) else {
+        guard case let .success(result) = modelRuns.first(where: { $0.id == runID })?.status else {
             return false
         }
-        switch run.status {
-        case let .success(result):
-            return result.diff != nil
-        default:
-            return false
-        }
+        return result.diff != nil
     }
 
     func isDiffShown(for runID: String) -> Bool {
-        guard let run = modelRuns.first(where: { $0.id == runID }) else {
-            return false
-        }
-        return run.showDiff
+        modelRuns.first(where: { $0.id == runID })?.showDiff ?? false
     }
 
     // MARK: - TTS Playback
@@ -464,13 +437,8 @@ public extension HomeViewModel {
         guard let action = activeRequestContext?.action ?? selectedAction else { return nil }
 
         // Extract the assistant's response text from the success state
-        let assistantText: String
-        switch run.status {
-        case let .success(result):
-            assistantText = result.copyText
-        default:
-            return nil
-        }
+        guard case let .success(result) = run.status else { return nil }
+        let assistantText = result.copyText
 
         // Reconstruct the original messages using the same logic as LLMService
         var chatMessages: [ChatMessage] = []
@@ -643,16 +611,14 @@ public extension HomeViewModel {
     ) -> LanguageResolution {
         let resolvesMatch = override == .appLanguage || (override == nil && preferredTarget == .appLanguage)
 
-        let sourceCode: String?
-        if sourcePreference != .auto {
-            sourceCode = sourcePreference.rawValue
+        let sourceCode: String? = if sourcePreference != .auto {
+            sourcePreference.rawValue
         } else if resolvesMatch {
-            sourceCode = SourceLanguageDetector.detectLocaleLanguage(of: text)?.minimalIdentifier
+            SourceLanguageDetector.detectLocaleLanguage(of: text)?.minimalIdentifier
         } else {
-            let target = override ?? preferredTarget
-            sourceCode = SourceLanguageDetector.detectLocaleLanguage(
+            SourceLanguageDetector.detectLocaleLanguage(
                 of: text,
-                excludingTargetCode: target.rawValue
+                excludingTargetCode: (override ?? preferredTarget).rawValue
             )?.minimalIdentifier
         }
 
@@ -669,14 +635,12 @@ public extension HomeViewModel {
             sourceCode: sourceCode,
             matchCandidates: matchCandidates
         )
-        let isMatchFallback = resolvesMatch && sourceCode != nil && resolved.target != matchCandidates.first
-
         return LanguageResolution(
             sourceCode: sourceCode,
             displaySource: displaySource,
             target: resolved.target,
             displayTarget: resolved.displayTarget,
-            isMatchFallback: isMatchFallback
+            isMatchFallback: resolvesMatch && sourceCode != nil && resolved.target != matchCandidates.first
         )
     }
 

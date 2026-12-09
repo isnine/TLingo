@@ -5,6 +5,122 @@ import Testing
 @testable import ShareCore
 
 #if os(macOS)
+    private let gib: UInt64 = 1024 * 1024 * 1024
+
+    private func lane(
+        _ model: RecognitionModelDescriptor,
+        _ provider: RealtimeTranslationProvider
+    ) -> RealtimeLaneConfiguration {
+        RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: provider)
+    }
+
+    @MainActor
+    private func makeRuntime(
+        _ configuration: RealtimeLaneConfiguration,
+        target: TargetLanguageOption = .simplifiedChinese,
+        audioSource: RealtimeHistoryAudioSource? = nil,
+        displayMode: @escaping () -> RealtimeCaptionDisplayMode = { .bilingual },
+        now: @escaping () -> Date = Date.init,
+        elapsed: TimeInterval,
+        translationExecutor: ((RealtimeTextTranslationRequest) async throws -> ModelExecutionResult)? = nil
+    ) -> RealtimeLaneRuntime {
+        RealtimeLaneRuntime(
+            configuration: configuration,
+            sourceLanguage: .english,
+            targetLanguage: target,
+            audioSource: audioSource,
+            startedOffset: 0,
+            displayMode: displayMode,
+            elapsed: { elapsed },
+            now: now,
+            translationExecutor: translationExecutor
+        )
+    }
+
+    private func translation(
+        _ request: RealtimeTextTranslationRequest,
+        _ text: String,
+        duration: TimeInterval
+    ) -> ModelExecutionResult {
+        ModelExecutionResult(
+            modelID: request.provider.modelID,
+            duration: duration,
+            response: .success(text),
+            sentencePairs: [SentencePair(original: request.translationText, translation: text)]
+        )
+    }
+
+    private func finalResult(_ text: String, at offset: TimeInterval) -> RealtimeRecognitionResult {
+        RealtimeRecognitionResult(text: text, confidence: 0.9, state: .final, audioOffset: offset)
+    }
+
+    private func monoBuffer(frames: AVAudioFrameCount) throws -> AVAudioPCMBuffer {
+        let format = try #require(AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 16000,
+            channels: 1,
+            interleaved: false
+        ))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        buffer.frameLength = frames
+        return buffer
+    }
+
+    private func withLaneDefaults(
+        _ body: (UserDefaults, () -> (configurations: [RealtimeLaneConfiguration], primaryLaneID: UUID)) throws -> Void
+    ) throws {
+        let suiteName = "RealtimePipelineCoordinatorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        try body(defaults) {
+            RealtimeLaneConfigurationPersistence.load(
+                defaults: defaults,
+                fallbackRecognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
+                fallbackTranslationProvider: .appleTranslator
+            )
+        }
+    }
+
+    private func save(_ lanes: [RealtimeLaneConfiguration], primary: UUID, to defaults: UserDefaults) {
+        RealtimeLaneConfigurationPersistence.save(
+            configurations: lanes,
+            primaryLaneID: primary,
+            defaults: defaults
+        )
+    }
+
+    private func blocker(
+        _ lanes: [RealtimeLaneConfiguration],
+        imported: Bool = false,
+        constrained: Bool = false,
+        memory: UInt64 = ProcessInfo.processInfo.physicalMemory
+    ) -> RealtimeStartBlocker? {
+        RealtimeSessionStore.startConfigurationBlocker(
+            configurations: lanes,
+            hasImportedAudio: imported,
+            isMemoryConstrained: constrained,
+            physicalMemory: memory
+        )
+    }
+
+    private let tooManyLanes = RealtimeTranslationProvider.allCases.map { lane(.appleSpeech, $0) }
+        + [lane(.parakeetEOU320, .appleTranslator)]
+    private let mossAndParakeet = [
+        lane(.mossTranscribeDiarize, .transcriptionOnly),
+        lane(.parakeetEOU320, .appleTranslator),
+    ]
+    private let nemotronAndParakeet = [
+        lane(.nemotronStreaming1120, .appleTranslator),
+        lane(.parakeetEOU320, .appleTranslator),
+    ]
+    private var missingPackError: NSError {
+        NSError(
+            domain: "TranslationErrorDomain",
+            code: 16,
+            userInfo: [NSLocalizedDescriptionKey: "TranslationError.notInstalled"]
+        )
+    }
+
     @Suite("Realtime pipeline coordinator")
     struct RealtimePipelineCoordinatorTests {
         @MainActor
@@ -12,33 +128,15 @@ import Testing
         func switchesLiveCaptionModesWithoutRetranslation() async {
             var mode = RealtimeCaptionDisplayMode.bilingual
             var requestCount = 0
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .appleTranslator),
                 displayMode: { mode },
-                elapsed: { 2 },
-                translationExecutor: { request in
-                    requestCount += 1
-                    return ModelExecutionResult(
-                        modelID: request.provider.modelID,
-                        duration: 0.1,
-                        response: .success("你好。"),
-                        sentencePairs: [SentencePair(original: request.translationText, translation: "你好。")]
-                    )
-                }
-            )
-            runtime.receiveRecognition(RealtimeRecognitionResult(
-                text: "Hello.",
-                confidence: 0.9,
-                state: .final,
-                audioOffset: 1
-            ))
+                elapsed: 2
+            ) { request in
+                requestCount += 1
+                return translation(request, "你好。", duration: 0.1)
+            }
+            runtime.receiveRecognition(finalResult("Hello.", at: 1))
             for _ in 0 ..< 50 {
                 guard runtime.snapshot.translatedText.isEmpty else { break }
                 await Task.yield()
@@ -47,15 +145,16 @@ import Testing
             let originalText = runtime.snapshot.sourceText
             let translatedText = runtime.snapshot.translatedText
             let requestsBeforeSwitch = requestCount
-            mode = .translationOnly
-            runtime.refreshPresentation()
-            #expect(runtime.snapshot.captionLines.map(\.kind) == [.translation])
-            mode = .sourceOnly
-            runtime.refreshPresentation()
-            #expect(runtime.snapshot.captionLines.map(\.kind) == [.source])
-            mode = .bilingual
-            runtime.refreshPresentation()
-            #expect(runtime.snapshot.captionLines.map(\.kind) == [.source, .translation])
+            let switches: [(RealtimeCaptionDisplayMode, [RealtimeCaptionLine.Kind])] = [
+                (.translationOnly, [.translation]),
+                (.sourceOnly, [.source]),
+                (.bilingual, [.source, .translation]),
+            ]
+            for (next, kinds) in switches {
+                mode = next
+                runtime.refreshPresentation()
+                #expect(runtime.snapshot.captionLines.map(\.kind) == kinds, "\(next)")
+            }
             #expect(runtime.snapshot.sourceText == originalText)
             #expect(runtime.snapshot.translatedText == translatedText)
             #expect(requestCount == requestsBeforeSwitch)
@@ -66,16 +165,8 @@ import Testing
         @Test("Changing caption mode updates every lane without restarting translation")
         func changesPresentationAcrossLanes() async throws {
             let coordinator = RealtimePipelineCoordinator()
-            let first = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
-            let second = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                translationProvider: .appleTranslator
-            )
-            try await coordinator.addLane(first)
-            try await coordinator.addLane(second)
+            try await coordinator.addLane(lane(.appleSpeech, .appleTranslator))
+            try await coordinator.addLane(lane(.parakeetEOU320, .appleTranslator))
             let primary = coordinator.primaryLaneID
             let configurations = coordinator.configurations
             coordinator.updateCaptionDisplayMode(.translationOnly)
@@ -93,23 +184,11 @@ import Testing
         @Test("Bounds startup audio buffering")
         func boundsStartupAudioBuffering() throws {
             let fanout = RealtimePipelineAudioFanout()
-            let format = try #require(AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: 16000,
-                channels: 1,
-                interleaved: false
-            ))
-            let buffer = try #require(AVAudioPCMBuffer(
-                pcmFormat: format,
-                frameCapacity: 16000
-            ))
-            buffer.frameLength = 16000
-
+            let buffer = try monoBuffer(frames: 16000)
             fanout.beginStartupBuffering()
             for _ in 0 ..< 20 {
                 fanout.append(buffer)
             }
-
             #expect(fanout.startupBufferedDuration == 15)
             #expect(fanout.startupReplayBaseOffset == 5)
             fanout.resetTimeline()
@@ -120,20 +199,10 @@ import Testing
         @Test("Shares recognition nodes for lanes using the same model")
         func sharesRecognitionNodes() {
             let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: .appleTranslationRealtime
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
+                lane(.appleSpeech, .appleTranslator),
+                lane(.appleSpeech, .appleTranslationRealtime),
+                lane(.parakeetEOU320, .appleTranslator),
             ]
-
             #expect(RealtimePipelineCoordinator.distinctRecognitionModelIDs(in: lanes) == [
                 RecognitionModelDescriptor.appleSpeech.id,
                 RecognitionModelStore.selectableDescriptor(
@@ -144,42 +213,21 @@ import Testing
 
         @Test("Rejects duplicate lane combinations")
         func rejectsDuplicateLaneCombinations() {
-            let lane = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
-
+            let appleLane = lane(.appleSpeech, .appleTranslator)
             #expect(throws: RealtimePipelineError.duplicateLane) {
-                try RealtimePipelineCoordinator.validated([lane, lane])
+                try RealtimePipelineCoordinator.validated([appleLane, appleLane])
             }
         }
 
         @MainActor
-        @Test("Disables a lane when its first translation reports a missing language pack")
-        func disablesLaneForInitialMissingLanguagePack() {
-            let error = NSError(
-                domain: "TranslationErrorDomain",
-                code: 16,
-                userInfo: [NSLocalizedDescriptionKey: "TranslationError.notInstalled"]
-            )
-
+        @Test("Disables a lane only when its first translation reports a missing language pack")
+        func disablesLaneOnlyForInitialMissingLanguagePack() {
             #expect(RealtimeLaneRuntime.shouldDisableTranslation(
-                after: error,
+                after: missingPackError,
                 hasSuccessfulTranslation: false
             ))
-        }
-
-        @MainActor
-        @Test("Keeps a working lane active after a transient missing language pack error")
-        func keepsWorkingLaneActiveAfterTransientMissingLanguagePackError() {
-            let error = NSError(
-                domain: "TranslationErrorDomain",
-                code: 16,
-                userInfo: [NSLocalizedDescriptionKey: "TranslationError.notInstalled"]
-            )
-
             #expect(!RealtimeLaneRuntime.shouldDisableTranslation(
-                after: error,
+                after: missingPackError,
                 hasSuccessfulTranslation: true
             ))
         }
@@ -190,7 +238,6 @@ import Testing
                 recognitionLatency: 0.4196,
                 translationLatency: -0.1
             )
-
             #expect(latency.recognitionMilliseconds == 420)
             #expect(latency.translationMilliseconds == 0)
             #expect(latency.totalMilliseconds == 420)
@@ -199,43 +246,20 @@ import Testing
         @MainActor
         @Test("Publishes latency after a final text translation succeeds")
         func publishesLatencyAfterFinalTranslation() async {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
             var currentDate = Date(timeIntervalSinceReferenceDate: 100)
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 2 },
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .appleTranslator),
                 now: { currentDate },
-                translationExecutor: { request in
-                    currentDate.addTimeInterval(0.25)
-                    return ModelExecutionResult(
-                        modelID: request.provider.modelID,
-                        duration: 0.25,
-                        response: .success("你好。"),
-                        sentencePairs: [
-                            SentencePair(original: request.translationText, translation: "你好。"),
-                        ]
-                    )
-                }
-            )
-
-            runtime.receiveRecognition(RealtimeRecognitionResult(
-                text: "Hello.",
-                confidence: 0.9,
-                state: .final,
-                audioOffset: 1
-            ))
+                elapsed: 2
+            ) { request in
+                currentDate.addTimeInterval(0.25)
+                return translation(request, "你好。", duration: 0.25)
+            }
+            runtime.receiveRecognition(finalResult("Hello.", at: 1))
             for _ in 0 ..< 20 {
                 guard runtime.snapshot.latency == nil else { break }
                 await Task.yield()
             }
-
             #expect(runtime.snapshot.latency?.recognitionMilliseconds == 1000)
             #expect(runtime.snapshot.latency?.translationMilliseconds == 250)
             #expect(runtime.snapshot.latency?.totalMilliseconds == 1250)
@@ -244,58 +268,27 @@ import Testing
         @MainActor
         @Test("Publishes latency only for the latest segment in one recognition callback")
         func publishesLatencyOnlyForLatestRecognitionSegment() async {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
             var currentDate = Date(timeIntervalSinceReferenceDate: 100)
             var translatedSources: [String] = []
             var continuations: [CheckedContinuation<Void, Never>] = []
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 12.2 },
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .appleTranslator),
                 now: { currentDate },
-                translationExecutor: { request in
-                    translatedSources.append(request.translationText)
-                    await withCheckedContinuation { continuation in
-                        continuations.append(continuation)
-                    }
-                    currentDate.addTimeInterval(0.1)
-                    return ModelExecutionResult(
-                        modelID: request.provider.modelID,
-                        duration: 0.1,
-                        response: .success("译文"),
-                        sentencePairs: [
-                            SentencePair(original: request.translationText, translation: "译文"),
-                        ]
-                    )
-                }
-            )
-            let segments = [
+                elapsed: 12.2
+            ) { request in
+                translatedSources.append(request.translationText)
+                await withCheckedContinuation { continuations.append($0) }
+                currentDate.addTimeInterval(0.1)
+                return translation(request, "译文", duration: 0.1)
+            }
+            let segments = ["First.", "Second.", "Third."].enumerated().map { index, text in
                 RealtimeRecognitionSegment(
-                    text: "First.",
-                    startOffset: 0,
-                    endOffset: 4,
+                    text: text,
+                    startOffset: TimeInterval(index * 4),
+                    endOffset: TimeInterval(index * 4 + 4),
                     boundaryReason: .punctuation
-                ),
-                RealtimeRecognitionSegment(
-                    text: "Second.",
-                    startOffset: 4,
-                    endOffset: 8,
-                    boundaryReason: .punctuation
-                ),
-                RealtimeRecognitionSegment(
-                    text: "Third.",
-                    startOffset: 8,
-                    endOffset: 12,
-                    boundaryReason: .punctuation
-                ),
-            ]
-
+                )
+            }
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableSegments: segments,
                 audioOffset: 12
@@ -310,7 +303,6 @@ import Testing
             while runtime.snapshot.latency == nil {
                 await Task.yield()
             }
-
             #expect(translatedSources == ["First.", "Second.", "Third."])
             #expect(runtime.snapshot.latency?.recognitionMilliseconds == 200)
             #expect(runtime.snapshot.latency?.translationMilliseconds == 300)
@@ -320,57 +312,28 @@ import Testing
         @MainActor
         @Test("Clears latency when a later translation fails")
         func clearsLatencyAfterTranslationFailure() async {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
             var requestCount = 0
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 2 },
-                translationExecutor: { request in
-                    requestCount += 1
-                    if requestCount == 2 {
-                        throw NSError(domain: "Translation", code: 1)
-                    }
-                    return ModelExecutionResult(
-                        modelID: request.provider.modelID,
-                        duration: 0,
-                        response: .success("译文"),
-                        sentencePairs: [
-                            SentencePair(original: request.translationText, translation: "译文"),
-                        ]
-                    )
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .appleTranslator),
+                elapsed: 2
+            ) { request in
+                requestCount += 1
+                if requestCount == 2 {
+                    throw NSError(domain: "Translation", code: 1)
                 }
-            )
-
-            runtime.receiveRecognition(RealtimeRecognitionResult(
-                text: "First.",
-                confidence: 0.9,
-                state: .final,
-                audioOffset: 1
-            ))
+                return translation(request, "译文", duration: 0)
+            }
+            runtime.receiveRecognition(finalResult("First.", at: 1))
             for _ in 0 ..< 20 {
                 guard runtime.snapshot.latency == nil else { break }
                 await Task.yield()
             }
             #expect(runtime.snapshot.latency != nil)
-
-            runtime.receiveRecognition(RealtimeRecognitionResult(
-                text: "First.\n\nSecond.",
-                confidence: 0.9,
-                state: .final,
-                audioOffset: 2
-            ))
+            runtime.receiveRecognition(finalResult("First.\n\nSecond.", at: 2))
             for _ in 0 ..< 20 {
                 guard requestCount < 2 else { break }
                 await Task.yield()
             }
-
             #expect(requestCount == 2)
             #expect(runtime.snapshot.latency == nil)
         }
@@ -378,26 +341,8 @@ import Testing
         @MainActor
         @Test("Transcription only lane publishes source text without translation")
         func transcriptionOnlyLanePublishesSourceText() {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .transcriptionOnly
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 1 }
-            )
-
-            runtime.receiveRecognition(RealtimeRecognitionResult(
-                text: "Source text only.",
-                confidence: 0.9,
-                state: .final,
-                audioOffset: 1
-            ))
-
+            let runtime = makeRuntime(lane(.appleSpeech, .transcriptionOnly), elapsed: 1)
+            runtime.receiveRecognition(finalResult("Source text only.", at: 1))
             #expect(runtime.snapshot.sourceText == "Source text only.")
             #expect(runtime.snapshot.translatedText.isEmpty)
             #expect(runtime.snapshot.sentencePairs.isEmpty)
@@ -409,31 +354,21 @@ import Testing
         @MainActor
         @Test("Canonical revisions preserve source history identity and offset")
         func canonicalRevisionsPreserveSourceHistoryIdentity() throws {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .transcriptionOnly
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .transcriptionOnly),
                 displayMode: { .sourceOnly },
-                elapsed: { 20 }
+                elapsed: 20
             )
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableText: "First sentence.",
                 audioOffset: 10
             )))
             let initial = try #require(runtime.trackSnapshot().segments.first)
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableText: "First corrected sentence. Second sentence.",
                 audioOffset: 20
             )))
             let revised = runtime.trackSnapshot().segments
-
             #expect(revised.count == 2)
             #expect(revised[0].id == initial.id)
             #expect(revised[0].offset == initial.offset)
@@ -443,25 +378,16 @@ import Testing
         @MainActor
         @Test("Bounds unpunctuated source History without changing captions")
         func boundsUnpunctuatedSourceHistory() {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .transcriptionOnly
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
+            let runtime = makeRuntime(
+                lane(.appleSpeech, .transcriptionOnly),
                 displayMode: { .sourceOnly },
-                elapsed: { 30 }
+                elapsed: 30
             )
             let text = (1 ... 50).map { "word\($0)" }.joined(separator: " ")
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableText: text,
                 audioOffset: 30
             )))
-
             #expect(runtime.snapshot.sourceText == text)
             #expect(runtime.snapshot.captionLines.map(\.text) == [text])
             #expect(runtime.trackSnapshot().segments.map {
@@ -472,17 +398,10 @@ import Testing
         @MainActor
         @Test("Preserves model EOU boundaries in captions and History")
         func preservesModelEOUBoundaries() {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                translationProvider: .transcriptionOnly
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
-                startedOffset: 0,
+            let runtime = makeRuntime(
+                lane(.parakeetEOU320, .transcriptionOnly),
                 displayMode: { .sourceOnly },
-                elapsed: { 12 }
+                elapsed: 12
             )
             let first = RealtimeRecognitionSegment(
                 text: "First utterance without punctuation",
@@ -496,12 +415,10 @@ import Testing
                 endOffset: 12,
                 boundaryReason: .modelEOU
             )
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableSegments: [first, second],
                 audioOffset: 12
             )))
-
             #expect(runtime.snapshot.captionLines.map(\.text) == [first.text, second.text])
             #expect(runtime.trackSnapshot().segments.map(\.id) == [first.id, second.id])
             #expect(runtime.trackSnapshot().segments.map(\.offset) == [0, 5])
@@ -509,329 +426,144 @@ import Testing
 
         @Test("Rejects more than three lanes")
         func rejectsMoreThanThreeLanes() {
-            let lanes = RealtimeTranslationProvider.allCases.map {
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: $0
-                )
-            } + [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
             #expect(throws: RealtimePipelineError.maximumLaneCount) {
-                try RealtimePipelineCoordinator.validated(lanes)
+                try RealtimePipelineCoordinator.validated(tooManyLanes)
             }
         }
 
         @Test("Maps start configuration blockers")
         func mapsStartConfigurationBlockers() {
-            let appleLane = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
-            let duplicateLanes = [appleLane, appleLane]
+            let appleLane = lane(.appleSpeech, .appleTranslator)
             let unsupportedLane = RealtimeLaneConfiguration(
                 recognitionModelID: "unsupported-model",
                 translationProvider: .appleTranslator
             )
-            let tooManyLanes = RealtimeTranslationProvider.allCases.map {
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: $0
-                )
-            } + [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [],
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == .missingLane)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [appleLane],
-                hasImportedAudio: false,
-                isMemoryConstrained: true
-            ) == .memoryPressure)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: duplicateLanes,
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == .duplicateLane)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [unsupportedLane],
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == .unsupportedRecognitionModel("unsupported-model"))
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: tooManyLanes,
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == .maximumLaneCount)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [appleLane],
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == nil)
+            #expect(blocker([]) == .missingLane)
+            #expect(blocker([appleLane], constrained: true) == .memoryPressure)
+            #expect(blocker([appleLane, appleLane]) == .duplicateLane)
+            #expect(blocker([unsupportedLane]) == .unsupportedRecognitionModel("unsupported-model"))
+            #expect(blocker(tooManyLanes) == .maximumLaneCount)
+            #expect(blocker([appleLane]) == nil)
         }
 
         @Test("Requires imported audio for MOSS")
         func requiresImportedAudioForMOSS() {
-            let lane = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                translationProvider: .transcriptionOnly
-            )
-
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [lane],
-                hasImportedAudio: false,
-                isMemoryConstrained: false
-            ) == .importedAudioRequired(RecognitionModelDescriptor.mossTranscribeDiarize.title))
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: [lane],
-                hasImportedAudio: true,
-                isMemoryConstrained: false
-            ) == nil)
+            let lanes = [lane(.mossTranscribeDiarize, .transcriptionOnly)]
+            #expect(blocker(lanes) == .importedAudioRequired(RecognitionModelDescriptor.mossTranscribeDiarize.title))
+            #expect(blocker(lanes, imported: true) == nil)
         }
 
         @Test("Maps local model limits to start blockers")
         func mapsLocalModelLimitsToStartBlockers() {
-            let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: lanes,
-                hasImportedAudio: false,
-                isMemoryConstrained: false,
-                physicalMemory: 16 * 1024 * 1024 * 1024
-            ) == .tooManyLocalRecognitionModels)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: lanes,
-                hasImportedAudio: false,
-                isMemoryConstrained: false,
-                physicalMemory: 24 * 1024 * 1024 * 1024
-            ) == nil)
-            #expect(RealtimeSessionStore.startConfigurationBlocker(
-                configurations: lanes,
-                hasImportedAudio: false,
-                isMemoryConstrained: false,
-                physicalMemory: 32 * 1024 * 1024 * 1024
-            ) == nil)
+            #expect(blocker(nemotronAndParakeet, memory: 16 * gib) == .tooManyLocalRecognitionModels)
+            #expect(blocker(nemotronAndParakeet, memory: 24 * gib) == nil)
+            #expect(blocker(nemotronAndParakeet, memory: 32 * gib) == nil)
         }
 
         @Test("Limits distinct FluidAudio models on sixteen gigabyte Macs")
         func limitsDistinctFluidAudioModels() {
-            let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
             #expect(throws: RealtimePipelineError.tooManyLocalRecognitionModels) {
                 try RealtimePipelineCoordinator.validated(
-                    lanes,
-                    physicalMemory: 16 * 1024 * 1024 * 1024
+                    nemotronAndParakeet,
+                    physicalMemory: 16 * gib
                 )
             }
         }
 
         @Test("Allows MOSS beside one FluidAudio model on sixteen gigabyte Macs")
         func allowsMOSSBesideOneFluidAudioModel() throws {
-            let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                    translationProvider: .transcriptionOnly
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
             #expect(try RealtimePipelineCoordinator.validated(
-                lanes,
-                physicalMemory: 16 * 1024 * 1024 * 1024
-            ) == lanes)
+                mossAndParakeet,
+                physicalMemory: 16 * gib
+            ) == mossAndParakeet)
         }
 
         @Test("Serializes MOSS after FluidAudio on low-memory Macs")
         func serializesMOSSAfterFluidAudioOnLowMemory() {
-            let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                    translationProvider: .transcriptionOnly
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
             #expect(RealtimeSessionStore.shouldSerializeMOSS(
-                configurations: lanes,
-                physicalMemory: 16 * 1024 * 1024 * 1024
+                configurations: mossAndParakeet,
+                physicalMemory: 16 * gib
             ))
             #expect(!RealtimeSessionStore.shouldSerializeMOSS(
-                configurations: lanes,
-                physicalMemory: 24 * 1024 * 1024 * 1024
+                configurations: mossAndParakeet,
+                physicalMemory: 24 * gib
             ))
         }
 
         @Test("Scales FluidAudio limits with physical memory")
         func scalesFluidAudioLimitsWithPhysicalMemory() throws {
-            let lanes = [
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.parakeetEOU320.id,
-                    translationProvider: .appleTranslator
-                ),
-                RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.nemotronStreaming560.id,
-                    translationProvider: .appleTranslator
-                ),
-            ]
-
+            let lanes = nemotronAndParakeet + [lane(.nemotronStreaming560, .appleTranslator)]
             #expect(throws: RealtimePipelineError.tooManyLocalRecognitionModels) {
                 try RealtimePipelineCoordinator.validated(
                     lanes,
-                    physicalMemory: 24 * 1024 * 1024 * 1024
+                    physicalMemory: 24 * gib
                 )
             }
             #expect(try RealtimePipelineCoordinator.validated(
                 lanes,
-                physicalMemory: 32 * 1024 * 1024 * 1024
+                physicalMemory: 32 * gib
             ) == lanes)
         }
 
         @Test("Persists lane order and primary lane")
         func persistsLaneOrderAndPrimaryLane() throws {
-            let suiteName = "RealtimePipelineCoordinatorTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-
-            let first = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslator
-            )
-            let second = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                translationProvider: .appleTranslationRealtime
-            )
-            RealtimeLaneConfigurationPersistence.save(
-                configurations: [first, second],
-                primaryLaneID: second.id,
-                defaults: defaults
-            )
-
-            let loaded = RealtimeLaneConfigurationPersistence.load(
-                defaults: defaults,
-                fallbackRecognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                fallbackTranslationProvider: .appleTranslator
-            )
-
-            #expect(loaded.configurations == [first, second])
-            #expect(loaded.primaryLaneID == second.id)
+            try withLaneDefaults { defaults, load in
+                let first = lane(.appleSpeech, .appleTranslator)
+                let second = lane(.appleSpeech, .appleTranslationRealtime)
+                save([first, second], primary: second.id, to: defaults)
+                let loaded = load()
+                #expect(loaded.configurations == [first, second])
+                #expect(loaded.primaryLaneID == second.id)
+            }
         }
 
         @Test("Migrates retired Azure provider without dropping other lanes")
         func migratesRetiredAzureProvider() throws {
-            let suiteName = "RealtimePipelineCoordinatorTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-
-            let retiredLaneID = UUID()
-            let retainedLaneID = UUID()
-            let storedLanes: [[String: String]] = [
-                [
-                    "id": retiredLaneID.uuidString,
-                    "recognitionModelID": RecognitionModelDescriptor.appleSpeech.id,
-                    "translationProvider": "azure_gpt_realtime_translator",
-                ],
-                [
-                    "id": retainedLaneID.uuidString,
-                    "recognitionModelID": RecognitionModelDescriptor.nemotronStreaming1120.id,
-                    "translationProvider": RealtimeTranslationProvider.appleTranslationRealtime.rawValue,
-                ],
-            ]
-            let storedData = try JSONSerialization.data(withJSONObject: storedLanes)
-            defaults.set(storedData, forKey: "realtime_lane_configurations")
-            defaults.set(retainedLaneID.uuidString, forKey: "realtime_primary_lane_id")
-
-            let loaded = RealtimeLaneConfigurationPersistence.load(
-                defaults: defaults,
-                fallbackRecognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                fallbackTranslationProvider: .appleTranslator
-            )
-
-            #expect(loaded.configurations.map(\.id) == [retiredLaneID, retainedLaneID])
-            #expect(loaded.configurations.map(\.translationProvider) == [
-                .appleTranslator,
-                .appleTranslationRealtime,
-            ])
-            #expect(loaded.primaryLaneID == retainedLaneID)
+            try withLaneDefaults { defaults, load in
+                let retiredLaneID = UUID()
+                let retainedLaneID = UUID()
+                let storedLanes: [[String: String]] = [
+                    [
+                        "id": retiredLaneID.uuidString,
+                        "recognitionModelID": RecognitionModelDescriptor.appleSpeech.id,
+                        "translationProvider": "azure_gpt_realtime_translator",
+                    ],
+                    [
+                        "id": retainedLaneID.uuidString,
+                        "recognitionModelID": RecognitionModelDescriptor.nemotronStreaming1120.id,
+                        "translationProvider": RealtimeTranslationProvider.appleTranslationRealtime.rawValue,
+                    ],
+                ]
+                let storedData = try JSONSerialization.data(withJSONObject: storedLanes)
+                defaults.set(storedData, forKey: "realtime_lane_configurations")
+                defaults.set(retainedLaneID.uuidString, forKey: "realtime_primary_lane_id")
+                let loaded = load()
+                #expect(loaded.configurations.map(\.id) == [retiredLaneID, retainedLaneID])
+                #expect(loaded.configurations.map(\.translationProvider) == [
+                    .appleTranslator,
+                    .appleTranslationRealtime,
+                ])
+                #expect(loaded.primaryLaneID == retainedLaneID)
+            }
         }
 
         @Test("Does not restore MOSS as a live recognition model")
         func doesNotRestoreMOSSForLiveAudio() throws {
-            let suiteName = "RealtimePipelineCoordinatorTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let lane = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                translationProvider: .transcriptionOnly
-            )
-            RealtimeLaneConfigurationPersistence.save(
-                configurations: [lane],
-                primaryLaneID: lane.id,
-                defaults: defaults
-            )
-
-            let loaded = RealtimeLaneConfigurationPersistence.load(
-                defaults: defaults,
-                fallbackRecognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                fallbackTranslationProvider: .appleTranslator
-            )
-
-            #expect(loaded.configurations.first?.recognitionModelID == RecognitionModelDescriptor.appleSpeech.id)
+            try withLaneDefaults { defaults, load in
+                let moss = lane(.mossTranscribeDiarize, .transcriptionOnly)
+                save([moss], primary: moss.id, to: defaults)
+                #expect(load().configurations.first?.recognitionModelID == RecognitionModelDescriptor.appleSpeech.id)
+            }
         }
 
         @MainActor
         @Test("Preserves imported MOSS speaker metadata in source-only history")
         func preservesMOSSSpeakerMetadata() throws {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                translationProvider: .transcriptionOnly
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .simplifiedChinese,
+            let runtime = makeRuntime(
+                lane(.mossTranscribeDiarize, .transcriptionOnly),
                 audioSource: .importedAudio,
-                startedOffset: 0,
                 displayMode: { .sourceOnly },
-                elapsed: { 5 }
+                elapsed: 5
             )
             let segment = RealtimeRecognitionSegment(
                 text: "Speaker text.",
@@ -840,13 +572,11 @@ import Testing
                 speakerID: "S01",
                 boundaryReason: .terminal
             )
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableSegments: [segment],
                 audioOffset: segment.endOffset,
                 isTerminal: true
             )))
-
             let track = runtime.trackSnapshot()
             #expect(track.audioSource == .importedAudio)
             #expect(track.segments.first?.speakerID == "S01")
@@ -857,18 +587,11 @@ import Testing
         @MainActor
         @Test("Preserves MOSS speaker metadata when one segment becomes multiple translation sentences")
         func preservesMOSSSpeakerMetadataAcrossTranslationSentences() {
-            let configuration = RealtimeLaneConfiguration(
-                recognitionModelID: RecognitionModelDescriptor.mossTranscribeDiarize.id,
-                translationProvider: .appleTranslator
-            )
-            let runtime = RealtimeLaneRuntime(
-                configuration: configuration,
-                sourceLanguage: .english,
-                targetLanguage: .english,
+            let runtime = makeRuntime(
+                lane(.mossTranscribeDiarize, .appleTranslator),
+                target: .english,
                 audioSource: .importedAudio,
-                startedOffset: 0,
-                displayMode: { .bilingual },
-                elapsed: { 5 }
+                elapsed: 5
             )
             let segment = RealtimeRecognitionSegment(
                 text: "First sentence. Second sentence.",
@@ -877,13 +600,11 @@ import Testing
                 speakerID: "S01",
                 boundaryReason: .terminal
             )
-
             runtime.receiveRecognition(RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                 stableSegments: [segment],
                 audioOffset: segment.endOffset,
                 isTerminal: true
             )))
-
             let segments = runtime.trackSnapshot().segments
             #expect(segments.count == 2)
             #expect(segments.allSatisfy { $0.speakerID == "S01" })
@@ -905,33 +626,24 @@ import Testing
             let node = RealtimeRecognitionNode(model: .appleSpeech)
             node.onResult = { _, _ in }
             node.setTimelineBaseOffset(lateStart ? 6 : 0)
-            let baseline = RealtimeRecognitionSnapshot(stableText: "New sentence.")
             let runtime = RealtimeLaneRuntime(
-                configuration: RealtimeLaneConfiguration(
-                    recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                    translationProvider: provider
-                ),
+                configuration: lane(.appleSpeech, provider),
                 sourceLanguage: .english,
                 targetLanguage: .english,
                 startedOffset: lateStart ? 9 : 0,
-                recognitionBaseline: lateStart ? baseline : nil,
+                recognitionBaseline: lateStart ? RealtimeRecognitionSnapshot(stableText: "New sentence.") : nil,
                 displayMode: { .bilingual },
                 elapsed: { 20 }
             )
+            let timing = { (start: TimeInterval, end: TimeInterval) in
+                RealtimeRecognitionTokenTiming(token: "New sentence.", startTime: start, endTime: end, confidence: 1)
+            }
             node.realtimeLiveSpeechTranscriber(
                 RealtimeLiveSpeechTranscriber(),
                 sessionID: UUID(),
                 didRecognize: RealtimeRecognitionResult(snapshot: RealtimeRecognitionSnapshot(
                     stableText: lateStart ? "New sentence. New sentence." : "New sentence.",
-                    tokenTimings: (lateStart ? [
-                        RealtimeRecognitionTokenTiming(
-                            token: "New sentence.", startTime: 1, endTime: 2, confidence: 1
-                        ),
-                    ] : []) + [
-                        RealtimeRecognitionTokenTiming(
-                            token: "New sentence.", startTime: 4, endTime: 7, confidence: 1
-                        ),
-                    ],
+                    tokenTimings: (lateStart ? [timing(1, 2)] : []) + [timing(4, 7)],
                     audioOffset: 8,
                     isTerminal: true
                 ))
@@ -948,52 +660,28 @@ import Testing
 
         @Test("Migrates persisted legacy recognition models")
         func migratesPersistedLegacyRecognitionModels() throws {
-            let suiteName = "RealtimePipelineCoordinatorTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let legacy = RealtimeLaneConfiguration(
-                recognitionModelID: "parakeet-flash",
-                translationProvider: .appleTranslator
-            )
-            RealtimeLaneConfigurationPersistence.save(
-                configurations: [legacy],
-                primaryLaneID: legacy.id,
-                defaults: defaults
-            )
-
-            let loaded = RealtimeLaneConfigurationPersistence.load(
-                defaults: defaults,
-                fallbackRecognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
-                fallbackTranslationProvider: .appleTranslator
-            )
-
-            #expect(
-                loaded.configurations[0].recognitionModelID ==
-                    RecognitionModelStore.selectableDescriptor(
-                        forModelID: "parakeet-flash"
-                    ).id
-            )
-            #expect(loaded.primaryLaneID == legacy.id)
+            try withLaneDefaults { defaults, load in
+                let legacy = RealtimeLaneConfiguration(
+                    recognitionModelID: "parakeet-flash",
+                    translationProvider: .appleTranslator
+                )
+                save([legacy], primary: legacy.id, to: defaults)
+                let loaded = load()
+                #expect(
+                    loaded.configurations[0].recognitionModelID ==
+                        RecognitionModelStore.selectableDescriptor(
+                            forModelID: "parakeet-flash"
+                        ).id
+                )
+                #expect(loaded.primaryLaneID == legacy.id)
+            }
         }
 
         @Test("Tracks one shared audio timeline")
         func tracksSharedAudioTimeline() throws {
             let fanout = RealtimePipelineAudioFanout()
-            let format = try #require(AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: 16000,
-                channels: 1,
-                interleaved: false
-            ))
-            let buffer = try #require(AVAudioPCMBuffer(
-                pcmFormat: format,
-                frameCapacity: 1600
-            ))
-            buffer.frameLength = 1600
-
-            fanout.append(buffer)
+            try fanout.append(monoBuffer(frames: 1600))
             #expect(abs(fanout.currentAudioOffset - 0.1) < 0.0001)
-
             fanout.resetTimeline()
             #expect(fanout.currentAudioOffset == 0)
         }
@@ -1007,33 +695,15 @@ struct RealtimeMultiTrackHistoryTests {
         let first = makeTrack(
             recognitionModelID: "apple-speech",
             provider: .appleTranslator,
-            text: "Hello",
             translation: "Hola"
         )
         let second = makeTrack(
             recognitionModelID: "qwen3-asr-int8",
             provider: .appleTranslationRealtime,
-            text: "Hello",
             translation: "Buenos dias"
         )
-        let session = RealtimeHistorySession(
-            requestID: UUID(),
-            startedAt: Date(timeIntervalSince1970: 100),
-            endedAt: Date(timeIntervalSince1970: 120),
-            duration: 20,
-            inputSource: "Mac Audio",
-            sourceLanguage: "English",
-            targetLanguage: "Spanish",
-            modelID: first.translationProviderID,
-            modelDisplayName: first.translationProviderDisplayName,
-            segments: first.legacySegments,
-            tracks: [first, second],
-            primaryTrackID: second.id
-        )
-
-        let data = try JSONEncoder().encode(session)
-        let decoded = try JSONDecoder().decode(RealtimeHistorySession.self, from: data)
-
+        let session = makeSession(tracks: [first, second], primaryTrackID: second.id)
+        let decoded = try JSONDecoder().decode(RealtimeHistorySession.self, from: JSONEncoder().encode(session))
         #expect(decoded.tracks == [first, second])
         #expect(decoded.primaryTrackID == second.id)
         #expect(decoded.primaryTrack == second)
@@ -1066,12 +736,10 @@ struct RealtimeMultiTrackHistoryTests {
           "transcriptionModels": []
         }
         """
-
         let session = try JSONDecoder().decode(
             RealtimeHistorySession.self,
             from: Data(legacy.utf8)
         )
-
         #expect(session.tracks.count == 1)
         #expect(session.primaryTrack?.legacySegments == session.segments)
     }
@@ -1080,50 +748,34 @@ struct RealtimeMultiTrackHistoryTests {
     @Test("Keeps newer track content when an older autosave arrives")
     func keepsNewerTrackContent() {
         let trackID = UUID()
-        let currentTrack = RealtimeHistoryTrack(
-            id: trackID,
-            recognitionModelID: "apple-speech",
-            recognitionModelDisplayName: "Apple Speech",
-            translationProviderID: "apple_translator",
-            translationProviderDisplayName: "Apple Translator",
-            segments: [
-                RealtimeHistoryTrackSegment(
-                    offset: 2,
-                    sourceText: "New source",
-                    translatedText: "New translation",
-                    relation: .paired
-                ),
-            ],
-            updatedAt: Date(timeIntervalSince1970: 200)
-        )
-        let staleTrack = RealtimeHistoryTrack(
-            id: trackID,
-            recognitionModelID: "apple-speech",
-            recognitionModelDisplayName: "Apple Speech",
-            translationProviderID: "apple_translator",
-            translationProviderDisplayName: "Apple Translator",
-            segments: [
-                RealtimeHistoryTrackSegment(
-                    offset: 2,
-                    sourceText: "Old source",
-                    translatedText: "Old translation",
-                    relation: .paired
-                ),
-            ],
-            updatedAt: Date(timeIntervalSince1970: 100)
-        )
-        let current = makeSession(track: currentTrack)
-        let incoming = makeSession(track: staleTrack)
-
+        let track = { (label: String, updatedAt: TimeInterval) in
+            RealtimeHistoryTrack(
+                id: trackID,
+                recognitionModelID: "apple-speech",
+                recognitionModelDisplayName: "Apple Speech",
+                translationProviderID: "apple_translator",
+                translationProviderDisplayName: "Apple Translator",
+                segments: [
+                    RealtimeHistoryTrackSegment(
+                        offset: 2,
+                        sourceText: "\(label) source",
+                        translatedText: "\(label) translation",
+                        relation: .paired
+                    ),
+                ],
+                updatedAt: Date(timeIntervalSince1970: updatedAt)
+            )
+        }
+        let currentTrack = track("New", 200)
+        let current = makeSession(tracks: [currentTrack], primaryTrackID: trackID)
+        let incoming = makeSession(tracks: [track("Old", 100)], primaryTrackID: trackID)
         let merged = TranslationHistoryService.mergingRealtimeAutosave(incoming, into: current)
-
         #expect(merged.tracks.first == currentTrack)
     }
 
     private func makeTrack(
         recognitionModelID: String,
         provider: RealtimeTranslationProvider,
-        text: String,
         translation: String
     ) -> RealtimeHistoryTrack {
         RealtimeHistoryTrack(
@@ -1134,7 +786,7 @@ struct RealtimeMultiTrackHistoryTests {
             segments: [
                 RealtimeHistoryTrackSegment(
                     offset: 2,
-                    sourceText: text,
+                    sourceText: "Hello",
                     translatedText: translation,
                     relation: .paired
                 ),
@@ -1142,7 +794,7 @@ struct RealtimeMultiTrackHistoryTests {
         )
     }
 
-    private func makeSession(track: RealtimeHistoryTrack) -> RealtimeHistorySession {
+    private func makeSession(tracks: [RealtimeHistoryTrack], primaryTrackID: UUID) -> RealtimeHistorySession {
         RealtimeHistorySession(
             requestID: UUID(),
             startedAt: Date(timeIntervalSince1970: 100),
@@ -1151,11 +803,11 @@ struct RealtimeMultiTrackHistoryTests {
             inputSource: "Mac Audio",
             sourceLanguage: "English",
             targetLanguage: "Spanish",
-            modelID: track.translationProviderID,
-            modelDisplayName: track.translationProviderDisplayName,
-            segments: track.legacySegments,
-            tracks: [track],
-            primaryTrackID: track.id
+            modelID: tracks[0].translationProviderID,
+            modelDisplayName: tracks[0].translationProviderDisplayName,
+            segments: tracks[0].legacySegments,
+            tracks: tracks,
+            primaryTrackID: primaryTrackID
         )
     }
 }

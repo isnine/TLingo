@@ -82,7 +82,8 @@ private struct HistorySidebarLabel: View {
 @MainActor
 func conversationSession(for record: TranslationRecord) -> ConversationSession {
     let cachedModels = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.isDirectTranslation }
-    let recordModels = record.modelResults
+    let recordResults = record.modelResults
+    let recordModels = recordResults
         .filter {
             !ModelConfig.isDirectTranslationID($0.modelID)
                 && !ModelConfig.isFoundationModelID($0.modelID)
@@ -98,15 +99,13 @@ func conversationSession(for record: TranslationRecord) -> ConversationSession {
         guard !availableModels.contains(where: { $0.id == model.id }) else { continue }
         availableModels.append(model)
     }
-    let model = availableModels.first ?? ModelConfig(
-        id: "gpt-5-nano",
-        displayName: "GPT-5 Nano",
-        isDefault: true,
-        isPremium: false
-    )
-    let legacyMessages = [ChatMessage(role: "user", content: record.sourceText)]
-        + record.modelResults.map { ChatMessage(role: "assistant", content: $0.resultText) }
-    let messages = record.conversationMessages.isEmpty ? legacyMessages : record.conversationMessages
+    let model = availableModels.first ?? ModelConfig.nanoModel
+    // Each of these properties decodes stored JSON, so read them once.
+    let storedMessages = record.conversationMessages
+    let messages = storedMessages.isEmpty
+        ? [ChatMessage(role: "user", content: record.sourceText)]
+        + recordResults.map { ChatMessage(role: "assistant", content: $0.resultText) }
+        : storedMessages
     return ConversationSession(
         id: record.requestID,
         model: model,
@@ -114,6 +113,56 @@ func conversationSession(for record: TranslationRecord) -> ConversationSession {
         availableModels: availableModels.isEmpty ? [model] : availableModels,
         messages: messages
     )
+}
+
+/// Text, chat and realtime history sections, the most recently used kind first; shared by the Mac and iPad sidebars.
+private struct SidebarHistorySections<SelectionValue: Hashable>: View {
+    let records: [TranslationRecord]
+    @Binding var visibleTextCount: Int
+    @Binding var visibleChatCount: Int
+    @Binding var visibleRealtimeCount: Int
+    let tag: (UUID) -> SelectionValue
+
+    var body: some View {
+        var seenTextSources = Set<String>()
+        // Repeated runs of the same text show once; the newest record stays selectable.
+        let textRecords = records.filter {
+            !$0.isRealtimeRecord && !$0.isConversation && seenTextSources.insert($0.sourceText).inserted
+        }
+        let chatRecords = records.filter { !$0.isRealtimeRecord && $0.isConversation }
+        let realtimeRecords = records.filter { $0.isRealtimeRecord }
+        let order = sidebarHistorySectionOrder(
+            textRecords: textRecords,
+            chatRecords: chatRecords,
+            realtimeRecords: realtimeRecords
+        )
+
+        ForEach(order) { kind in
+            switch kind {
+            case .text:
+                SidebarHistorySection(
+                    title: "Text Translation",
+                    records: textRecords,
+                    visibleCount: visibleTextCount,
+                    tag: tag
+                ) { visibleTextCount += sidebarHistoryPageSize }
+            case .chat:
+                SidebarHistorySection(
+                    title: "Chat",
+                    records: chatRecords,
+                    visibleCount: visibleChatCount,
+                    tag: tag
+                ) { visibleChatCount += sidebarHistoryPageSize }
+            case .realtime:
+                SidebarHistorySection(
+                    title: "Realtime Translation",
+                    records: realtimeRecords,
+                    visibleCount: visibleRealtimeCount,
+                    tag: tag
+                ) { visibleRealtimeCount += sidebarHistoryPageSize }
+            }
+        }
+    }
 }
 
 private struct SidebarHistorySection<SelectionValue: Hashable>: View {
@@ -206,19 +255,6 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
         private let sidebarCardShape = ConcentricRectangle(corners: .concentric(minimum: 12), isUniform: true)
 
         var body: some View {
-            var seenTextSources = Set<String>()
-            // Repeated runs of the same text show once; the newest record stays selectable.
-            let textHistoryRecords = historyRecords.filter {
-                !$0.isRealtimeRecord && !$0.isConversation && seenTextSources.insert($0.sourceText).inserted
-            }
-            let chatHistoryRecords = historyRecords.filter { !$0.isRealtimeRecord && $0.isConversation }
-            let realtimeHistoryRecords = historyRecords.filter { $0.isRealtimeRecord }
-            let historySectionOrder = sidebarHistorySectionOrder(
-                textRecords: textHistoryRecords,
-                chatRecords: chatHistoryRecords,
-                realtimeRecords: realtimeHistoryRecords
-            )
-
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 List(selection: $selection) {
                     Section {
@@ -228,27 +264,13 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                         }
                     }
 
-                    ForEach(historySectionOrder) { kind in
-                        switch kind {
-                        case .text:
-                            SidebarHistorySection(
-                                title: "Text Translation", records: textHistoryRecords,
-                                visibleCount: visibleTextHistoryCount, tag: SidebarSelection.historyRecord
-                            ) { visibleTextHistoryCount += sidebarHistoryPageSize }
-                        case .chat:
-                            SidebarHistorySection(
-                                title: "Chat",
-                                records: chatHistoryRecords,
-                                visibleCount: visibleChatHistoryCount, tag: SidebarSelection.historyRecord
-                            ) { visibleChatHistoryCount += sidebarHistoryPageSize }
-                        case .realtime:
-                            SidebarHistorySection(
-                                title: "Realtime Translation",
-                                records: realtimeHistoryRecords,
-                                visibleCount: visibleRealtimeHistoryCount, tag: SidebarSelection.historyRecord
-                            ) { visibleRealtimeHistoryCount += sidebarHistoryPageSize }
-                        }
-                    }
+                    SidebarHistorySections(
+                        records: historyRecords,
+                        visibleTextCount: $visibleTextHistoryCount,
+                        visibleChatCount: $visibleChatHistoryCount,
+                        visibleRealtimeCount: $visibleRealtimeHistoryCount,
+                        tag: SidebarSelection.historyRecord
+                    )
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
@@ -440,19 +462,6 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
         }
 
         var body: some View {
-            var seenTextSources = Set<String>()
-            // Repeated runs of the same text show once; the newest record stays selectable.
-            let textHistoryRecords = historyRecords.filter {
-                !$0.isRealtimeRecord && !$0.isConversation && seenTextSources.insert($0.sourceText).inserted
-            }
-            let chatHistoryRecords = historyRecords.filter { !$0.isRealtimeRecord && $0.isConversation }
-            let realtimeHistoryRecords = historyRecords.filter { $0.isRealtimeRecord }
-            let historySectionOrder = sidebarHistorySectionOrder(
-                textRecords: textHistoryRecords,
-                chatRecords: chatHistoryRecords,
-                realtimeRecords: realtimeHistoryRecords
-            )
-
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 List(selection: $selection) {
                     Section {
@@ -462,27 +471,13 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                         }
                     }
 
-                    ForEach(historySectionOrder) { kind in
-                        switch kind {
-                        case .text:
-                            SidebarHistorySection(
-                                title: "Text Translation", records: textHistoryRecords,
-                                visibleCount: visibleTextHistoryCount, tag: Selection.historyRecord
-                            ) { visibleTextHistoryCount += sidebarHistoryPageSize }
-                        case .chat:
-                            SidebarHistorySection(
-                                title: "Chat",
-                                records: chatHistoryRecords,
-                                visibleCount: visibleChatHistoryCount, tag: Selection.historyRecord
-                            ) { visibleChatHistoryCount += sidebarHistoryPageSize }
-                        case .realtime:
-                            SidebarHistorySection(
-                                title: "Realtime Translation",
-                                records: realtimeHistoryRecords,
-                                visibleCount: visibleRealtimeHistoryCount, tag: Selection.historyRecord
-                            ) { visibleRealtimeHistoryCount += sidebarHistoryPageSize }
-                        }
-                    }
+                    SidebarHistorySections(
+                        records: historyRecords,
+                        visibleTextCount: $visibleTextHistoryCount,
+                        visibleChatCount: $visibleChatHistoryCount,
+                        visibleRealtimeCount: $visibleRealtimeHistoryCount,
+                        tag: Selection.historyRecord
+                    )
                 }
                 .listStyle(.sidebar)
                 .navigationSplitViewColumnWidth(min: 160, ideal: 200)
@@ -699,9 +694,7 @@ private struct PremiumSidebarFooter: View {
                 .padding(.vertical, 10)
                 .tlingoGlassSurface(
                     cornerRadius: 14,
-                    tint: accentColor.opacity(0.05),
-                    fallbackTint: accentColor.opacity(0.04),
-                    fallbackStroke: accentColor.opacity(0.14)
+                    tint: accentColor.opacity(0.05)
                 )
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
@@ -726,9 +719,7 @@ private struct PremiumSidebarFooter: View {
                     .tlingoGlassSurface(
                         cornerRadius: 14,
                         tint: accentColor.opacity(0.12),
-                        interactive: true,
-                        fallbackTint: accentColor.opacity(0.08),
-                        fallbackStroke: accentColor.opacity(0.22)
+                        interactive: true
                     )
                 }
                 .buttonStyle(.plain)

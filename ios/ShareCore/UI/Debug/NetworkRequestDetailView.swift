@@ -56,69 +56,25 @@ public struct NetworkRequestDetailView: View {
                     Text("No headers")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(record.requestHeaders.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(key)
-                                .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            Text(value)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                        }
-                    }
+                    headerRows(record.requestHeaders)
                 }
             }
 
             // MARK: - Request Body
 
-            Section {
-                BodyContentView(
-                    title: "Request Body",
-                    content: record.requestBodyString
-                )
-            } header: {
-                HStack {
-                    Text("Request Body")
-                    Spacer()
-                    if let body = record.requestBodyString {
-                        DebugCopyButton(text: body)
-                    }
-                }
-            }
+            bodySection("Request Body", content: record.requestBodyString)
 
             // MARK: - Response Headers
 
             if let headers = record.responseHeaders {
                 Section("Response Headers") {
-                    ForEach(headers.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(key)
-                                .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            Text(value)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                        }
-                    }
+                    headerRows(headers)
                 }
             }
 
             // MARK: - Response Body
 
-            Section {
-                BodyContentView(
-                    title: "Response Body",
-                    content: record.responseBodyString
-                )
-            } header: {
-                HStack {
-                    Text("Response Body")
-                    Spacer()
-                    if let body = record.responseBodyString {
-                        DebugCopyButton(text: body)
-                    }
-                }
-            }
+            bodySection("Response Body", content: record.responseBodyString)
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -138,6 +94,33 @@ public struct NetworkRequestDetailView: View {
     private func formatted(_ date: Date) -> String {
         Self.timestampFormatter.string(from: date)
     }
+
+    private func headerRows(_ headers: [String: String]) -> some View {
+        ForEach(headers.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(key)
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                Text(value)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    private func bodySection(_ title: LocalizedStringKey, content: String?) -> some View {
+        Section {
+            BodyContentView(content: content)
+        } header: {
+            HStack {
+                Text(title)
+                Spacer()
+                if let content {
+                    DebugCopyButton(text: content)
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Subviews
@@ -152,22 +135,14 @@ private struct LabeledRow: View {
             Text(label)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-            Group {
-                if monospaced {
-                    Text(value)
-                        .font(.system(size: 13, design: .monospaced))
-                } else {
-                    Text(value)
-                        .font(.system(size: 14))
-                }
-            }
-            .textSelection(.enabled)
+            Text(value)
+                .font(monospaced ? .system(size: 13, design: .monospaced) : .system(size: 14))
+                .textSelection(.enabled)
         }
     }
 }
 
 private struct BodyContentView: View {
-    let title: String
     let content: String?
 
     @State private var isExpanded = false

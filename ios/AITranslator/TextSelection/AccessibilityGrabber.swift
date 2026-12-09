@@ -56,15 +56,6 @@
             case unavailable
         }
 
-        /// Read the selected text from the frontmost application using the Accessibility API.
-        @MainActor
-        static func grabSelectedText(near clickPoint: CGPoint? = nil) -> String? {
-            if case let .text(text, _) = selectionState(near: clickPoint) {
-                return text
-            }
-            return nil
-        }
-
         /// Validates that the click occurred near the focused element to filter stale selections.
         @MainActor
         static func selectionState(near clickPoint: CGPoint? = nil) -> SelectionState {
@@ -105,13 +96,11 @@
 
             var settable: DarwinBoolean = false
             AXUIElementIsAttributeSettable(focusedElement, kAXSelectedTextAttribute as CFString, &settable)
-            let target: ReplacementTarget?
-            if settable.boolValue, let range = selectionRange(of: focusedElement) {
-                target = ReplacementTarget(
-                    element: focusedElement, text: text, range: range, processIdentifier: frontApp.processIdentifier
+            let range = settable.boolValue ? selectionRange(of: focusedElement) : nil
+            let target = range.map {
+                ReplacementTarget(
+                    element: focusedElement, text: text, range: $0, processIdentifier: frontApp.processIdentifier
                 )
-            } else {
-                target = nil
             }
             return .text(text, target)
         }

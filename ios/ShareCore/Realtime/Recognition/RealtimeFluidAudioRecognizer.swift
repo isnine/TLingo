@@ -697,22 +697,9 @@
             }
             stateLock.withLock {
                 isStopping = true
-                isPaused = false
                 model = nil
                 streamingEngine = nil
-                pendingSampleChunks.removeAll()
-                processingTask = nil
-                transcriptState.reset()
-                pauseDetector = RealtimeSpeechPauseDetector()
-                totalSampleCount = 0
-                processedSampleCount = 0
-                callbackAudioOffset = 0
-                maximumInputRMS = 0
-                maximumInputAmplitude = 0
-                partialCallbackCount = 0
-                lastReportedLagBucket = 0
-                engineNeedsReset = false
-                activeSessionID = UUID()
+                resetSessionStateLocked(sessionID: UUID())
             }
         }
     }
@@ -721,22 +708,27 @@
         func prepareForStart(sessionID: UUID) {
             stateLock.withLock {
                 isStopping = false
-                isPaused = false
                 hasReportedRuntimeFailure = false
-                pendingSampleChunks.removeAll()
-                processingTask = nil
-                transcriptState.reset()
-                pauseDetector = RealtimeSpeechPauseDetector()
-                totalSampleCount = 0
-                processedSampleCount = 0
-                callbackAudioOffset = 0
-                maximumInputRMS = 0
-                maximumInputAmplitude = 0
-                partialCallbackCount = 0
-                lastReportedLagBucket = 0
-                engineNeedsReset = false
-                activeSessionID = sessionID
+                resetSessionStateLocked(sessionID: sessionID)
             }
+        }
+
+        /// Clears per-session audio and transcript state; call with `stateLock` held.
+        func resetSessionStateLocked(sessionID: UUID) {
+            isPaused = false
+            pendingSampleChunks.removeAll()
+            processingTask = nil
+            transcriptState.reset()
+            pauseDetector = RealtimeSpeechPauseDetector()
+            totalSampleCount = 0
+            processedSampleCount = 0
+            callbackAudioOffset = 0
+            maximumInputRMS = 0
+            maximumInputAmplitude = 0
+            partialCallbackCount = 0
+            lastReportedLagBucket = 0
+            engineNeedsReset = false
+            activeSessionID = sessionID
         }
 
         func processPendingAudio(sessionID: UUID) async {

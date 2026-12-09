@@ -73,21 +73,12 @@ struct TranslationEvaluationServiceTests {
 
         let seeded = try harness.seedPendingRun(on: viewModel, models: [modelA, modelB])
         let (context, tokenA, tokenB) = (seeded.context, seeded.tokenA, seeded.tokenB)
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelA.id, duration: 0.5, response: .success("加油！")),
-            context: context, runToken: tokenA, allowDiff: false
-        )
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("加油！")),
-            context: context, runToken: tokenB, allowDiff: false
-        )
+        viewModel.apply(modelA, "加油！", duration: 0.5, context: context, token: tokenA)
+        viewModel.apply(modelB, "加油！", duration: 0.6, context: context, token: tokenB)
         try await Task.sleep(for: .milliseconds(30))
         #expect(counter.calls == 0)
 
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("祝你今晚顺利！")),
-            context: context, runToken: tokenB, allowDiff: false
-        )
+        viewModel.apply(modelB, "祝你今晚顺利！", duration: 0.6, context: context, token: tokenB)
         for _ in 0 ..< 50 where viewModel.modelRuns.first(where: { $0.id == modelB.id })?.evaluation == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -120,14 +111,8 @@ struct TranslationEvaluationServiceTests {
                 }
             )
         }
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelA.id, duration: 0.5, response: .success("加油！")),
-            context: context, runToken: tokenA, allowDiff: false
-        )
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelB.id, duration: 0.6, response: .success("祝你今晚顺利！")),
-            context: context, runToken: tokenB, allowDiff: false
-        )
+        viewModel.apply(modelA, "加油！", duration: 0.5, context: context, token: tokenA)
+        viewModel.apply(modelB, "祝你今晚顺利！", duration: 0.6, context: context, token: tokenB)
         for _ in 0 ..< 50 where viewModel.modelRuns.first(where: { $0.id == modelB.id })?.evaluation == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -138,10 +123,7 @@ struct TranslationEvaluationServiceTests {
 
         viewModel.translationEvaluator = { _, _, _, _ in throw URLError(.timedOut) }
         let retryToken = viewModel.requestGenerationTracker.runTokens[modelA.id] ?? tokenA
-        viewModel.apply(
-            result: ModelExecutionResult(modelID: modelA.id, duration: 0.4, response: .success("断条腿")),
-            context: context, runToken: retryToken, allowDiff: false
-        )
+        viewModel.apply(modelA, "断条腿", duration: 0.4, context: context, token: retryToken)
         try await Task.sleep(for: .milliseconds(30))
         #expect(viewModel.modelRuns.allSatisfy { $0.evaluation == nil })
         #expect(viewModel.displayedModelRuns.map(\.id) == [modelB.id, modelA.id])
@@ -168,10 +150,7 @@ struct TranslationEvaluationServiceTests {
         for (index, model) in models.enumerated() {
             let token = UUID()
             viewModel.requestGenerationTracker.retry(runID: model.id, token: token)
-            viewModel.apply(
-                result: ModelExecutionResult(modelID: model.id, duration: 1, response: .success(model.displayName)),
-                context: context, runToken: token, allowDiff: false
-            )
+            viewModel.apply(model, model.displayName, duration: 1, context: context, token: token)
             if index == 11 {
                 #expect(viewModel.evaluationTask == nil)
             }
@@ -322,7 +301,7 @@ private final class EvaluationCallCounter: @unchecked Sendable {
     }
 }
 
-private final class EvaluationMockURLProtocol: URLProtocol {
+private final class EvaluationMockURLProtocol: StubURLProtocol {
     private struct State: @unchecked Sendable {
         var request: URLRequest?
         var requestBody: Data?
@@ -340,24 +319,10 @@ private final class EvaluationMockURLProtocol: URLProtocol {
         state.withLock(\.requestBody)
     }
 
-    static var configuration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [EvaluationMockURLProtocol.self]
-        return configuration
-    }
-
     static func reset(statusCode: Int, responseData: Data) {
         state.withLock {
             $0 = State(statusCode: statusCode, responseData: responseData)
         }
-    }
-
-    override static func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
     }
 
     override func startLoading() {
@@ -368,63 +333,22 @@ private final class EvaluationMockURLProtocol: URLProtocol {
             state.requestBody = capturedBody
             return (state.statusCode, state.responseData)
         }
-
-        let response = HTTPURLResponse(
-            url: request.url!,
-            statusCode: statusCode,
-            httpVersion: nil,
-            headerFields: ["Content-Type": "application/json"]
-        )!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: responseData)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
-
-    private func requestBodyData() -> Data? {
-        if let body = request.httpBody {
-            return body
-        }
-        guard let stream = request.httpBodyStream else {
-            return nil
-        }
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        let bufferSize = 4096
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
-        defer { buffer.deallocate() }
-        while stream.hasBytesAvailable {
-            let bytesRead = stream.read(buffer, maxLength: bufferSize)
-            if bytesRead > 0 {
-                data.append(buffer, count: bytesRead)
-            } else {
-                break
-            }
-        }
-        return data.isEmpty ? nil : data
+        respond(statusCode: statusCode, body: responseData)
     }
 }
 
-private final class EvaluationBlockedURLProtocol: URLProtocol {
-    static var configuration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [EvaluationBlockedURLProtocol.self]
-        return configuration
-    }
-
-    override static func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
-    }
-
+private final class EvaluationBlockedURLProtocol: StubURLProtocol {
     override func startLoading() {
         client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
     }
+}
 
-    override func stopLoading() {}
+@MainActor
+private extension HomeViewModel {
+    func apply(_ model: ModelConfig, _ text: String, duration: TimeInterval, context: RequestContext, token: UUID) {
+        apply(
+            result: ModelExecutionResult(modelID: model.id, duration: duration, response: .success(text)),
+            context: context, runToken: token, allowDiff: false
+        )
+    }
 }

@@ -94,7 +94,7 @@
                 activeEdges = resizeEdges(at: convert(event.locationInWindow, from: nil))
                 initialWindowFrame = window?.frame ?? .zero
                 initialMouseLocation = NSEvent.mouseLocation
-                updateCursor(for: activeEdges)
+                cursor(for: activeEdges).set()
             }
 
             override func mouseDragged(with _: NSEvent) {
@@ -122,7 +122,7 @@
 
                 constrain(&frame, for: window)
                 window.setFrame(frame, display: true)
-                updateCursor(for: activeEdges)
+                cursor(for: activeEdges).set()
             }
 
             override func mouseUp(with event: NSEvent) {
@@ -150,19 +150,12 @@
             }
 
             private func updateCursor(for event: NSEvent) {
-                updateCursor(for: resizeEdges(at: convert(event.locationInWindow, from: nil)))
-            }
-
-            private func updateCursor(for edges: RealtimeCaptionResizeEdges) {
-                cursor(for: edges).set()
+                cursor(for: resizeEdges(at: convert(event.locationInWindow, from: nil))).set()
             }
 
             private func cursor(for edges: RealtimeCaptionResizeEdges) -> NSCursor {
                 guard !edges.isEmpty else { return .arrow }
-                if edges.contains(.left) || edges.contains(.right) {
-                    return .resizeLeftRight
-                }
-                return .resizeUpDown
+                return edges.isDisjoint(with: [.left, .right]) ? .resizeUpDown : .resizeLeftRight
             }
 
             private func constrain(_ frame: inout NSRect, for window: NSWindow) {

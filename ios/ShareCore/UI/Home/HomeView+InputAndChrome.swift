@@ -19,47 +19,52 @@ extension HomeView {
         HStack {
             #if !os(macOS)
                 if let onShowSidebarTap {
-                    Button(action: onShowSidebarTap) {
-                        Image(systemName: "sidebar.left")
-                            .font(.system(size: 20))
-                            .foregroundColor(colors.textPrimary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Show Sidebar")
-                    .accessibilityIdentifier("ipad_show_sidebar_button")
+                    headerIconButton(
+                        "sidebar.left",
+                        label: "Show Sidebar",
+                        id: "ipad_show_sidebar_button",
+                        action: onShowSidebarTap
+                    )
                 }
             #endif
 
             Text("TLingo")
                 .font(.system(size: 28, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
             Spacer()
             #if !os(macOS)
                 HStack(spacing: 18) {
                     if let onHistoryTap {
-                        Button(action: onHistoryTap) {
-                            Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 20))
-                                .foregroundColor(colors.textPrimary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("History")
-                        .accessibilityIdentifier("home_history_button")
+                        headerIconButton(
+                            "clock.arrow.circlepath",
+                            label: "History",
+                            id: "home_history_button",
+                            action: onHistoryTap
+                        )
                     }
 
                     if let onSettingsTap {
-                        Button(action: onSettingsTap) {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 20))
-                                .foregroundColor(colors.textPrimary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
-                        .accessibilityIdentifier("tab_settings")
+                        headerIconButton("gearshape", label: "Settings", id: "tab_settings", action: onSettingsTap)
                     }
                 }
             #endif
         }
+    }
+
+    func headerIconButton(
+        _ systemName: String,
+        label: LocalizedStringKey,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 20))
+                .foregroundStyle(colors.textPrimary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 
     @ViewBuilder
@@ -71,23 +76,12 @@ extension HomeView {
                 if languageDependencies.usesSourceLanguage || !languageDependencies.usesTargetLanguage {
                     Spacer(minLength: 0)
                 }
-                LanguageSwitcherView(
+                homeLanguageSwitcher(
                     globeFont: .system(size: 13),
                     textFont: .system(size: 15, weight: .semibold),
                     chevronFont: .system(size: 8, weight: .semibold),
                     foregroundColor: colors.textPrimary,
-                    showsControlBackgrounds: false,
-                    languageDependencies: languageDependencies,
-                    resolvedTarget: viewModel.resolvedTargetLanguage,
-                    onOverrideTarget: { viewModel.overrideTargetLanguage($0) },
-                    detectedSource: viewModel.detectedSourceLanguage,
-                    suggestedSources: viewModel.suggestedSourceLanguages,
-                    suggestedSourceOverride: viewModel.sourceLanguageOverride,
-                    onSuggestedSource: { viewModel.selectSuggestedSource($0) },
-                    alternativeTarget: viewModel.alternativeTargetLanguage,
-                    onAlternativeTarget: { viewModel.selectAlternativeTarget($0) },
-                    hasTemporaryTarget: viewModel.hasCurrentTextTarget,
-                    onSourceChanged: { viewModel.clearDetectedSourceLanguage() }
+                    showsControlBackgrounds: false
                 )
                 Spacer(minLength: 0)
             }
@@ -95,6 +89,37 @@ extension HomeView {
             .padding(.vertical, 6)
             .tlingoGlassSurface(.chrome, cornerRadius: TLingoRadius.large)
         }
+    }
+
+    /// The Home language switcher, wired to the view model; callers pick only the styling.
+    func homeLanguageSwitcher(
+        globeFont: Font,
+        textFont: Font,
+        chevronFont: Font = .system(size: 8),
+        foregroundColor: Color,
+        showsControlBackgrounds: Bool = true,
+        swapButtonBackground: Color? = nil,
+        showsAlternativeTarget: Bool = true
+    ) -> LanguageSwitcherView {
+        LanguageSwitcherView(
+            globeFont: globeFont,
+            textFont: textFont,
+            chevronFont: chevronFont,
+            foregroundColor: foregroundColor,
+            showsControlBackgrounds: showsControlBackgrounds,
+            swapButtonBackground: swapButtonBackground,
+            languageDependencies: viewModel.selectedAction?.languageDependencies ?? .none,
+            resolvedTarget: viewModel.resolvedTargetLanguage,
+            onOverrideTarget: { viewModel.overrideTargetLanguage($0) },
+            detectedSource: viewModel.detectedSourceLanguage,
+            suggestedSources: viewModel.suggestedSourceLanguages,
+            suggestedSourceOverride: viewModel.sourceLanguageOverride,
+            onSuggestedSource: { viewModel.selectSuggestedSource($0) },
+            alternativeTarget: showsAlternativeTarget ? viewModel.alternativeTargetLanguage : nil,
+            onAlternativeTarget: showsAlternativeTarget ? { viewModel.selectAlternativeTarget($0) } : nil,
+            hasTemporaryTarget: viewModel.hasCurrentTextTarget,
+            onSourceChanged: { viewModel.clearDetectedSourceLanguage() }
+        )
     }
 
     @ViewBuilder
@@ -158,11 +183,7 @@ extension HomeView {
 
     @ViewBuilder
     func inputComposerControls(isCollapsed: Bool) -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            GlassEffectContainer(spacing: 10) {
-                inputComposerControlsContent(isCollapsed: isCollapsed)
-            }
-        } else {
+        GlassEffectContainer(spacing: 10) {
             inputComposerControlsContent(isCollapsed: isCollapsed)
         }
     }
@@ -186,26 +207,15 @@ extension HomeView {
                     .tlingoGlassCapsule(.control, interactive: true)
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
             }
 
             if !isCollapsed {
                 if shouldShowLanguageSelectorInsideInput {
-                    LanguageSwitcherView(
+                    homeLanguageSwitcher(
                         globeFont: .system(size: 12),
                         textFont: .system(size: 13, weight: .medium),
-                        foregroundColor: colors.accent,
-                        languageDependencies: viewModel.selectedAction?.languageDependencies ?? .none,
-                        resolvedTarget: viewModel.resolvedTargetLanguage,
-                        onOverrideTarget: { viewModel.overrideTargetLanguage($0) },
-                        detectedSource: viewModel.detectedSourceLanguage,
-                        suggestedSources: viewModel.suggestedSourceLanguages,
-                        suggestedSourceOverride: viewModel.sourceLanguageOverride,
-                        onSuggestedSource: { viewModel.selectSuggestedSource($0) },
-                        alternativeTarget: viewModel.alternativeTargetLanguage,
-                        onAlternativeTarget: { viewModel.selectAlternativeTarget($0) },
-                        hasTemporaryTarget: viewModel.hasCurrentTextTarget,
-                        onSourceChanged: { viewModel.clearDetectedSourceLanguage() }
+                        foregroundColor: colors.accent
                     )
                 }
 
@@ -225,7 +235,7 @@ extension HomeView {
                                     .minimumScaleFactor(0.75)
                             }
                             .buttonStyle(.plain)
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .accessibilityLabel(Text("Translate to \(alternative.primaryLabel)"))
                             .accessibilityIdentifier("language_switcher_alternative_target")
                         }
@@ -339,7 +349,7 @@ extension HomeView {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8, weight: .semibold))
             }
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
             .padding(.horizontal, 10)
             .frame(height: 28)
             .tlingoGlassCapsule(.control, interactive: true)
@@ -361,7 +371,7 @@ extension HomeView {
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 8, weight: .semibold))
         }
-        .foregroundColor(colors.textPrimary)
+        .foregroundStyle(colors.textPrimary)
         .frame(width: usesPhoneComposerChrome ? nil : 170, alignment: .trailing)
         .frame(minHeight: 32)
         .contentShape(Rectangle())
@@ -409,9 +419,7 @@ extension HomeView {
     var conversationInspectorToggleButton: some View {
         let isPresented = activeConversationSession != nil && isConversationInspectorPresented
 
-        return Button {
-            toggleConversationInspector()
-        } label: {
+        return Button(action: toggleConversationInspector) {
             Image(systemName: "sidebar.right")
         }
         .help(isPresented ? "Hide Conversation Inspector" : "Show Conversation Inspector")
@@ -436,6 +444,7 @@ extension HomeView {
         #endif
             .disabled(!viewModel.canSend)
             .opacity(viewModel.canSend ? 1.0 : 0.5)
+            .accessibilityLabel("Send")
     }
 
     @ViewBuilder
@@ -443,7 +452,7 @@ extension HomeView {
         #if os(macOS)
             Image(systemName: "arrow.up")
                 .font(.system(size: 14, weight: .bold))
-                .foregroundColor(viewModel.canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
+                .foregroundStyle(viewModel.canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
                 .frame(width: 32, height: 32)
                 .tlingoGlassCircle(viewModel.canSend ? .prominent : .control, interactive: viewModel.canSend)
         #else
@@ -476,17 +485,14 @@ extension HomeView {
                     viewModel.speakInputText()
                 }
             } label: {
-                if viewModel.isSpeakingInputText {
-                    Image(systemName: "stop.fill")
-                        .font(.system(size: 14))
-                } else {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 14))
-                }
+                Image(systemName: viewModel.isSpeakingInputText ? "stop.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 14))
             }
             .buttonStyle(.glass)
             .tint(viewModel.isSpeakingInputText ? colors.error : colors.textPrimary)
             .buttonBorderShape(.circle)
+            .help(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
+            .accessibilityLabel(viewModel.isSpeakingInputText ? "Stop Speaking" : "Speak")
         }
     }
 
@@ -500,7 +506,7 @@ extension HomeView {
             HStack(spacing: 12) {
                 Text(displayText.isEmpty ? viewModel.inputPlaceholder : displayText)
                     .font(.system(size: 15))
-                    .foregroundColor(displayText.isEmpty ? colors.textSecondary : colors.textPrimary)
+                    .foregroundStyle(displayText.isEmpty ? colors.textSecondary : colors.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
@@ -508,7 +514,7 @@ extension HomeView {
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -532,44 +538,32 @@ extension HomeView {
                 #if !os(macOS)
                     if viewModel.inputText.isEmpty {
                         Text(viewModel.inputPlaceholder)
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                             .padding(.horizontal, 16)
                             .padding(.top, 16)
                     }
                 #endif
 
+                let editor = AutoPasteTextEditor(
+                    text: $viewModel.inputText,
+                    placeholder: viewModel.inputPlaceholder,
+                    onPaste: { applyPastedTextIfNeeded($0) },
+                    onContentHeightChange: contentHeightChangeHandler,
+                    onSubmit: performInputActionIfPossible,
+                    onSwapLanguages: { viewModel.swapInputLanguages() }
+                )
+                .frame(minHeight: editorHeight ?? inputEditorMinHeight, maxHeight: editorHeight ?? inputEditorMaxHeight)
+                .padding(12)
                 #if os(macOS)
-                    AutoPasteTextEditor(
-                        text: $viewModel.inputText,
-                        placeholder: viewModel.inputPlaceholder,
-                        onPaste: { pastedText in
-                            applyPastedTextIfNeeded(pastedText)
-                        },
-                        onContentHeightChange: contentHeightChangeHandler,
-                        onSubmit: performInputActionIfPossible,
-                        onSwapLanguages: { viewModel.swapInputLanguages() }
-                    )
-                    .frame(minHeight: editorHeight ?? inputEditorMinHeight, maxHeight: editorHeight ?? inputEditorMaxHeight)
-                    .padding(12)
+                    editor
                 #else
-                    AutoPasteTextEditor(
-                        text: $viewModel.inputText,
-                        placeholder: viewModel.inputPlaceholder,
-                        onPaste: { pastedText in
-                            applyPastedTextIfNeeded(pastedText)
-                        },
-                        onContentHeightChange: contentHeightChangeHandler,
-                        onSubmit: performInputActionIfPossible,
-                        onSwapLanguages: { viewModel.swapInputLanguages() }
-                    )
-                    .frame(minHeight: editorHeight ?? inputEditorMinHeight, maxHeight: editorHeight ?? inputEditorMaxHeight)
-                    .padding(12)
-                    .padding(.trailing, usesPhoneComposerChrome ? 24 : 0)
-                    .overlay(alignment: .topTrailing) {
-                        if usesPhoneComposerChrome, !viewModel.inputText.isEmpty {
-                            clearInputButton
+                    editor
+                        .padding(.trailing, usesPhoneComposerChrome ? 24 : 0)
+                        .overlay(alignment: .topTrailing) {
+                            if usesPhoneComposerChrome, !viewModel.inputText.isEmpty {
+                                clearInputButton
+                            }
                         }
-                    }
                 #endif
             }
         }
@@ -580,22 +574,14 @@ extension HomeView {
         // MARK: - iPhone chrome
 
         var phoneLanguageBar: some View {
-            LanguageSwitcherView(
+            homeLanguageSwitcher(
                 globeFont: .system(size: 13),
                 textFont: .system(size: 17, weight: .semibold),
                 chevronFont: .system(size: 9, weight: .semibold),
                 foregroundColor: colors.textPrimary,
                 showsControlBackgrounds: false,
                 swapButtonBackground: colors.accent.opacity(0.12),
-                languageDependencies: viewModel.selectedAction?.languageDependencies ?? .none,
-                resolvedTarget: viewModel.resolvedTargetLanguage,
-                onOverrideTarget: { viewModel.overrideTargetLanguage($0) },
-                detectedSource: viewModel.detectedSourceLanguage,
-                suggestedSources: viewModel.suggestedSourceLanguages,
-                suggestedSourceOverride: viewModel.sourceLanguageOverride,
-                onSuggestedSource: { viewModel.selectSuggestedSource($0) },
-                hasTemporaryTarget: viewModel.hasCurrentTextTarget,
-                onSourceChanged: { viewModel.clearDetectedSourceLanguage() }
+                showsAlternativeTarget: false
             )
         }
 
@@ -800,7 +786,7 @@ extension HomeView {
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 9, weight: .semibold))
                     }
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home_match_fallback_change")
@@ -820,7 +806,7 @@ extension HomeView {
                 }
             }
             .font(.system(size: 13))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .padding(.horizontal, 4)
         }
     #endif
@@ -841,7 +827,7 @@ extension HomeView {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                 }
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
             }
             #if os(macOS)
             .menuStyle(.borderlessButton)
@@ -850,7 +836,7 @@ extension HomeView {
             .accessibilityIdentifier("home_word_lookup_options")
         }
         .font(.system(size: 13))
-        .foregroundColor(colors.textSecondary)
+        .foregroundStyle(colors.textSecondary)
         .padding(.horizontal, 4)
         .accessibilityIdentifier("home_word_lookup_fallback_hint")
     }

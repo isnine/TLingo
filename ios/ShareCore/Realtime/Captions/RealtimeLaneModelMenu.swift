@@ -59,12 +59,8 @@
                 }
             }
             .onDisappear {
-                for task in modelDownloadTasks.values {
-                    task.cancel()
-                }
-                for modelID in modelDownloadTasks.keys {
-                    store.removeModelDownload(id: modelID)
-                }
+                modelDownloadTasks.values.forEach { $0.cancel() }
+                modelDownloadTasks.keys.forEach { store.removeModelDownload(id: $0) }
                 modelDownloadTasks.removeAll()
             }
         }
@@ -122,12 +118,7 @@
         @ViewBuilder
         private var cloudSection: some View {
             let model = RecognitionModelDescriptor.geminiTranscribeLive
-            Text("Cloud")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.textSecondary)
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
-                .padding(.bottom, 2)
+            sectionHeader("Cloud")
             RealtimeLaneModelRow(
                 model: model,
                 detail: model.languageSummary,
@@ -153,12 +144,7 @@
         @ViewBuilder
         private func modelSection(_ title: LocalizedStringKey, models: [RecognitionModelDescriptor]) -> some View {
             if !models.isEmpty {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(colors.textSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 8)
-                    .padding(.bottom, 2)
+                sectionHeader(title)
                 ForEach(models) { model in
                     RealtimeLaneModelRow(
                         model: model,
@@ -173,13 +159,19 @@
             }
         }
 
+        private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+        }
+
         private var availableModels: [RecognitionModelDescriptor] {
-            guard store.hasImportedAudio,
-                  RecognitionModelStore.isRuntimeSupported(.mossTranscribeDiarize)
-            else {
-                return RecognitionModelStore.availableModels
-            }
-            return RecognitionModelStore.availableModels + [.mossTranscribeDiarize]
+            let includesMOSS = store.hasImportedAudio && RecognitionModelStore.isRuntimeSupported(.mossTranscribeDiarize)
+            let moss: [RecognitionModelDescriptor] = includesMOSS ? [.mossTranscribeDiarize] : []
+            return RecognitionModelStore.availableModels + moss
         }
 
         private var usableModels: [RecognitionModelDescriptor] {
@@ -251,10 +243,7 @@
         }
 
         private func isModelCached(_ model: RecognitionModelDescriptor) -> Bool {
-            if model.runtime == .mossOffline {
-                return cachedModelIDs.contains(model.id)
-            }
-            return model.download == nil || cachedModelIDs.contains(model.id)
+            (model.runtime != .mossOffline && model.download == nil) || cachedModelIDs.contains(model.id)
         }
 
         private func selectModel(_ model: RecognitionModelDescriptor) {
@@ -262,11 +251,7 @@
             modelDownloadError = nil
             if isModelCached(model) {
                 desiredModelIDAfterDownload = nil
-                store.updateLane(
-                    id: configuration.id,
-                    recognitionModelID: model.id,
-                    translationProvider: configuration.translationProvider
-                )
+                applyModel(model)
                 isModelPickerPresented = false
                 return
             }
@@ -276,6 +261,11 @@
                 return
             }
             pendingDownloadModel = model
+        }
+
+        private func applyModel(_ model: RecognitionModelDescriptor) {
+            let provider = configuration.translationProvider
+            store.updateLane(id: configuration.id, recognitionModelID: model.id, translationProvider: provider)
         }
 
         private func refreshCachedModels() async {
@@ -327,11 +317,7 @@
                     }
                     cachedModelIDs.insert(model.id)
                     if desiredModelIDAfterDownload == model.id {
-                        store.updateLane(
-                            id: configuration.id,
-                            recognitionModelID: model.id,
-                            translationProvider: configuration.translationProvider
-                        )
+                        applyModel(model)
                         desiredModelIDAfterDownload = nil
                         isModelPickerPresented = false
                     }

@@ -52,7 +52,6 @@
             }
 
             hasRequestedInitialPermissions = true
-
             await requestSpeechRecognitionIfNeeded()
             await requestMicrophoneIfNeeded()
             refresh()
@@ -110,7 +109,6 @@
 
         func openFirstMissingSettings() {
             refresh()
-
             if !screenAndSystemAudio.isGranted {
                 openSettings(for: .screenAndSystemAudio)
             } else if !microphone.isGranted {
@@ -147,7 +145,6 @@
 
         private func requestSpeechRecognitionIfNeeded() async {
             guard SFSpeechRecognizer.authorizationStatus() == .notDetermined else { return }
-
             _ = await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { status in
                     continuation.resume(returning: status)
@@ -162,27 +159,19 @@
 
         private static func microphoneState() -> RealtimePermissionState {
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
-            case .authorized:
-                return .granted
-            case .notDetermined:
-                return .notDetermined
-            case .denied, .restricted:
-                return .denied
-            @unknown default:
-                return .unknown
+            case .authorized: .granted
+            case .notDetermined: .notDetermined
+            case .denied, .restricted: .denied
+            @unknown default: .unknown
             }
         }
 
         private static func speechRecognitionState() -> RealtimePermissionState {
             switch SFSpeechRecognizer.authorizationStatus() {
-            case .authorized:
-                return .granted
-            case .notDetermined:
-                return .notDetermined
-            case .denied, .restricted:
-                return .denied
-            @unknown default:
-                return .unknown
+            case .authorized: .granted
+            case .notDetermined: .notDetermined
+            case .denied, .restricted: .denied
+            @unknown default: .unknown
             }
         }
     }

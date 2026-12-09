@@ -19,27 +19,18 @@
             "com.zanderwang.AITranslator.restoredPasteboard"
         )
 
-        /// The interval at which to check for clipboard changes (in seconds)
+        /// Seconds between clipboard checks.
         private let checkInterval: TimeInterval = 1.0
-
-        /// Timer for periodic clipboard checking
         private var timer: Timer?
-
-        /// Last known changeCount from NSPasteboard
+        /// Last known changeCount from NSPasteboard.
         private var lastChangeCount: Int = 0
-
-        /// Timestamp when the clipboard content last changed
+        /// When the clipboard content last changed.
         private var lastChangeTime: Date?
-
-        /// Whether monitoring is currently active
         private(set) var isMonitoring: Bool = false
-
         private var notificationObserver: NSObjectProtocol?
 
         private init() {
-            // Initialize with current pasteboard state
             lastChangeCount = NSPasteboard.general.changeCount
-
             notificationObserver = NotificationCenter.default.addObserver(
                 forName: .didCopyFromApp,
                 object: nil,
@@ -50,8 +41,8 @@
         }
 
         deinit {
-            if let observer = notificationObserver {
-                NotificationCenter.default.removeObserver(observer)
+            if let notificationObserver {
+                NotificationCenter.default.removeObserver(notificationObserver)
             }
         }
 
@@ -60,17 +51,12 @@
         func startMonitoring() {
             guard !isMonitoring else { return }
             isMonitoring = true
-
-            // Update initial state
             lastChangeCount = NSPasteboard.general.changeCount
-
-            // Create timer on main run loop
             let timer = Timer.scheduledTimer(withTimeInterval: checkInterval, repeats: true) { [weak self] _ in
                 self?.checkClipboardChange()
             }
             timer.tolerance = 0.3
             self.timer = timer
-
             // Ensure timer fires even when UI is tracking
             RunLoop.main.add(timer, forMode: .common)
         }
@@ -87,13 +73,8 @@
         /// - Returns: `true` if clipboard content was updated within the specified time window
         func hasRecentContent(within seconds: TimeInterval) -> Bool {
             checkClipboardChange()
-
-            guard let lastChange = lastChangeTime else {
-                return false
-            }
-
-            let elapsed = Date().timeIntervalSince(lastChange)
-            return elapsed <= seconds
+            guard let lastChangeTime else { return false }
+            return Date().timeIntervalSince(lastChangeTime) <= seconds
         }
 
         // MARK: - Private
@@ -109,13 +90,10 @@
 
         private func checkClipboardChange() {
             let pasteboard = NSPasteboard.general
-            let currentChangeCount = pasteboard.changeCount
-
-            if currentChangeCount != lastChangeCount {
-                lastChangeCount = currentChangeCount
-                if pasteboard.types?.contains(Self.restoredPasteboardType) == true {
-                    return
-                }
+            let changeCount = pasteboard.changeCount
+            guard changeCount != lastChangeCount else { return }
+            lastChangeCount = changeCount
+            if pasteboard.types?.contains(Self.restoredPasteboardType) != true {
                 lastChangeTime = Date()
             }
         }

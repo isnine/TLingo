@@ -4,7 +4,6 @@
 
     /// Dismissible bubble showing the latest recognition and translation latency per lane.
     struct RealtimeLatencyBubble: View {
-        @Environment(\.colorScheme) private var colorScheme
         let lanes: [(title: String, performsTranslation: Bool, latency: RealtimeLaneLatency)]
         let onClose: () -> Void
 

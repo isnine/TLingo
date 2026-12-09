@@ -10,7 +10,6 @@ import SwiftUI
 
 #if os(iOS)
     struct TranslationResultDetailView: View {
-        @Environment(\.colorScheme) private var colorScheme
         @ObservedObject private var fontLibrary = ResultFontLibrary.shared
 
         let sourceText: String

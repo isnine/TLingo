@@ -3,7 +3,6 @@ import SwiftUI
 
 /// Bottom input bar shared by all conversation surfaces.
 public struct ConversationInputBar: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var text: String
     @Binding var selectedModel: ModelConfig
     let isStreaming: Bool
@@ -58,15 +57,14 @@ public struct ConversationInputBar: View {
     }
 
     public var body: some View {
+        inputSurface
         #if os(macOS)
-            inputSurface
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
         #else
-            inputSurface
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
         #endif
     }
 
@@ -75,11 +73,7 @@ public struct ConversationInputBar: View {
         #if os(macOS)
             inputSurfaceContent
         #else
-            if #available(iOS 26.0, macOS 26.0, *) {
-                GlassEffectContainer(spacing: 8) {
-                    inputSurfaceContent
-                }
-            } else {
+            GlassEffectContainer(spacing: 8) {
                 inputSurfaceContent
             }
         #endif
@@ -88,13 +82,8 @@ public struct ConversationInputBar: View {
     private var inputSurfaceContent: some View {
         VStack(spacing: 8) {
             if !images.isEmpty {
-                ImageAttachmentPreview(
-                    images: images,
-                    onRemove: { id in
-                        onRemoveImage?(id)
-                    }
-                )
-                .padding(.horizontal, 44)
+                ImageAttachmentPreview(images: images, onRemove: { onRemoveImage?($0) })
+                    .padding(.horizontal, 44)
             }
 
             HStack(alignment: .bottom, spacing: 8) {
@@ -148,7 +137,7 @@ public struct ConversationInputBar: View {
                 if text.isEmpty {
                     Text(placeholder)
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .padding(.top, 8)
                         .padding(.leading, 4)
                 }
@@ -182,7 +171,7 @@ public struct ConversationInputBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 15, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .frame(width: 40, height: 40)
                 .tlingoGlassCircle(.control, interactive: true)
         }
@@ -218,7 +207,7 @@ public struct ConversationInputBar: View {
                     .font(.system(size: 7, weight: .semibold))
                     .opacity(0.65)
             }
-            .foregroundColor(colors.textPrimary)
+            .foregroundStyle(colors.textPrimary)
             .frame(width: 132, alignment: .trailing)
             .frame(minHeight: 32)
             .contentShape(Rectangle())
@@ -240,9 +229,7 @@ public struct ConversationInputBar: View {
     private var imageMenuItem: some View {
         if onAddImages != nil {
             #if os(macOS)
-                Button("Paste Image", systemImage: "photo.on.rectangle.angled") {
-                    pasteImageFromClipboard()
-                }
+                Button("Paste Image", systemImage: "photo.on.rectangle.angled", action: pasteImageFromClipboard)
             #else
                 Button("Add Image", systemImage: "photo.on.rectangle.angled") {
                     isPhotoPickerPresented = true
@@ -289,21 +276,23 @@ public struct ConversationInputBar: View {
             Button(action: onStop) {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.onAccent)
+                    .foregroundStyle(colors.onAccent)
                     .frame(width: 32, height: 32)
                     .tlingoGlassCircle(.destructive, interactive: true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Stop")
         } else {
             Button(action: onSend) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
+                    .foregroundStyle(canSend ? colors.onAccent : colors.textSecondary.opacity(0.45))
                     .frame(width: 32, height: 32)
                     .tlingoGlassCircle(canSend ? .prominent : .control, interactive: canSend)
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
+            .accessibilityLabel("Send")
         }
     }
 }

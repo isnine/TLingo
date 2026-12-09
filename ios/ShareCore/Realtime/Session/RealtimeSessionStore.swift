@@ -129,11 +129,6 @@ public final class RealtimeSessionStore: ObservableObject {
     /// Set while a quiet Gemini Transcribe Live session counts down to an automatic pause.
     @Published public internal(set) var autoPauseDeadline: Date?
 
-    public var audioLevelFraction: Double {
-        guard let audioLevel else { return 0 }
-        return min(max((Double(audioLevel) + 60) / 60, 0), 1)
-    }
-
     public var hasRequiredLanguageSelection: Bool {
         return RealtimeSetupPromptRequirement.hasRequiredLanguageSelection(
             sourceLanguage: preferences.realtimeSourceLanguage,
@@ -899,12 +894,11 @@ public final class RealtimeSessionStore: ObservableObject {
             secondaryMicrophoneAudioCapture.stop()
             secondaryAudioSource = nil
         #endif
+        stopGeminiTranscribeIdleWatch()
         #if os(macOS)
-            stopGeminiTranscribeIdleWatch()
             await realtimePipelineCoordinator.stop()
             realtimePipelineAudioFanout.resetTimeline()
         #else
-            stopGeminiTranscribeIdleWatch()
             activeRecognizer.endStartupBuffering()
             await activeRecognizer.stop()
         #endif
@@ -980,10 +974,6 @@ public final class RealtimeSessionStore: ObservableObject {
         allowsAppleTranslationDownloadPromptOnNextStart = true
     }
 
-    public func cycleCaptionDisplayMode() {
-        captionDisplayMode = captionDisplayMode.next
-    }
-
     public func togglePaused() {
         guard isRunning else { return }
         #if os(macOS)
@@ -991,8 +981,6 @@ public final class RealtimeSessionStore: ObservableObject {
         #endif
         #if os(iOS)
             guard inputSource != .iphoneAudio else { return }
-        #endif
-        #if os(iOS)
             isPausedForAudioInterruption = false
             // An interruption stops the engine; resuming must restart it before recognition continues.
             if isPaused, inputSource == .microphone {

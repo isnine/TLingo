@@ -49,6 +49,7 @@ private struct ImageThumbnailView: View {
                     .foregroundStyle(.white, .black.opacity(0.6))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Remove Image")
         }
     }
 }

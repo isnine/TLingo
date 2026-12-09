@@ -82,10 +82,9 @@ struct HomeRequestRegressionTests {
             cachedIsPremium: false,
             completionHandler: { completed.append($0) }
         )
-        #expect(Set(results.map(\.modelID)) == Set(models.map(\.id)))
-        #expect(Set(completed.map(\.modelID)) == Set(models.map(\.id)))
-        #expect(results.count == models.count)
-        #expect(completed.count == models.count)
+        for ids in [results.map(\.modelID), completed.map(\.modelID)] {
+            #expect(ids.count == models.count && Set(ids) == Set(models.map(\.id)))
+        }
         for result in results {
             guard case let .failure(error) = result.response else {
                 Issue.record("Trial setup unexpectedly succeeded")
@@ -132,11 +131,8 @@ struct HomeRequestRegressionTests {
         harness.preferences.setEnabledModelIDs([ModelConfig.microsoftTranslateID])
         let model = harness.makeModel(models: [])
         #expect(model.createContextConversation(contextText: "Selected text") == nil)
-        #expect(model.modelRuns.contains {
-            if case .failure = $0.status {
-                return true
-            }
-            return false
+        #expect(model.modelRuns.contains { run in
+            if case .failure = run.status { true } else { false }
         })
     }
 
@@ -322,25 +318,9 @@ private struct HomeRequestHarness {
     }
 }
 
-private class CoreBlockedURLProtocol: URLProtocol {
-    static var configuration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [Self.self]
-        return configuration
-    }
-
-    override class func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
-    }
-
+private final class CoreBlockedURLProtocol: StubURLProtocol {
     override func startLoading() {
         Issue.record("Unexpected network request in isolated core regression")
         client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
     }
-
-    override func stopLoading() {}
 }

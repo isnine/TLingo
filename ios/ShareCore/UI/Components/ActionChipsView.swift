@@ -53,7 +53,7 @@ public struct ActionChipsView<Background: View>: View {
                     } label: {
                         Text(action.displayName)
                             .font(font)
-                            .foregroundColor(textColor(isSelected))
+                            .foregroundStyle(textColor(isSelected))
                             .padding(.horizontal, horizontalPadding)
                             .padding(.vertical, verticalPadding)
                             .background(background(isSelected))

@@ -38,14 +38,14 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
 
     public var color: Color {
         switch self {
-        case .orange: return Color(red: 218 / 255, green: 119 / 255, blue: 86 / 255)
-        case .blue: return Color(red: 82 / 255, green: 121 / 255, blue: 248 / 255)
-        case .purple: return Color(red: 149 / 255, green: 97 / 255, blue: 226 / 255)
-        case .pink: return Color(red: 226 / 255, green: 79 / 255, blue: 120 / 255)
-        case .green: return Color(red: 52 / 255, green: 168 / 255, blue: 83 / 255)
-        case .red: return Color(red: 211 / 255, green: 61 / 255, blue: 61 / 255)
-        case .teal: return Color(red: 38 / 255, green: 166 / 255, blue: 154 / 255)
-        case .indigo: return Color(red: 83 / 255, green: 82 / 255, blue: 196 / 255)
+        case .orange: return sRGB(218, 119, 86)
+        case .blue: return sRGB(82, 121, 248)
+        case .purple: return sRGB(149, 97, 226)
+        case .pink: return sRGB(226, 79, 120)
+        case .green: return sRGB(52, 168, 83)
+        case .red: return sRGB(211, 61, 61)
+        case .teal: return sRGB(38, 166, 154)
+        case .indigo: return sRGB(83, 82, 196)
         }
     }
 
@@ -53,69 +53,53 @@ public enum AccentTheme: String, CaseIterable, Identifiable, Sendable {
     /// every value keeps white text at or above 4.5:1.
     public var strongColor: Color {
         switch self {
-        case .orange: return Color(red: 181 / 255, green: 80 / 255, blue: 46 / 255)
-        case .blue: return Color(red: 60 / 255, green: 104 / 255, blue: 247 / 255)
-        case .purple: return Color(red: 142 / 255, green: 86 / 255, blue: 224 / 255)
-        case .pink: return Color(red: 220 / 255, green: 44 / 255, blue: 93 / 255)
-        case .green: return Color(red: 41 / 255, green: 133 / 255, blue: 66 / 255)
-        case .red: return Color(red: 211 / 255, green: 61 / 255, blue: 61 / 255)
-        case .teal: return Color(red: 29 / 255, green: 129 / 255, blue: 119 / 255)
-        case .indigo: return Color(red: 83 / 255, green: 82 / 255, blue: 196 / 255)
+        case .orange: return sRGB(181, 80, 46)
+        case .blue: return sRGB(60, 104, 247)
+        case .purple: return sRGB(142, 86, 224)
+        case .pink: return sRGB(220, 44, 93)
+        case .green: return sRGB(41, 133, 66)
+        case .red: return sRGB(211, 61, 61)
+        case .teal: return sRGB(29, 129, 119)
+        case .indigo: return sRGB(83, 82, 196)
         }
     }
 
     public static let `default`: AccentTheme = .orange
 }
 
+/// An sRGB color from 0–255 channel values.
+private func sRGB(_ red: Double, _ green: Double, _ blue: Double) -> Color {
+    Color(red: red / 255, green: green / 255, blue: blue / 255)
+}
+
 public enum AppColors {
-    private static let background = AdaptiveColor(
-        light: Color(red: 245 / 255, green: 242 / 255, blue: 235 / 255),
-        dark: Color(red: 25 / 255, green: 24 / 255, blue: 22 / 255)
-    )
-    private static let cardBackground = AdaptiveColor(
-        light: Color(red: 252 / 255, green: 251 / 255, blue: 247 / 255),
-        dark: Color(red: 35 / 255, green: 33 / 255, blue: 30 / 255)
-    )
-    private static let sidebarBackground = AdaptiveColor(
-        light: Color(red: 236 / 255, green: 232 / 255, blue: 224 / 255),
-        dark: Color(red: 35 / 255, green: 33 / 255, blue: 30 / 255)
-    )
-    private static let inputBackground = AdaptiveColor(
-        light: Color(red: 253 / 255, green: 252 / 255, blue: 249 / 255),
-        dark: Color(red: 43 / 255, green: 41 / 255, blue: 37 / 255)
-    )
-    private static let textPrimary = AdaptiveColor(
-        light: Color(red: 38 / 255, green: 35 / 255, blue: 31 / 255),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255)
-    )
+    private static let background = AdaptiveColor(light: sRGB(245, 242, 235), dark: sRGB(25, 24, 22))
+    private static let cardBackground = AdaptiveColor(light: sRGB(252, 251, 247), dark: sRGB(35, 33, 30))
+    private static let sidebarBackground = AdaptiveColor(light: sRGB(236, 232, 224), dark: sRGB(35, 33, 30))
+    private static let inputBackground = AdaptiveColor(light: sRGB(253, 252, 249), dark: sRGB(43, 41, 37))
+    private static let textPrimary = AdaptiveColor(light: sRGB(38, 35, 31), dark: sRGB(242, 239, 233))
     private static let textSecondary = AdaptiveColor(
-        light: Color(red: 60 / 255, green: 52 / 255, blue: 42 / 255).opacity(0.68),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.65)
+        light: sRGB(60, 52, 42).opacity(0.68),
+        dark: sRGB(242, 239, 233).opacity(0.65)
     )
     private static let chipSecondaryBackground = AdaptiveColor(
-        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.06),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.14)
+        light: sRGB(60, 48, 32).opacity(0.06),
+        dark: sRGB(242, 239, 233).opacity(0.14)
     )
     private static let chipSecondaryText = AdaptiveColor(
-        light: Color(red: 38 / 255, green: 35 / 255, blue: 31 / 255).opacity(0.82),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255)
+        light: sRGB(38, 35, 31).opacity(0.82),
+        dark: sRGB(242, 239, 233)
     )
     private static let divider = AdaptiveColor(
-        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.11),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.10)
+        light: sRGB(60, 48, 32).opacity(0.11),
+        dark: sRGB(242, 239, 233).opacity(0.10)
     )
     private static let skeleton = AdaptiveColor(
-        light: Color(red: 60 / 255, green: 48 / 255, blue: 32 / 255).opacity(0.08),
-        dark: Color(red: 242 / 255, green: 239 / 255, blue: 233 / 255).opacity(0.11)
+        light: sRGB(60, 48, 32).opacity(0.08),
+        dark: sRGB(242, 239, 233).opacity(0.11)
     )
-    private static let success = AdaptiveColor(
-        light: Color(red: 51 / 255, green: 107 / 255, blue: 66 / 255),
-        dark: Color(red: 89 / 255, green: 181 / 255, blue: 119 / 255)
-    )
-    private static let error = AdaptiveColor(
-        light: Color(red: 190 / 255, green: 69 / 255, blue: 58 / 255),
-        dark: Color(red: 229 / 255, green: 117 / 255, blue: 107 / 255)
-    )
+    private static let success = AdaptiveColor(light: sRGB(51, 107, 66), dark: sRGB(89, 181, 119))
+    private static let error = AdaptiveColor(light: sRGB(190, 69, 58), dark: sRGB(229, 117, 107))
 
     public static func palette(for colorScheme: ColorScheme) -> Palette {
         Palette(colorScheme: colorScheme, accentTheme: AppPreferences.shared.accentTheme)

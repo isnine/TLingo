@@ -357,17 +357,12 @@ public enum RealtimeCaptionDisplay {
             to: &lines,
             translatedText: translatedText
         )
-        if !pending.isEmpty, showsUntranslatedSource || !pendingTranslated.isEmpty {
-            lines.append(RealtimeCaptionLine(id: "pending-source", kind: .source, text: pending, isPending: true))
-        }
-        if !pendingTranslated.isEmpty {
-            lines.append(RealtimeCaptionLine(
-                id: "pending-translation",
-                kind: .translation,
-                text: pendingTranslated,
-                isPending: true
-            ))
-        }
+        appendPendingLines(
+            to: &lines,
+            pending: pending,
+            translation: pendingTranslated,
+            showsUntranslatedSource: showsUntranslatedSource
+        )
         return filteredLines(lines, mode: mode)
     }
 
@@ -409,18 +404,32 @@ public enum RealtimeCaptionDisplay {
         if !translation.isEmpty {
             lines.append(RealtimeCaptionLine(id: "plain-translation", kind: .translation, text: translation))
         }
-        if !pending.isEmpty, showsUntranslatedSource || !pendingTranslated.isEmpty {
+        appendPendingLines(
+            to: &lines,
+            pending: pending,
+            translation: pendingTranslated,
+            showsUntranslatedSource: showsUntranslatedSource
+        )
+        return lines
+    }
+
+    private static func appendPendingLines(
+        to lines: inout [RealtimeCaptionLine],
+        pending: String,
+        translation: String,
+        showsUntranslatedSource: Bool
+    ) {
+        if !pending.isEmpty, showsUntranslatedSource || !translation.isEmpty {
             lines.append(RealtimeCaptionLine(id: "pending-source", kind: .source, text: pending, isPending: true))
         }
-        if !pendingTranslated.isEmpty {
+        if !translation.isEmpty {
             lines.append(RealtimeCaptionLine(
                 id: "pending-translation",
                 kind: .translation,
-                text: pendingTranslated,
+                text: translation,
                 isPending: true
             ))
         }
-        return lines
     }
 
     private static func appendPreviousTranslationIfNeeded(

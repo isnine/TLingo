@@ -81,7 +81,6 @@ public enum LanguagePickerSearch {
 
 /// A language picker view presented as a sheet. Accepts generic LanguageRow data.
 public struct LanguagePickerView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedCode: String
     @Binding var isPresented: Bool
     @State private var searchText = ""
@@ -357,7 +356,7 @@ public struct LanguagePickerView: View {
     private var emptySearchState: some View {
         Text("No languages found")
             .font(.system(size: 14, weight: .medium))
-            .foregroundColor(colors.textSecondary)
+            .foregroundStyle(colors.textSecondary)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
     }

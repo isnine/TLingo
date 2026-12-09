@@ -19,6 +19,8 @@ struct HistoryRecordDetailView: View {
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var refreshedRecord: TranslationRecord?
+    /// Not observed; keeps the decoded realtime session while its stored JSON is unchanged.
+    @State private var realtimeSessionCache = RealtimeSessionDecodeCache()
     @State private var visibleRealtimeCaptionSources: [UUID: RealtimeHistoryAudioSource] = [:]
     @State private var activeConversationSession: ConversationSession?
     @State private var showFeaturePaywall = false
@@ -106,7 +108,7 @@ struct HistoryRecordDetailView: View {
     @ViewBuilder
     private var detailContent: some View {
         let currentRecord = activeRecord
-        if let session = currentRecord.realtimeSession {
+        if let session = realtimeSessionCache.session(for: currentRecord) {
             RealtimeHistoryDetailContent(
                 record: currentRecord,
                 session: session,
@@ -228,7 +230,7 @@ struct HistoryRecordDetailView: View {
     private func makeHistoryConversationSession() -> ConversationSession {
         let currentRecord = activeRecord
         let models = historyConversationModels
-        let model = models.first ?? Self.fallbackConversationModel
+        let model = models.first ?? ModelConfig.nanoModel
         let action = ActionConfig(name: "History Chat", prompt: "")
         return ConversationSession(
             model: model,
@@ -267,7 +269,7 @@ struct HistoryRecordDetailView: View {
             }
 
         var models: [ModelConfig] = []
-        for model in defaultCachedModels + recordModels + cachedModels + [Self.fallbackConversationModel] {
+        for model in defaultCachedModels + recordModels + cachedModels + [ModelConfig.nanoModel] {
             guard !models.contains(where: { $0.id == model.id }) else { continue }
             models.append(model)
         }
@@ -289,13 +291,6 @@ struct HistoryRecordDetailView: View {
         \(activeRecord.historyConversationContext)
         """
     }
-
-    private static let fallbackConversationModel = ModelConfig(
-        id: "gpt-5-nano",
-        displayName: "GPT-5 Nano",
-        isDefault: true,
-        isPremium: false
-    )
 
     private var detailHeader: some View {
         let currentRecord = activeRecord
@@ -321,7 +316,7 @@ struct HistoryRecordDetailView: View {
 
             Text(currentRecord.timestamp.formatted(date: .abbreviated, time: .shortened))
                 .font(.system(size: 12))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
         }
     }
 
@@ -331,16 +326,18 @@ struct HistoryRecordDetailView: View {
             HStack(spacing: 8) {
                 Label("Source", systemImage: "text.quote")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Spacer()
                 Button {
                     PasteboardHelper.copy(currentRecord.sourceText)
                 } label: {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .buttonStyle(.plain)
+                .help("Copy Source")
+                .accessibilityLabel("Copy Source")
             }
 
             HistoryMarkdownText(
@@ -414,16 +411,16 @@ private struct HistoryResultCard: View {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "cpu")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(result.modelDisplayName.isEmpty ? String(localized: "Result") : result.modelDisplayName)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
                     if let duration = durationText {
                         Text(duration)
                             .font(.system(size: 12))
-                            .foregroundColor(colors.textSecondary)
+                            .foregroundStyle(colors.textSecondary)
                     }
                 }
 
@@ -448,7 +445,7 @@ private struct HistoryResultCard: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.system(size: 16))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
@@ -470,5 +467,24 @@ private struct HistoryResultCard: View {
                         .stroke(colors.divider, lineWidth: 1)
                 )
         )
+    }
+}
+
+/// Every saved record anywhere in the app refreshes this view; reuse the
+/// realtime session decode until the record or its stored bytes change.
+private final class RealtimeSessionDecodeCache {
+    private var recordID: UUID?
+    private var data: Data?
+    private var session: RealtimeHistorySession?
+
+    func session(for record: TranslationRecord) -> RealtimeHistorySession? {
+        let currentData = record.realtimeSessionData
+        if record.id == recordID, currentData == data {
+            return session
+        }
+        recordID = record.id
+        data = currentData
+        session = record.realtimeSession
+        return session
     }
 }

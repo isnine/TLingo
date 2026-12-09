@@ -103,7 +103,7 @@ public struct ModelConfig: Identifiable, Hashable, Codable, Sendable {
         supportsVision: false
     )
 
-    /// Pre-built ModelConfig for GPT-5 Nano.
+    /// Pre-built ModelConfig for GPT-5 Nano, the fallback chat model when no cached model applies.
     public static let nanoModel = ModelConfig(
         id: nanoModelID,
         displayName: "GPT-5 Nano",

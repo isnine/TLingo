@@ -114,28 +114,6 @@ public enum OutputType: String, Codable, CaseIterable, Sendable {
 // MARK: - Built-in Structured Output Templates
 
 public extension ActionConfig.StructuredOutputConfig {
-    /// Template for a single user-facing text result.
-    static let textResponse = ActionConfig.StructuredOutputConfig(
-        primaryField: "text",
-        additionalFields: [],
-        jsonSchema: """
-        {
-          "name": "text_response",
-          "schema": {
-            "type": "object",
-            "properties": {
-              "text": {
-                "type": "string",
-                "description": "The final user-facing result of the requested task, such as the translated or rewritten text. Do not include the prompt instructions, explanations, or metadata."
-              }
-            },
-            "required": ["text"],
-            "additionalProperties": false
-          }
-        }
-        """
-    )
-
     /// JSON field name used for the sentence-pairs primary field. The same
     /// identifier appears in the `jsonSchema` payload below; keep them in sync.
     static let sentencePairsFieldName = "sentence_pairs"

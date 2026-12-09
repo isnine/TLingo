@@ -9,31 +9,38 @@
 
     @testable import ShareCore
 
+    /// Runs `body` with a store over a throwaway defaults suite; passes the suite name for second handles.
+    private func withStore(
+        _ body: (RealtimeBroadcastStateStore, String) async throws -> Void
+    ) async throws {
+        let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        try await body(RealtimeBroadcastStateStore(defaults: defaults), suiteName)
+    }
+
     @Suite("RealtimeBroadcastState")
     struct RealtimeBroadcastStateTests {
         @Test("A late startup and duplicate stop cannot restart a drained pipeline")
         func stoppedPipelineRejectsLateStartup() async throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            let sessionID = UUID().uuidString
-            store.reset(sessionID: sessionID, phase: .waiting)
-            let pipeline = RealtimeLocalSpeechTranslationPipeline(stateStore: store, sessionID: sessionID)
-            let completion = RealtimeBroadcastCompletion(store: store, sessionID: sessionID)
-            await completion.finish { await pipeline.stop() }.value
-            let terminal = try #require(store.load())
-            #expect(terminal.phase == .stopped)
-            // Invalid languages ensure this test cannot start real recognition even if the guard regresses.
-            try await pipeline.start(sourceLanguage: .auto, targetLanguage: .appLanguage)
-            await pipeline.stop()
-            #expect(store.load() == terminal)
+            try await withStore { store, _ in
+                let sessionID = UUID().uuidString
+                store.reset(sessionID: sessionID, phase: .waiting)
+                let pipeline = RealtimeLocalSpeechTranslationPipeline(stateStore: store, sessionID: sessionID)
+                let completion = RealtimeBroadcastCompletion(store: store, sessionID: sessionID)
+                await completion.finish { await pipeline.stop() }.value
+                let terminal = try #require(store.load())
+                #expect(terminal.phase == .stopped)
+                // Invalid languages ensure this test cannot start real recognition even if the guard regresses.
+                try await pipeline.start(sourceLanguage: .auto, targetLanguage: .appLanguage)
+                await pipeline.stop()
+                #expect(store.load() == terminal)
+            }
         }
 
         @Test("An abandoned broadcast drain is a failure, not a successful stop")
         func staleDrainIsActiveFailure() {
-            let state = RealtimeBroadcastState(phase: .stopping)
-            #expect(RealtimeSessionStore.isStaleActiveIPhoneAudioBroadcast(state))
+            #expect(RealtimeSessionStore.isStaleActiveIPhoneAudioBroadcast(RealtimeBroadcastState(phase: .stopping)))
         }
 
         @Test(
@@ -41,173 +48,157 @@
             arguments: [nil, "Recognition failed"] as [String?]
         )
         func completionWaitsForDrain(errorMessage: String?) async throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            store.reset(sessionID: "first", phase: .recognizing)
-            let completion = RealtimeBroadcastCompletion(store: store, sessionID: "first")
-            let task = completion.finish(errorMessage: errorMessage) {
-                #expect(store.load()?.phase == .stopping)
-                store.update { state in
-                    state.phase = .translating
-                    state.sourceText = "Final sentence."
-                    state.translatedText = "Final translation."
-                    state.realtimeHistorySession = RealtimeHistorySession(
-                        requestID: UUID(),
-                        startedAt: Date(),
-                        endedAt: Date(),
-                        duration: 1,
-                        inputSource: "iPhone Audio",
-                        sourceLanguage: "English",
-                        targetLanguage: "Spanish",
-                        modelID: "test",
-                        modelDisplayName: "Test",
-                        segments: [RealtimeHistorySegment(
-                            offset: 0,
-                            sourceText: "Final sentence.",
-                            translatedText: "Final translation."
-                        )]
-                    )
+            try await withStore { store, _ in
+                store.reset(sessionID: "first", phase: .recognizing)
+                let completion = RealtimeBroadcastCompletion(store: store, sessionID: "first")
+                let task = completion.finish(errorMessage: errorMessage) {
+                    #expect(store.load()?.phase == .stopping)
+                    store.update { state in
+                        state.phase = .translating
+                        state.sourceText = "Final sentence."
+                        state.translatedText = "Final translation."
+                        state.realtimeHistorySession = RealtimeHistorySession(
+                            requestID: UUID(),
+                            startedAt: Date(),
+                            endedAt: Date(),
+                            duration: 1,
+                            inputSource: "iPhone Audio",
+                            sourceLanguage: "English",
+                            targetLanguage: "Spanish",
+                            modelID: "test",
+                            modelDisplayName: "Test",
+                            segments: [
+                                RealtimeHistorySegment(
+                                    offset: 0,
+                                    sourceText: "Final sentence.",
+                                    translatedText: "Final translation."
+                                ),
+                            ]
+                        )
+                    }
+                    #expect(store.load()?.phase == .stopping)
                 }
-                #expect(store.load()?.phase == .stopping)
+                await task.value
+                let terminal = try #require(store.load())
+                #expect(terminal.phase == (errorMessage == nil ? .stopped : .failed))
+                #expect(terminal.errorMessage == errorMessage)
+                #expect(terminal.realtimeHistorySession?.segments.last?.sourceText == "Final sentence.")
+                await completion.finish {
+                    Issue.record("A duplicate callback must not drain twice")
+                }.value
+                #expect(store.load() == terminal)
             }
-            await task.value
-            let terminal = try #require(store.load())
-            #expect(terminal.phase == (errorMessage == nil ? .stopped : .failed))
-            #expect(terminal.errorMessage == errorMessage)
-            #expect(terminal.realtimeHistorySession?.segments.last?.sourceText == "Final sentence.")
-            await completion.finish {
-                Issue.record("A duplicate callback must not drain twice")
-            }.value
-            #expect(store.load() == terminal)
         }
 
         @Test("A bounded completion wait does not declare success or touch a newer session")
         func completionTimeoutAndSessionFence() async throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            store.reset(sessionID: "old", phase: .recognizing)
-            let staleSnapshot = try #require(store.load())
-            let completion = RealtimeBroadcastCompletion(store: store, sessionID: "old")
-            let (stream, continuation) = AsyncStream<Void>.makeStream()
-            let task = completion.finish {
-                for await _ in stream {
-                    break
+            try await withStore { store, _ in
+                store.reset(sessionID: "old", phase: .recognizing)
+                let staleSnapshot = try #require(store.load())
+                let completion = RealtimeBroadcastCompletion(store: store, sessionID: "old")
+                let (stream, continuation) = AsyncStream<Void>.makeStream()
+                let task = completion.finish {
+                    for await _ in stream {
+                        break
+                    }
+                    store.save(staleSnapshot)
                 }
-                store.save(staleSnapshot)
+                #expect(completion.waitForDrain(timeout: 0) == false)
+                #expect(store.load()?.phase == .stopping)
+                store.reset(sessionID: "new", phase: .broadcasting)
+                store.requestStop()
+                continuation.yield()
+                continuation.finish()
+                await task.value
+                #expect(completion.waitForDrain(timeout: 0))
+                #expect(store.load()?.sessionID == "new")
+                #expect(store.load()?.phase == .stopping)
+                #expect(store.load()?.stopRequested == true)
             }
-            #expect(completion.waitForDrain(timeout: 0) == false)
-            #expect(store.load()?.phase == .stopping)
-            store.reset(sessionID: "new", phase: .broadcasting)
-            store.requestStop()
-            continuation.yield()
-            continuation.finish()
-            await task.value
-            #expect(completion.waitForDrain(timeout: 0))
-            #expect(store.load()?.sessionID == "new")
-            #expect(store.load()?.phase == .stopping)
-            #expect(store.load()?.stopRequested == true)
         }
 
         @Test("Producer snapshots cannot overwrite the host stop command")
-        func producerCannotOverwriteStop() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let host = RealtimeBroadcastStateStore(defaults: defaults)
-            let producer = try RealtimeBroadcastStateStore(defaults: #require(UserDefaults(suiteName: suiteName)))
-            host.reset(sessionID: "first", phase: .broadcasting)
-            var staleSnapshot = try #require(producer.load())
-            host.requestStop()
-            staleSnapshot.audioSampleCount = 10
-            producer.save(staleSnapshot)
-            #expect(host.load()?.stopRequested == true)
-            #expect(host.load()?.phase == .stopping)
-            #expect(host.load()?.audioSampleCount == 10)
+        func producerCannotOverwriteStop() async throws {
+            try await withStore { host, suiteName in
+                let producer = try RealtimeBroadcastStateStore(defaults: #require(UserDefaults(suiteName: suiteName)))
+                host.reset(sessionID: "first", phase: .broadcasting)
+                var staleSnapshot = try #require(producer.load())
+                host.requestStop()
+                staleSnapshot.audioSampleCount = 10
+                producer.save(staleSnapshot)
+                #expect(host.load()?.stopRequested == true)
+                #expect(host.load()?.phase == .stopping)
+                #expect(host.load()?.audioSampleCount == 10)
+            }
         }
 
         @Test("A stop arriving between a producer read and write is not lost", arguments: [false, true])
-        func stopDuringProducerWrite(replaceSession: Bool) throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let producerDefaults = try #require(InterleavingBroadcastDefaults(suiteName: suiteName))
-            let host = RealtimeBroadcastStateStore(defaults: defaults)
-            let producer = RealtimeBroadcastStateStore(defaults: producerDefaults)
-            host.reset(sessionID: "first", phase: .broadcasting)
-            let snapshot = try #require(producer.load())
-            producerDefaults.beforeDataWrite = {
-                if replaceSession {
-                    host.reset(sessionID: "new", phase: .broadcasting)
+        func stopDuringProducerWrite(replaceSession: Bool) async throws {
+            try await withStore { host, suiteName in
+                let producerDefaults = try #require(InterleavingBroadcastDefaults(suiteName: suiteName))
+                let producer = RealtimeBroadcastStateStore(defaults: producerDefaults)
+                host.reset(sessionID: "first", phase: .broadcasting)
+                let snapshot = try #require(producer.load())
+                producerDefaults.beforeDataWrite = {
+                    if replaceSession {
+                        host.reset(sessionID: "new", phase: .broadcasting)
+                    }
+                    host.requestStop()
                 }
-                host.requestStop()
+                producer.save(snapshot)
+                #expect(producerDefaults.beforeDataWrite == nil)
+                #expect(host.load()?.sessionID == (replaceSession ? "new" : "first"))
+                #expect(host.load()?.stopRequested == true)
+                #expect(host.load()?.phase == .stopping)
             }
-            producer.save(snapshot)
-            #expect(producerDefaults.beforeDataWrite == nil)
-            #expect(host.load()?.sessionID == (replaceSession ? "new" : "first"))
-            #expect(host.load()?.stopRequested == true)
-            #expect(host.load()?.phase == .stopping)
         }
 
         @Test("Acknowledging one stop never clears a newer stop")
-        func acknowledgementPreservesNewerStop() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let producerDefaults = try #require(InterleavingBroadcastDefaults(suiteName: suiteName))
-            let host = RealtimeBroadcastStateStore(defaults: defaults)
-            let producer = RealtimeBroadcastStateStore(defaults: producerDefaults)
-            host.reset(sessionID: "first", phase: .broadcasting)
-            host.requestStop()
-            producerDefaults.beforeAcknowledgement = { host.requestStop() }
-            producer.clearStopRequested()
-            #expect(producerDefaults.beforeAcknowledgement == nil)
-            #expect(host.load()?.stopRequested == true)
-            producer.clearStopRequested()
-            #expect(host.load()?.stopRequested == false)
+        func acknowledgementPreservesNewerStop() async throws {
+            try await withStore { host, suiteName in
+                let producerDefaults = try #require(InterleavingBroadcastDefaults(suiteName: suiteName))
+                let producer = RealtimeBroadcastStateStore(defaults: producerDefaults)
+                host.reset(sessionID: "first", phase: .broadcasting)
+                host.requestStop()
+                producerDefaults.beforeAcknowledgement = { host.requestStop() }
+                producer.clearStopRequested()
+                #expect(producerDefaults.beforeAcknowledgement == nil)
+                #expect(host.load()?.stopRequested == true)
+                producer.clearStopRequested()
+                #expect(host.load()?.stopRequested == false)
+            }
         }
 
         @Test("Old producers cannot replace a new session or clear its stop command")
-        func oldProducerCannotReplaceNewSession() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            store.reset(sessionID: "old", phase: .broadcasting)
-            var oldSnapshot = try #require(store.load())
-            store.reset(sessionID: "new", phase: .broadcasting)
-            store.requestStop()
-            oldSnapshot.markBroadcastFinished()
-            store.save(oldSnapshot)
-            #expect(store.load()?.sessionID == "new")
-            #expect(store.load()?.stopRequested == true)
+        func oldProducerCannotReplaceNewSession() async throws {
+            try await withStore { store, _ in
+                store.reset(sessionID: "old", phase: .broadcasting)
+                var oldSnapshot = try #require(store.load())
+                store.reset(sessionID: "new", phase: .broadcasting)
+                store.requestStop()
+                oldSnapshot.markBroadcastFinished()
+                store.save(oldSnapshot)
+                #expect(store.load()?.sessionID == "new")
+                #expect(store.load()?.stopRequested == true)
+            }
         }
 
         @Test("Late producer callbacks cannot resurrect a terminal session")
-        func terminalCannotBeResurrected() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            store.reset(sessionID: "first", phase: .broadcasting)
-            let staleSnapshot = try #require(store.load())
-            var terminal = staleSnapshot
-            terminal.markBroadcastFinished()
-            store.save(terminal)
-            store.save(staleSnapshot)
-            #expect(store.load()?.phase == .stopped)
+        func terminalCannotBeResurrected() async throws {
+            try await withStore { store, _ in
+                store.reset(sessionID: "first", phase: .broadcasting)
+                let staleSnapshot = try #require(store.load())
+                var terminal = staleSnapshot
+                terminal.markBroadcastFinished()
+                store.save(terminal)
+                store.save(staleSnapshot)
+                #expect(store.load()?.phase == .stopped)
+            }
         }
 
-        @Test("Round trips through defaults storage")
-        func roundTripsThroughDefaultsStorage() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            let state = RealtimeBroadcastState(
+        @Test("Round trips full and paused states through defaults storage")
+        func roundTripsThroughDefaultsStorage() async throws {
+            let full = RealtimeBroadcastState(
                 sessionID: "session-1",
                 phase: .translating,
                 sourceText: "Hello world.",
@@ -222,10 +213,14 @@
                 lastUpdatedAt: Date(timeIntervalSince1970: 100),
                 stopRequested: false
             )
-
-            store.save(state)
-
-            #expect(store.load() == state)
+            try await withStore { store, _ in
+                store.save(full)
+                #expect(store.load() == full)
+            }
+            try await withStore { store, _ in
+                store.save(RealtimeBroadcastState(sessionID: "session-1", phase: .paused))
+                #expect(store.load()?.phase == .paused)
+            }
         }
 
         @Test("Decodes legacy state without incremental caption fields")
@@ -253,16 +248,10 @@
 
         @Test("Round trips realtime history session")
         func roundTripsRealtimeHistorySession() throws {
-            let session = RealtimeHistorySession(
-                requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
-                startedAt: Date(timeIntervalSince1970: 100),
-                endedAt: Date(timeIntervalSince1970: 112),
+            let session = makeHistorySession(
+                requestID: fixtureID(3),
                 duration: 12,
                 inputSource: "iPhone Audio",
-                sourceLanguage: "English",
-                targetLanguage: "Spanish",
-                modelID: "apple-translate",
-                modelDisplayName: "Apple Translate",
                 segments: [
                     RealtimeHistorySegment(offset: 12, sourceText: "Hello.", translatedText: "Hola."),
                 ]
@@ -273,8 +262,7 @@
                 realtimeHistorySession: session
             )
 
-            let data = try JSONEncoder().encode(state)
-            let decoded = try JSONDecoder().decode(RealtimeBroadcastState.self, from: data)
+            let decoded = try JSONDecoder().decode(RealtimeBroadcastState.self, from: JSONEncoder().encode(state))
 
             #expect(decoded.realtimeHistorySession == session)
         }
@@ -292,68 +280,50 @@
         }
 
         @Test("Marks stop requested without losing transcript")
-        func marksStopRequestedWithoutLosingTranscript() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-            store.save(RealtimeBroadcastState(
-                sessionID: "session-1",
-                phase: .recognizing,
-                sourceText: "Hello",
-                translatedText: "Hola",
-                audioSampleCount: 4,
-                lastUpdatedAt: Date(timeIntervalSince1970: 100)
-            ))
+        func marksStopRequestedWithoutLosingTranscript() async throws {
+            try await withStore { store, _ in
+                store.save(RealtimeBroadcastState(
+                    sessionID: "session-1",
+                    phase: .recognizing,
+                    sourceText: "Hello",
+                    translatedText: "Hola",
+                    audioSampleCount: 4,
+                    lastUpdatedAt: Date(timeIntervalSince1970: 100)
+                ))
 
-            store.requestStop()
+                store.requestStop()
 
-            let updated = try #require(store.load())
-            #expect(updated.stopRequested)
-            #expect(updated.phase == .stopping)
-            #expect(updated.sourceText == "Hello")
-            #expect(updated.translatedText == "Hola")
+                let updated = try #require(store.load())
+                #expect(updated.stopRequested)
+                #expect(updated.phase == .stopping)
+                #expect(updated.sourceText == "Hello")
+                #expect(updated.translatedText == "Hola")
+            }
         }
 
-        @Test("Round trips paused broadcast state")
-        func roundTripsPausedBroadcastState() throws {
-            let suiteName = "RealtimeBroadcastStateTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
-            defer { defaults.removePersistentDomain(forName: suiteName) }
-            let store = RealtimeBroadcastStateStore(defaults: defaults)
-
-            store.save(RealtimeBroadcastState(sessionID: "session-1", phase: .paused))
-
-            let updated = try #require(store.load())
-            #expect(updated.phase == .paused)
-        }
-
-        @Test("Marks a drained broadcast terminal")
+        @Test("Marking a drained broadcast finished is terminal and preserves failures")
         func broadcastFinishWritesTerminalState() {
-            var state = RealtimeBroadcastState(
+            var drained = RealtimeBroadcastState(
                 phase: .recognizing,
                 stopRequested: true
             )
 
-            state.markBroadcastFinished()
+            drained.markBroadcastFinished()
 
-            #expect(state.phase == .stopped)
-            #expect(!state.stopRequested)
-        }
+            #expect(drained.phase == .stopped)
+            #expect(!drained.stopRequested)
 
-        @Test("Broadcast finish preserves failure terminal state")
-        func broadcastFinishPreservesFailure() {
-            var state = RealtimeBroadcastState(
+            var failed = RealtimeBroadcastState(
                 phase: .failed,
                 errorMessage: "Failure",
                 stopRequested: true
             )
 
-            state.markBroadcastFinished()
+            failed.markBroadcastFinished()
 
-            #expect(state.phase == .failed)
-            #expect(state.errorMessage == "Failure")
-            #expect(!state.stopRequested)
+            #expect(failed.phase == .failed)
+            #expect(failed.errorMessage == "Failure")
+            #expect(!failed.stopRequested)
         }
     }
 

@@ -90,10 +90,7 @@
                     max(savedOrigin.y, visibleFrame.minY + 8),
                     max(visibleFrame.minY + 8, visibleFrame.maxY - initialSize.height - 8)
                 )
-                newPanel.setFrame(
-                    NSRect(x: savedX, y: savedY, width: initialSize.width, height: initialSize.height),
-                    display: true
-                )
+                newPanel.setFrame(NSRect(origin: CGPoint(x: savedX, y: savedY), size: initialSize), display: true)
             } else if let screen {
                 let visibleFrame = screen.visibleFrame
                 let offset: CGFloat = 20
@@ -115,10 +112,7 @@
                     originY = visibleFrame.maxY - initialSize.height - 8
                 }
 
-                newPanel.setFrame(
-                    NSRect(x: originX, y: originY, width: initialSize.width, height: initialSize.height),
-                    display: true
-                )
+                newPanel.setFrame(NSRect(origin: CGPoint(x: originX, y: originY), size: initialSize), display: true)
             }
 
             newPanel.delegate = self
@@ -126,11 +120,8 @@
             newPanel.orderFront(nil)
             startDismissMonitor()
 
-            if HomeViewModel.isSnapshotMode {
-                viewModel.inputText = text
-                return
-            }
             viewModel.inputText = text
+            guard !HomeViewModel.isSnapshotMode else { return }
             if let action = viewModel.actions.first(where: { $0.id == actionID }) {
                 viewModel.selectAction(action)
             }
@@ -178,14 +169,8 @@
             guard abs(clamped.width - current.width) > 0.5 || abs(clamped.height - current.height) > 0.5 else { return }
 
             // AppKit origin is bottom-left; shift y so top edge stays put.
-            let topLeftY = current.maxY
-            let newFrame = NSRect(
-                x: current.origin.x,
-                y: topLeftY - clamped.height,
-                width: clamped.width,
-                height: clamped.height
-            )
-            panel.setFrame(newFrame, display: false)
+            let origin = CGPoint(x: current.origin.x, y: current.maxY - clamped.height)
+            panel.setFrame(NSRect(origin: origin, size: clamped), display: false)
         }
 
         private func persistCurrentFrame() {

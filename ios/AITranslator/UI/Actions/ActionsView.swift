@@ -198,10 +198,10 @@ struct ActionsView: View {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 Text("ACTIONS")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
 
                 Spacer()
 
@@ -213,14 +213,12 @@ struct ActionsView: View {
                     } label: {
                         Text(isEditing ? String(localized: "Done") : String(localized: "Reorder"))
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.accent)
+                            .foregroundStyle(colors.accent)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .tlingoGlassCapsule(
                                 tint: colors.accent.opacity(isEditing ? 0.16 : 0.08),
-                                interactive: true,
-                                fallbackTint: colors.accent.opacity(isEditing ? 0.12 : 0.06),
-                                fallbackStroke: colors.accent.opacity(0.22)
+                                interactive: true
                             )
                     }
                     .buttonStyle(.plain)
@@ -231,27 +229,27 @@ struct ActionsView: View {
                 } label: {
                     Image(systemName: "mic.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                         .frame(width: 30, height: 30)
                         .tlingoGlassCircle(
                             tint: colors.accent.opacity(0.18),
-                            interactive: true,
-                            fallbackTint: colors.accent.opacity(0.12),
-                            fallbackStroke: colors.accent.opacity(0.24)
+                            interactive: true
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Voice")
 
                 Button {
                     isAddingNewAction = true
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(colors.accent)
+                        .foregroundStyle(colors.accent)
                         .frame(width: 30, height: 30)
                         .tlingoGlassCircle(.control, interactive: true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add")
             }
             .padding(.leading, 4)
 
@@ -293,7 +291,7 @@ struct ActionsView: View {
                                     .frame(width: 300)
                                     .padding(16)
                                     .background(colors.cardBackground)
-                                    .cornerRadius(12)
+                                    .clipShape(.rect(cornerRadius: TLingoRadius.medium, style: .continuous))
                                     .opacity(0.9)
                                 }
                                 .dropDestination(for: String.self) { items, _ in
@@ -330,10 +328,10 @@ struct ActionsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Actions")
                     .font(.system(size: 32, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                 Text("Configure your translation actions")
                     .font(.system(size: 16))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
 
             Spacer()
@@ -366,7 +364,7 @@ struct ActionsView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 22, weight: .regular))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .frame(width: 34, height: 34)
                 .tlingoGlassCircle(.control, interactive: true)
         }
@@ -376,12 +374,12 @@ struct ActionsView: View {
     private var voiceActionHintCard: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "mic.badge.plus")
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .font(.system(size: 18))
 
             Text("Try creating actions with your voice — just describe what you need!", comment: "Voice action hint")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer()
@@ -392,7 +390,7 @@ struct ActionsView: View {
             } label: {
                 Text("Try It", comment: "Voice action hint CTA")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.chipPrimaryText)
+                    .foregroundStyle(colors.chipPrimaryText)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .tlingoGlassCapsule(.prominent, interactive: true)
@@ -404,11 +402,12 @@ struct ActionsView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .frame(width: 24, height: 24)
                     .tlingoGlassCircle(.control, interactive: true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
         }
         .padding(14)
         .tlingoGlassSurface(.control, cornerRadius: TLingoRadius.medium)
@@ -418,16 +417,16 @@ struct ActionsView: View {
         VStack(spacing: 16) {
             Image(systemName: "bolt.slash")
                 .font(.system(size: 40, weight: .light))
-                .foregroundColor(colors.textSecondary.opacity(0.4))
+                .foregroundStyle(colors.textSecondary.opacity(0.4))
 
             VStack(spacing: 6) {
                 Text("No Actions Yet")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
 
                 Text("Tap + to create your first action")
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
         }
         .frame(maxWidth: .infinity)
@@ -636,13 +635,13 @@ private extension ActionsView {
                 if showDragHandle {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.textSecondary.opacity(0.6))
+                        .foregroundStyle(colors.textSecondary.opacity(0.6))
                         .frame(width: 24)
                 }
 
                 Image(systemName: action.outputType.systemImageName)
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                     .frame(width: 28, height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -652,7 +651,7 @@ private extension ActionsView {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(action.displayName)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
 
                     HStack(spacing: 6) {
                         Text(action.prompt)
@@ -668,14 +667,14 @@ private extension ActionsView {
                         }
                     }
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(colors.textSecondary.opacity(0.5))
+                    .foregroundStyle(colors.textSecondary.opacity(0.5))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -683,9 +682,4 @@ private extension ActionsView {
             .contentShape(Rectangle())
         }
     }
-}
-
-#Preview {
-    ActionsView()
-        .preferredColorScheme(.dark)
 }

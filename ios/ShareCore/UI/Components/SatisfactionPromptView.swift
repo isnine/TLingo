@@ -25,14 +25,8 @@ struct SatisfactionPromptView: View {
     var body: some View {
         switch style {
         case .toast:
-            Group {
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    GlassEffectContainer(spacing: 10) {
-                        toastContent
-                    }
-                } else {
-                    toastContent
-                }
+            GlassEffectContainer(spacing: 10) {
+                toastContent
             }
         case .resultCard:
             resultCardContent
@@ -43,45 +37,29 @@ struct SatisfactionPromptView: View {
         VStack(spacing: 12) {
             Text("Was TLingo helpful today?")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 10) {
                 Button(action: onSatisfied) {
-                    Label("Love it", systemImage: "heart.fill")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                    pill(Label("Love it", systemImage: "heart.fill"), color: .white)
                         .tlingoGlassCapsule(
                             tint: colors.accent.opacity(0.34),
-                            interactive: true,
-                            fallbackTint: colors.accent,
-                            fallbackStroke: .clear
+                            interactive: true
                         )
                 }
-                .buttonStyle(.plain)
 
                 Button(action: onFeedback) {
-                    Label("Feedback", systemImage: "envelope")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                    pill(Label("Feedback", systemImage: "envelope"), color: colors.textPrimary)
                         .tlingoGlassCapsule(.chrome, interactive: true)
                 }
-                .buttonStyle(.plain)
 
                 Button(action: onDismiss) {
-                    Text("Later")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                    pill(Text("Later"), color: colors.textSecondary, horizontalPadding: 12)
                         .tlingoGlassCapsule(.control, interactive: true)
                 }
-                .buttonStyle(.plain)
             }
+            .buttonStyle(.plain)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
         }
@@ -95,21 +73,22 @@ struct SatisfactionPromptView: View {
     }
 
     private var resultCardContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let cardShape = RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "heart.text.square.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(colors.accent)
+                    .foregroundStyle(colors.accent)
                     .frame(width: 28, height: 28)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Was TLingo helpful today?")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(colors.textPrimary)
+                        .foregroundStyle(colors.textPrimary)
 
                     Text("Share quick feedback so the translation experience keeps improving.")
                         .font(.system(size: 13))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -118,37 +97,27 @@ struct SatisfactionPromptView: View {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(colors.textSecondary)
+                        .foregroundStyle(colors.textSecondary)
                         .frame(width: 28, height: 28)
                         .background(
                             Circle()
                                 .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.70 : 0.85))
                         )
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss")
             }
 
             HStack(spacing: 10) {
                 Button(action: onSatisfied) {
-                    Label("Love it", systemImage: "heart.fill")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.onAccent)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                    pill(Label("Love it", systemImage: "heart.fill"), color: colors.onAccent)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(colors.accentFill)
                         )
                 }
-                .buttonStyle(.plain)
 
                 Button(action: onFeedback) {
-                    Label("Feedback", systemImage: "envelope")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                    pill(Label("Feedback", systemImage: "envelope"), color: colors.textPrimary)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(colors.inputBackground.opacity(colorScheme == .dark ? 0.70 : 0.86))
@@ -158,32 +127,29 @@ struct SatisfactionPromptView: View {
                                 .stroke(colors.divider, lineWidth: 1)
                         )
                 }
-                .buttonStyle(.plain)
 
                 Button(action: onDismiss) {
-                    Text("Later")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(colors.textSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
+                    pill(Text("Later"), color: colors.textSecondary, horizontalPadding: 10)
                 }
-                .buttonStyle(.plain)
 
                 Spacer(minLength: 0)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.88)
         }
+        .buttonStyle(.plain)
         .padding(TLingoSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                .fill(colors.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                .stroke(colors.divider, lineWidth: 1)
-        )
+        .background(cardShape.fill(colors.cardBackground))
+        .overlay(cardShape.stroke(colors.divider, lineWidth: 1))
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
+    }
+
+    private func pill(_ label: some View, color: Color, horizontalPadding: CGFloat = 14) -> some View {
+        label
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 8)
     }
 }

@@ -360,19 +360,14 @@
                 else {
                     return nil
                 }
-                let parsed = speakerAndText(
+                let (speaker, text) = speakerAndText(
                     from: rawText,
                     explicitSpeakerID: raw["speaker_id"] as? String
                 )
-                let speaker = parsed.speakerID
-                let text = parsed.text
                 guard !text.isEmpty else { return nil }
-                let speakerID: String?
-                if recordingDuration > inferenceChunkDuration, let speaker {
-                    speakerID = "P\(Int(start / inferenceChunkDuration) + 1)-\(speaker)"
-                } else {
-                    speakerID = speaker
-                }
+                let speakerID = recordingDuration > inferenceChunkDuration
+                    ? speaker.map { "P\(Int(start / inferenceChunkDuration) + 1)-\($0)" }
+                    : speaker
                 return ParsedSegment(
                     id: UUID(),
                     source: source,
@@ -412,8 +407,7 @@
                     return nil
                 }
                 let speakerID = nsText.substring(with: match.range(at: 2))
-                let segmentText = nsText.substring(with: match.range(at: 3))
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let segmentText = nsText.substring(with: match.range(at: 3)).whitespaceTrimmed
                 guard !segmentText.isEmpty else { return nil }
                 let key = "\(source.rawValue)|\(start)|\(end)|\(speakerID)"
                 let id = ids[key] ?? UUID()
@@ -430,23 +424,16 @@
         }
 
         private static func number(_ value: Any?) -> Double? {
-            if let value = value as? Double {
-                return value
-            }
-            if let value = value as? NSNumber {
-                return value.doubleValue
-            }
-            if let value = value as? String {
-                return Double(value.replacingOccurrences(of: ",", with: "."))
-            }
-            return nil
+            (value as? Double)
+                ?? (value as? NSNumber)?.doubleValue
+                ?? (value as? String).flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
         }
 
         private static func speakerAndText(
             from text: String,
             explicitSpeakerID: String?
         ) -> (speakerID: String?, text: String) {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = text.whitespaceTrimmed
             if let explicitSpeakerID {
                 return (
                     explicitSpeakerID,
@@ -462,18 +449,13 @@
             guard speakerID.first == "S", speakerID.dropFirst().allSatisfy(\.isNumber) else {
                 return (nil, trimmed)
             }
-            return (
-                speakerID,
-                String(trimmed[trimmed.index(after: closingBracket)...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-            )
+            return (speakerID, trimmed[trimmed.index(after: closingBracket)...].whitespaceTrimmed)
         }
 
         private static func removingSpeakerPrefix(from text: String, speakerID: String) -> String {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = text.whitespaceTrimmed
             let prefix = "[\(speakerID)]"
-            guard trimmed.hasPrefix(prefix) else { return trimmed }
-            return String(trimmed.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.hasPrefix(prefix) ? trimmed.dropFirst(prefix.count).whitespaceTrimmed : trimmed
         }
     }
 #endif

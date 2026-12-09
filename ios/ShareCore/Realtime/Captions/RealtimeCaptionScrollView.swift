@@ -84,10 +84,6 @@
                 self.isSelectable = isSelectable
             }
 
-            public static func roundedFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
-                font(size: size, weight: weight, design: .rounded)
-            }
-
             public static func font(
                 size: CGFloat,
                 weight: NSFont.Weight,

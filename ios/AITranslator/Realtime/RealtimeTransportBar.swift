@@ -33,7 +33,8 @@
         var body: some View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    regularInputMenu
+                    inputMenu
+                        .labelStyle(.titleAndIcon)
                     languageControls
                     Spacer(minLength: 12)
                     primaryActions
@@ -42,7 +43,8 @@
                 }
 
                 HStack(spacing: 8) {
-                    compactInputMenu
+                    inputMenu
+                        .labelStyle(.iconOnly)
                     languageControls
                     Spacer(minLength: 8)
                     primaryActions
@@ -54,29 +56,15 @@
             .tlingoGlassSurface(.panel, cornerRadius: TLingoRadius.extraLarge)
         }
 
-        private var regularInputMenu: some View {
-            inputMenu
-                .labelStyle(.titleAndIcon)
-        }
-
-        private var compactInputMenu: some View {
-            inputMenu
-                .labelStyle(.iconOnly)
-        }
-
         private var inputMenu: some View {
             Menu {
-                ForEach(RealtimeAudioInputSource.allCases) { source in
-                    Button {
-                        store.inputSource = source
-                    } label: {
-                        if source == store.inputSource {
-                            Label(source.title, systemImage: "checkmark")
-                        } else {
-                            Label(source.title, systemImage: source.systemImage)
-                        }
+                Picker("Input", selection: $store.inputSource) {
+                    ForEach(RealtimeAudioInputSource.allCases) { source in
+                        Label(source.title, systemImage: source.systemImage)
+                            .tag(source)
                     }
                 }
+                .pickerStyle(.inline)
             } label: {
                 Label(store.inputSource.title, systemImage: store.inputSource.systemImage)
             }
@@ -146,9 +134,7 @@
                 .tlingoGlassSurface(
                     cornerRadius: 20,
                     tint: colors.error.opacity(colorScheme == .dark ? 0.72 : 0.78),
-                    interactive: !store.isStopping,
-                    fallbackTint: colors.error.opacity(colorScheme == .dark ? 0.72 : 0.78),
-                    fallbackStroke: colors.error.opacity(0.24)
+                    interactive: !store.isStopping
                 )
                 .help(store.isStopping ? "Stopping realtime translation" : "End realtime translation")
             } else {

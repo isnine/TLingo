@@ -269,24 +269,7 @@ struct PaywallView: View {
                         Capsule().stroke(OnboardingPaperPalette.accent.opacity(colorScheme == .dark ? 0.38 : 0.28), lineWidth: 1)
                     )
                 } else {
-                    Text(verbatim: "IPHONE · IPAD · MAC")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(paper.subtitle)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule().fill(
-                                colorScheme == .dark
-                                    ? Color.white.opacity(0.07)
-                                    : paper.paper.opacity(0.85)
-                            )
-                        )
-                        .overlay(
-                            Capsule().stroke(
-                                OnboardingPaperPalette.rule.opacity(colorScheme == .dark ? 0.25 : 0.45),
-                                lineWidth: 1
-                            )
-                        )
+                    DeviceFamilyChip()
                 }
             }
         }
@@ -317,14 +300,8 @@ struct PaywallView: View {
                     ReceiptRule()
 
                     VStack(alignment: .leading, spacing: 7) {
-                        receiptCheckRow(
-                            title: "Flagship AI Models",
-                            detail: nil
-                        )
-                        receiptCheckRow(
-                            title: "Works across iPhone, iPad, and Mac",
-                            detail: nil
-                        )
+                        receiptCheckRow("Flagship AI Models")
+                        receiptCheckRow("Works across iPhone, iPad, and Mac")
                     }
                 } else {
                     ReceiptHeader(number: 1) {
@@ -336,13 +313,13 @@ struct PaywallView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         if proFeatures.isEmpty {
-                            receiptFeatureRow(symbol: "mic", title: "Live speech translation", models: [])
-                            receiptFeatureRow(symbol: "text.alignleft", title: "Unlimited translations", models: [])
-                            receiptFeatureRow(symbol: "sparkles", title: "Premium AI models", models: [])
+                            ProFeatureRow(symbol: "mic", title: "Live speech translation", models: [])
+                            ProFeatureRow(symbol: "text.alignleft", title: "Unlimited translations", models: [])
+                            ProFeatureRow(symbol: "sparkles", title: "Premium AI models", models: [])
                         } else {
                             ForEach(proFeatures) { feature in
-                                if let (title, symbol) = Self.proFeatureLabel(feature.id) {
-                                    receiptFeatureRow(symbol: symbol, title: title, models: feature.models)
+                                if let (title, symbol) = proFeatureLabel(feature.id) {
+                                    ProFeatureRow(symbol: symbol, title: title, models: feature.models)
                                 }
                             }
                         }
@@ -371,7 +348,7 @@ struct PaywallView: View {
             }
         }
 
-        private func receiptCheckRow(title: LocalizedStringKey, detail: LocalizedStringKey?) -> some View {
+        private func receiptCheckRow(_ title: LocalizedStringKey) -> some View {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 12, weight: .bold))
@@ -383,12 +360,6 @@ struct PaywallView: View {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(OnboardingPaperPalette.ink)
-                    if let detail {
-                        Text(detail)
-                            .font(.system(size: 12))
-                            .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             }
         }
@@ -510,7 +481,7 @@ struct PaywallView: View {
                         )
                     )
                 #else
-                    .foregroundColor(colors.textSecondary.opacity(0.6))
+                    .foregroundStyle(colors.textSecondary.opacity(0.6))
                     .frame(width: 32, height: 32)
                     .tlingoGlassCircle(.control, interactive: true)
                 #endif
@@ -520,40 +491,6 @@ struct PaywallView: View {
         .contentShape(Rectangle())
         .accessibilityLabel("Close")
     }
-
-    private static func proFeatureLabel(_ id: String) -> (LocalizedStringKey, String)? {
-        switch id {
-        case "live_speech": ("Live speech translation", "mic")
-        case "unlimited_translations": ("Unlimited translations", "text.alignleft")
-        case "premium_models": ("Premium AI models", "sparkles")
-        default: nil
-        }
-    }
-
-    #if os(iOS)
-    private func receiptFeatureRow(symbol: String, title: LocalizedStringKey, models: [String]) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(OnboardingPaperPalette.accent)
-                .frame(width: 20, alignment: .center)
-                .padding(.top, 1)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(OnboardingPaperPalette.ink)
-                if !models.isEmpty {
-                    Text(verbatim: models.joined(separator: " · "))
-                        .font(.system(size: 11))
-                        .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-    #endif
 
     private func close() {
         onContinueFree?()
@@ -625,11 +562,11 @@ struct PaywallHero: View {
 
             Text(headline)
                 .font(.system(size: 26, weight: .bold))
-                .foregroundColor(colors.textPrimary)
+                .foregroundStyle(colors.textPrimary)
 
             Text(subtitle)
                 .font(.system(size: 15))
-                .foregroundColor(colors.textSecondary)
+                .foregroundStyle(colors.textSecondary)
                 .multilineTextAlignment(alignment == .leading ? .leading : .center)
         }
         .padding(.top, 8)
@@ -666,16 +603,16 @@ struct PaywallFeatures: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(colors.accent)
+                .foregroundStyle(colors.accent)
                 .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                 Text(description)
                     .font(.system(size: 13))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
             }
         }
     }
@@ -694,10 +631,6 @@ struct PaywallCard: View {
                     .stroke(colors.divider, lineWidth: 1)
             )
     }
-}
-
-#Preview {
-    PaywallView()
 }
 
 // MARK: - Celebration
@@ -747,20 +680,18 @@ struct CelebrationOverlay: View {
 
                 Text(title)
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(colors.textPrimary)
+                    .foregroundStyle(colors.textPrimary)
                     .multilineTextAlignment(.center)
                 Text(subtitle)
                     .font(.system(size: 14))
-                    .foregroundColor(colors.textSecondary)
+                    .foregroundStyle(colors.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 22)
             .tlingoGlassSurface(
                 cornerRadius: 18,
-                tint: colors.cardBackground.opacity(0.18),
-                fallbackTint: colors.cardBackground.opacity(0.92),
-                fallbackStroke: colors.divider
+                tint: colors.cardBackground.opacity(0.18)
             )
             .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 8)
             .opacity(animate ? 1 : 0)
