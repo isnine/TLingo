@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Improved
+
+- [Mac] Match the sidebar, debug log, and history chats to the paper palette, with icons in the theme accent
+
 ## [5.7.13] - 2026-12-08
 
 ### Added

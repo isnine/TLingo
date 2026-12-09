@@ -76,6 +76,10 @@ public enum AppColors {
         light: Color(red: 252 / 255, green: 251 / 255, blue: 247 / 255),
         dark: Color(red: 35 / 255, green: 33 / 255, blue: 30 / 255)
     )
+    private static let sidebarBackground = AdaptiveColor(
+        light: Color(red: 236 / 255, green: 232 / 255, blue: 224 / 255),
+        dark: Color(red: 35 / 255, green: 33 / 255, blue: 30 / 255)
+    )
     private static let inputBackground = AdaptiveColor(
         light: Color(red: 253 / 255, green: 252 / 255, blue: 249 / 255),
         dark: Color(red: 43 / 255, green: 41 / 255, blue: 37 / 255)
@@ -132,6 +136,10 @@ public enum AppColors {
 
         public var cardBackground: Color {
             AppColors.cardBackground.resolve(colorScheme)
+        }
+
+        public var sidebarBackground: Color {
+            AppColors.sidebarBackground.resolve(colorScheme)
         }
 
         public var inputBackground: Color {
