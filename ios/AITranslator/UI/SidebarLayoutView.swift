@@ -282,13 +282,14 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                         .clipShape(sidebarCardShape)
                         .padding([.horizontal, .bottom], sidebarCardInset)
                 }
-                // White sidebar card inset on the grey app ground, concentric with the window corners.
+                .listItemTint(colors.accent)
+                // Deeper paper card inset on the paper ground, concentric with the window corners.
                 .background {
                     ZStack {
                         // Same ground as the detail column so the gutter around the card reads as one layer.
                         colors.background
                         sidebarCardShape
-                            .fill(colors.cardBackground)
+                            .fill(colors.sidebarBackground)
                             .padding(sidebarCardInset)
                     }
                     .ignoresSafeArea()
@@ -344,7 +345,8 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                             session: conversationSession(for: record),
                             onPremiumRequired: {
                                 showFeaturePaywall = true
-                            }
+                            },
+                            backgroundColor: colors.background
                         )
                         .id(record.id)
                     } else {
@@ -378,6 +380,9 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                 SettingsView(configStore: configStore)
             case .debug:
                 NetworkDebugView()
+                    .scrollContentBackground(.hidden)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colors.background.ignoresSafeArea())
             }
         }
 
@@ -651,7 +656,7 @@ private struct PremiumSidebarFooter: View {
     private var fadeGradient: LinearGradient {
         #if canImport(AppKit)
             // Match the sidebar card fill so the fade blends into it.
-            let base = AppColors.palette(for: colorScheme).cardBackground
+            let base = AppColors.palette(for: colorScheme).sidebarBackground
         #else
             let base = AppColors.palette(for: colorScheme).background
         #endif

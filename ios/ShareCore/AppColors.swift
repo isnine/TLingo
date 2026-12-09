@@ -75,6 +75,7 @@ private func sRGB(_ red: Double, _ green: Double, _ blue: Double) -> Color {
 public enum AppColors {
     private static let background = AdaptiveColor(light: sRGB(245, 242, 235), dark: sRGB(25, 24, 22))
     private static let cardBackground = AdaptiveColor(light: sRGB(252, 251, 247), dark: sRGB(35, 33, 30))
+    private static let sidebarBackground = AdaptiveColor(light: sRGB(236, 232, 224), dark: sRGB(35, 33, 30))
     private static let inputBackground = AdaptiveColor(light: sRGB(253, 252, 249), dark: sRGB(43, 41, 37))
     private static let textPrimary = AdaptiveColor(light: sRGB(38, 35, 31), dark: sRGB(242, 239, 233))
     private static let textSecondary = AdaptiveColor(
@@ -119,6 +120,10 @@ public enum AppColors {
 
         public var cardBackground: Color {
             AppColors.cardBackground.resolve(colorScheme)
+        }
+
+        public var sidebarBackground: Color {
+            AppColors.sidebarBackground.resolve(colorScheme)
         }
 
         public var inputBackground: Color {
