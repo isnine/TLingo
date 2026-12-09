@@ -1,10 +1,9 @@
 #if os(macOS)
     import AVFoundation
-    import CoreGraphics
-    import ScreenCaptureKit
+    import CoreAudio
 
     protocol RealtimeSystemAudioCaptureDelegate: AnyObject {
-        func realtimeSystemAudioCapture(_ capture: RealtimeSystemAudioCapture, didOutput sampleBuffer: CMSampleBuffer)
+        func realtimeSystemAudioCapture(_ capture: RealtimeSystemAudioCapture, didOutput buffer: AVAudioPCMBuffer)
         func realtimeSystemAudioCapture(
             _ capture: RealtimeSystemAudioCapture,
             didReceiveAudioSampleCount count: Int,
@@ -13,73 +12,175 @@
         func realtimeSystemAudioCapture(_ capture: RealtimeSystemAudioCapture, didFail error: Error)
     }
 
+    /// Captures everything the Mac plays except TLingo itself through a Core Audio process tap,
+    /// which needs only System Audio Recording access instead of Screen Recording.
     final class RealtimeSystemAudioCapture: NSObject, @unchecked Sendable {
         private static let audioLevelReportInterval = 8
 
         weak var delegate: RealtimeSystemAudioCaptureDelegate?
 
-        private var stream: SCStream?
+        private var tapID = AudioObjectID(kAudioObjectUnknown)
+        private var aggregateDeviceID = AudioObjectID(kAudioObjectUnknown)
+        private var ioProcID: AudioDeviceIOProcID?
+        private var aliveListener: AudioObjectPropertyListenerBlock?
+        private var converter: RealtimePCMBufferConverter?
+        private var tapFormat: AVAudioFormat?
         private var audioSampleCount = 0
         private let sampleQueue = DispatchQueue(label: "TLingo.RealtimeSystemAudioCapture.sampleQueue")
+        private let controlQueue = DispatchQueue(label: "TLingo.RealtimeSystemAudioCapture.controlQueue")
 
-        @MainActor
-        func requestScreenRecordingAccess() throws {
-            guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-                throw RealtimeCaptureError.screenRecordingNotGranted
-            }
-        }
-
-        @MainActor
+        /// AudioDeviceStart blocks until the user answers the System Audio Recording prompt.
         func start(sampleRate: Int = 16000) async throws {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-
-            guard let display = content.displays.first else {
-                throw RealtimeCaptureError.noDisplay
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                controlQueue.async {
+                    do {
+                        try self.startTap(sampleRate: sampleRate)
+                        continuation.resume()
+                    } catch {
+                        self.tearDown()
+                        continuation.resume(throwing: error)
+                    }
+                }
             }
-
-            let filter = SCContentFilter(display: display, excludingWindows: [])
-            let configuration = SCStreamConfiguration()
-            configuration.width = 2
-            configuration.height = 2
-            configuration.minimumFrameInterval = CMTime(value: 1, timescale: 1)
-            configuration.capturesAudio = true
-            configuration.excludesCurrentProcessAudio = true
-            configuration.sampleRate = sampleRate
-            configuration.channelCount = 1
-
-            let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
-            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
-            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
-            try await stream.startCapture()
-            audioSampleCount = 0
-            self.stream = stream
         }
 
         func stop() async {
-            guard let stream else { return }
-            try? stream.removeStreamOutput(self, type: .screen)
-            try? stream.removeStreamOutput(self, type: .audio)
-            try? await stream.stopCapture()
-            self.stream = nil
-        }
-    }
-
-    extension RealtimeSystemAudioCapture: SCStreamDelegate, SCStreamOutput {
-        func stream(_: SCStream, didStopWithError _: Error) {
-            delegate?.realtimeSystemAudioCapture(self, didFail: RealtimeCaptureError.systemAudioCaptureStopped)
+            await withCheckedContinuation { continuation in
+                controlQueue.async {
+                    self.tearDown()
+                    continuation.resume()
+                }
+            }
         }
 
-        func stream(_: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-            guard type == .audio, sampleBuffer.isValid else { return }
+        private func tearDown() {
+            if aggregateDeviceID != kAudioObjectUnknown {
+                if let aliveListener {
+                    var address = Self.aliveAddress
+                    AudioObjectRemovePropertyListenerBlock(aggregateDeviceID, &address, sampleQueue, aliveListener)
+                }
+                if let ioProcID {
+                    AudioDeviceStop(aggregateDeviceID, ioProcID)
+                    AudioDeviceDestroyIOProcID(aggregateDeviceID, ioProcID)
+                }
+                AudioHardwareDestroyAggregateDevice(aggregateDeviceID)
+            }
+            if tapID != kAudioObjectUnknown {
+                AudioHardwareDestroyProcessTap(tapID)
+            }
+            aliveListener = nil
+            ioProcID = nil
+            aggregateDeviceID = AudioObjectID(kAudioObjectUnknown)
+            tapID = AudioObjectID(kAudioObjectUnknown)
+        }
+
+        private func startTap(sampleRate: Int) throws {
+            let tapDescription = CATapDescription(monoGlobalTapButExcludeProcesses: [])
+            if let bundleID = Bundle.main.bundleIdentifier {
+                tapDescription.bundleIDs = [bundleID]
+                tapDescription.isProcessRestoreEnabled = true
+            }
+            tapDescription.isPrivate = true
+            try Self.check(AudioHardwareCreateProcessTap(tapDescription, &tapID))
+
+            var streamDescription = try Self.streamDescription(of: tapID)
+            guard let tapFormat = AVAudioFormat(streamDescription: &streamDescription),
+                  let converter = RealtimePCMBufferConverter(
+                      sampleRate: Double(sampleRate),
+                      commonFormat: .pcmFormatFloat32
+                  )
+            else {
+                throw Self.error(kAudioHardwareUnsupportedOperationError)
+            }
+            self.tapFormat = tapFormat
+            self.converter = converter
+
+            let aggregateDescription: [String: Any] = [
+                kAudioAggregateDeviceNameKey: "TLingo System Audio",
+                kAudioAggregateDeviceUIDKey: UUID().uuidString,
+                kAudioAggregateDeviceIsPrivateKey: true,
+                kAudioAggregateDeviceTapAutoStartKey: true,
+                kAudioAggregateDeviceTapListKey: [
+                    [
+                        kAudioSubTapUIDKey: tapDescription.uuid.uuidString,
+                        kAudioSubTapDriftCompensationKey: true,
+                    ],
+                ],
+            ]
+            try Self.check(AudioHardwareCreateAggregateDevice(aggregateDescription as CFDictionary, &aggregateDeviceID))
+
+            let ioBlock: AudioDeviceIOBlock = { [weak self] _, inputData, _, _, _ in
+                self?.handleInput(inputData)
+            }
+            try Self.check(AudioDeviceCreateIOProcIDWithBlock(&ioProcID, aggregateDeviceID, sampleQueue, ioBlock))
+
+            let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+                guard let self, !Self.isAlive(self.aggregateDeviceID) else { return }
+                self.delegate?.realtimeSystemAudioCapture(self, didFail: RealtimeCaptureError.systemAudioCaptureStopped)
+            }
+            var aliveAddress = Self.aliveAddress
+            try Self.check(AudioObjectAddPropertyListenerBlock(aggregateDeviceID, &aliveAddress, sampleQueue, listener))
+            aliveListener = listener
+
+            audioSampleCount = 0
+            try Self.check(AudioDeviceStart(aggregateDeviceID, ioProcID))
+        }
+
+        private func handleInput(_ inputData: UnsafePointer<AudioBufferList>) {
+            guard let tapFormat,
+                  let converter,
+                  let sourceBuffer = AVAudioPCMBuffer(pcmFormat: tapFormat, bufferListNoCopy: inputData),
+                  sourceBuffer.frameLength > 0,
+                  let convertedBuffer = converter.pcmBuffer(from: sourceBuffer),
+                  convertedBuffer !== sourceBuffer
+            else {
+                return
+            }
+
             audioSampleCount += 1
-            delegate?.realtimeSystemAudioCapture(self, didOutput: sampleBuffer)
+            delegate?.realtimeSystemAudioCapture(self, didOutput: convertedBuffer)
             if audioSampleCount == 1 || audioSampleCount % Self.audioLevelReportInterval == 0 {
                 delegate?.realtimeSystemAudioCapture(
                     self,
                     didReceiveAudioSampleCount: audioSampleCount,
-                    level: realtimeAudioLevel(from: sampleBuffer)
+                    level: realtimeAudioLevel(from: convertedBuffer)
                 )
             }
+        }
+
+        private static let aliveAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceIsAlive,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+
+        private static func streamDescription(of tapID: AudioObjectID) throws -> AudioStreamBasicDescription {
+            var streamDescription = AudioStreamBasicDescription()
+            var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioTapPropertyFormat,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            try check(AudioObjectGetPropertyData(tapID, &address, 0, nil, &size, &streamDescription))
+            return streamDescription
+        }
+
+        private static func isAlive(_ deviceID: AudioObjectID) -> Bool {
+            var isAlive: UInt32 = 0
+            var size = UInt32(MemoryLayout<UInt32>.size)
+            var address = aliveAddress
+            let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &isAlive)
+            return status == noErr && isAlive != 0
+        }
+
+        private static func check(_ status: OSStatus) throws {
+            guard status != noErr else { return }
+            throw error(status)
+        }
+
+        private static func error(_ status: OSStatus) -> NSError {
+            NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
     }
 #endif

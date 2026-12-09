@@ -2,16 +2,12 @@ import Foundation
 
 enum RealtimeCaptureError: LocalizedError {
     #if os(macOS)
-        case screenRecordingNotGranted
         case systemAudioCaptureStopped
         case microphoneCaptureRuntimeError(String?)
     #endif
     case microphoneCaptureInterrupted
     case microphoneNotGranted
     case microphoneUnavailable
-    #if os(macOS)
-        case noDisplay
-    #endif
     case speechNotAuthorized
     case speechRecognizerUnavailable
     case speechRecognitionEndedUnexpectedly
@@ -19,8 +15,6 @@ enum RealtimeCaptureError: LocalizedError {
     var errorDescription: String? {
         switch self {
         #if os(macOS)
-            case .screenRecordingNotGranted:
-                return String(localized: "Screen and system audio recording access is required for Mac Audio.")
             case .systemAudioCaptureStopped:
                 return String(localized: "Mac Audio capture stopped unexpectedly. End Realtime and start realtime again.")
             case let .microphoneCaptureRuntimeError(reason):
@@ -36,10 +30,6 @@ enum RealtimeCaptureError: LocalizedError {
             return String(localized: "Microphone access is required for microphone input.")
         case .microphoneUnavailable:
             return String(localized: "No available microphone was found.")
-        #if os(macOS)
-            case .noDisplay:
-                return String(localized: "No active display was found for system audio capture.")
-        #endif
         case .speechNotAuthorized:
             return String(localized: "Speech recognition access is required for realtime subtitles.")
         case .speechRecognizerUnavailable:

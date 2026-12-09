@@ -2,8 +2,6 @@
     import AppKit
     import AVFoundation
     import Combine
-    import CoreGraphics
-    import PermissionFlow
     import Speech
 
     enum RealtimePermissionState {
@@ -20,21 +18,18 @@
     enum RealtimePermissionKind {
         case speechRecognition
         case microphone
-        case screenAndSystemAudio
     }
 
     @MainActor
     final class RealtimePermissionManager: ObservableObject {
         @Published private(set) var speechRecognition: RealtimePermissionState = .unknown
         @Published private(set) var microphone: RealtimePermissionState = .unknown
-        @Published private(set) var screenAndSystemAudio: RealtimePermissionState = .unknown
         @Published private(set) var hasRequestedInitialPermissions = false
 
         private var pollTimer: Timer?
-        private var permissionFlow: PermissionFlowController?
 
         var allGranted: Bool {
-            speechRecognition.isGranted && microphone.isGranted && screenAndSystemAudio.isGranted
+            speechRecognition.isGranted && microphone.isGranted
         }
 
         init() {
@@ -63,10 +58,6 @@
         func refresh() {
             let newSpeechRecognition = Self.speechRecognitionState()
             let newMicrophone = Self.microphoneState()
-            let newScreenAndSystemAudio: RealtimePermissionState = CGPreflightScreenCaptureAccess()
-                ? .granted
-                : (hasRequestedInitialPermissions ? .denied : .notDetermined)
-            let screenAndSystemAudioWasGranted = screenAndSystemAudio.isGranted
 
             // Avoid no-op @Published writes — the 1.5s poll fires unconditionally and
             // every write triggers SwiftUI re-renders even when nothing changed.
@@ -75,14 +66,6 @@
             }
             if microphone != newMicrophone {
                 microphone = newMicrophone
-            }
-            if screenAndSystemAudio != newScreenAndSystemAudio {
-                screenAndSystemAudio = newScreenAndSystemAudio
-            }
-
-            if newScreenAndSystemAudio.isGranted, !screenAndSystemAudioWasGranted {
-                permissionFlow?.closePanel(returnToPreviousApp: true)
-                permissionFlow = nil
             }
 
             if allGranted {
@@ -103,15 +86,11 @@
         func stopPolling() {
             pollTimer?.invalidate()
             pollTimer = nil
-            permissionFlow?.closePanel()
-            permissionFlow = nil
         }
 
         func openFirstMissingSettings() {
             refresh()
-            if !screenAndSystemAudio.isGranted {
-                openSettings(for: .screenAndSystemAudio)
-            } else if !microphone.isGranted {
+            if !microphone.isGranted {
                 openSettings(for: .microphone)
             } else if !speechRecognition.isGranted {
                 openSettings(for: .speechRecognition)
@@ -127,14 +106,6 @@
                 openPrivacyPane("Privacy_SpeechRecognition")
             case .microphone:
                 openPrivacyPane("Privacy_Microphone")
-            case .screenAndSystemAudio:
-                permissionFlow = permissionFlow ?? PermissionFlowController(
-                    configuration: .init(promptForAccessibilityTrust: false)
-                )
-                permissionFlow?.authorize(
-                    pane: .screenRecording,
-                    suggestedAppURLs: [Bundle.main.bundleURL]
-                )
             }
         }
 

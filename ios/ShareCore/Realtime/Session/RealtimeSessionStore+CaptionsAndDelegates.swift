@@ -723,15 +723,15 @@ extension RealtimeSessionStore: RealtimeLiveSpeechTranscriberDelegate {
     extension RealtimeSessionStore: RealtimeSystemAudioCaptureDelegate {
         nonisolated func realtimeSystemAudioCapture(
             _ capture: RealtimeSystemAudioCapture,
-            didOutput sampleBuffer: CMSampleBuffer
+            didOutput buffer: AVAudioPCMBuffer
         ) {
             if capture === secondarySystemAudioCapture {
-                autosaveHistoryIfSegmentCompleted(secondaryAudioHistoryRecorder.append(sampleBuffer))
+                autosaveHistoryIfSegmentCompleted(secondaryAudioHistoryRecorder.append(buffer))
                 return
             }
 
-            realtimePipelineAudioFanout.append(sampleBuffer)
-            autosaveHistoryIfSegmentCompleted(audioHistoryRecorder.append(sampleBuffer))
+            realtimePipelineAudioFanout.append(buffer)
+            autosaveHistoryIfSegmentCompleted(audioHistoryRecorder.append(buffer))
         }
 
         nonisolated func realtimeSystemAudioCapture(

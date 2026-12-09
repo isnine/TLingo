@@ -104,8 +104,6 @@
 
         private var missingPermissionKind: RealtimePermissionKind? {
             switch store.inputSource {
-            case .macAudio where !permissionManager.screenAndSystemAudio.isGranted:
-                return .screenAndSystemAudio
             case .microphone where !permissionManager.microphone.isGranted:
                 return .microphone
             default:
@@ -141,7 +139,6 @@
             switch kind {
             case .speechRecognition: "Speech Recognition Permission Required"
             case .microphone: "Microphone Permission Required"
-            case .screenAndSystemAudio: "Screen & System Audio Recording Required"
             }
         }
 
@@ -149,8 +146,6 @@
             switch kind {
             case .speechRecognition: "Realtime captions need Speech Recognition access to transcribe audio."
             case .microphone: "Microphone input needs microphone access before realtime captions can start."
-            case .screenAndSystemAudio:
-                "Mac Audio needs Screen & System Audio Recording access. Look for TLingo in the list."
             }
         }
 
@@ -158,7 +153,6 @@
             switch kind {
             case .speechRecognition: "captions.bubble"
             case .microphone: "mic.fill"
-            case .screenAndSystemAudio: "display.and.arrow.down"
             }
         }
 

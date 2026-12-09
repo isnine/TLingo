@@ -560,7 +560,6 @@ extension RealtimeSessionStore {
             statusText = String(localized: "Starting \(inputSource.title)...")
             switch inputSource {
             case .macAudio:
-                try systemAudioCapture.requestScreenRecordingAccess()
                 try await systemAudioCapture.start(sampleRate: 16000)
             case .microphone:
                 try await microphoneAudioCapture.start(
@@ -635,7 +634,6 @@ extension RealtimeSessionStore {
             do {
                 switch secondarySource {
                 case .macAudio:
-                    try secondarySystemAudioCapture.requestScreenRecordingAccess()
                     try await secondarySystemAudioCapture.start(sampleRate: sampleRate)
                 case .microphone:
                     try await secondaryMicrophoneAudioCapture.start(sampleRate: sampleRate)
