@@ -597,6 +597,9 @@ extension RealtimeSessionStore {
                                     store.autosaveRealtimeHistoryIfNeeded()
                                 }
                             }
+                        },
+                        onTrailingSilence: { buffer in
+                            fanout.append(buffer)
                         }
                     )
                     try Task.checkCancellation()

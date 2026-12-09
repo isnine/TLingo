@@ -743,7 +743,11 @@ struct RealtimeIncrementalTranslationState {
     }
 
     private static func endsAtSentenceBoundary(_ text: String) -> Bool {
-        guard let last = text.trimmingCharacters(in: .whitespacesAndNewlines).last else { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last else { return false }
+        if last == ".", trimmed.dropLast().last?.isNumber == true {
+            return false
+        }
         return [".", "!", "?", "。", "！", "？"].contains(last)
     }
 

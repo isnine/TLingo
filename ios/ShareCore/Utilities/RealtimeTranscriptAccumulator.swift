@@ -330,6 +330,10 @@ public struct RealtimeTranscriptAccumulator {
         case (false, true):
             return committed
         case (false, false):
+            // A final can end inside a number ("27." then "1.").
+            if committed.last == ".", committed.dropLast().last?.isNumber == true, partial.first?.isNumber == true {
+                return committed + partial
+            }
             return isSnapshotBacked ? "\(committed) \(partial)" : "\(committed)\n\n\(partial)"
         }
     }

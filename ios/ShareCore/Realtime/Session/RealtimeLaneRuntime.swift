@@ -242,16 +242,19 @@
                     grouping: structuredRecognitionMetadata(),
                     by: { Self.normalizedSourceKey($0.text) }
                 )
-                segments = historyBuilder.segments.map { segment in
+                let offsets = historyBuilder.segments.map { $0.offset + snapshot.startedOffset }
+                let trackEnd = snapshot.endedOffset ?? currentEventOffset
+                segments = historyBuilder.segments.enumerated().map { index, segment in
                     let key = Self.normalizedSourceKey(segment.sourceText)
                     let metadata = recognitionMetadata[key]?.first
                     recognitionMetadata[key] = recognitionMetadata[key].map {
                         Array($0.dropFirst())
                     }
+                    let nextOffset = offsets.indices.contains(index + 1) ? offsets[index + 1] : trackEnd
                     return RealtimeHistoryTrackSegment(
                         id: metadata?.id ?? segment.id,
-                        offset: metadata?.offset ?? segment.offset + snapshot.startedOffset,
-                        duration: metadata?.duration ?? 0.5,
+                        offset: metadata?.offset ?? offsets[index],
+                        duration: metadata?.duration ?? max(0.5, nextOffset - offsets[index]),
                         speakerID: metadata?.speakerID,
                         sourceText: segment.sourceText,
                         translatedText: segment.translatedText,

@@ -141,6 +141,20 @@ public struct RealtimeHistoryExportDocument: FileDocument {
             return delayedItems.sorted { $0.offset < $1.offset }
         }
 
+        let tracks = session.tracks.filter { ($0.audioSource ?? session.primaryAudioSource) == source }
+        if let track = tracks.first(where: { $0.id == session.primaryTrackID }) ?? tracks.first {
+            return track.legacySegments.map {
+                RealtimeHistoryConversationItem(
+                    id: $0.id,
+                    source: source,
+                    offset: $0.offset,
+                    text: $0.sourceText,
+                    translatedText: $0.translatedText
+                )
+            }
+            .sorted { $0.offset < $1.offset }
+        }
+
         guard source == session.primaryAudioSource else { return [] }
         return session.segments.map {
             RealtimeHistoryConversationItem(

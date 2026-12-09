@@ -776,7 +776,7 @@
                     try await work.streamingEngine.process(buffer)
 
                     let rms = Self.rms(of: work.samples)
-                    let shouldReset = stateLock.withLock { () -> Bool in
+                    let shouldFlushPause = stateLock.withLock { () -> Bool in
                         let startOffset = Double(processedSampleCount) / Double(sampleRate)
                         processedSampleCount += work.samples.count
                         let isPause = pauseDetector.process(
@@ -785,9 +785,17 @@
                             endOffset: work.endOffset,
                             decodeLatency: model.map(Self.decodeLatency(of:)) ?? 0
                         )
+                        return isPause && transcriptState.pendingSegment != nil
+                    }
+                    // The last partial can still lack the final word's tokens; finishing flushes them
+                    // before the reset discards the decoder state.
+                    let pauseText = shouldFlushPause ? try await work.streamingEngine.finish() : nil
+                    let shouldReset = stateLock.withLock { () -> Bool in
                         // Resetting at a pause also restarts the model's word count, which
                         // count-based trimming cannot track for unspaced CJK hypotheses.
-                        if isPause, transcriptState.commit(boundaryReason: .pause, audioOffset: work.endOffset) {
+                        if shouldFlushPause,
+                           transcriptState.commit(pauseText, boundaryReason: .pause, audioOffset: work.endOffset)
+                        {
                             engineNeedsReset = true
                         }
                         return engineNeedsReset

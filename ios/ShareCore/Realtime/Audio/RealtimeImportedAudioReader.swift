@@ -6,7 +6,8 @@
         static func run(
             url: URL,
             isPaused: @escaping @Sendable () async -> Bool,
-            onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void
+            onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
+            onTrailingSilence: @escaping @Sendable (AVAudioPCMBuffer) -> Void = { _ in }
         ) async throws {
             let accessed = url.startAccessingSecurityScopedResource()
             defer {
@@ -40,7 +41,27 @@
                 let duration = Double(buffer.frameLength) / buffer.format.sampleRate
                 try await Task.sleep(for: .milliseconds(Int((duration * 1000).rounded())))
             }
+
+            // A recording usually ends right after the last word; streaming recognizers and Gemini
+            // only emit that word once they hear silence after it.
+            for _ in 0 ..< trailingSilenceChunkCount {
+                try Task.checkCancellation()
+                guard let silence = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCapacity)
+                else {
+                    throw RealtimeImportedAudioReaderError.bufferAllocationFailed
+                }
+                silence.frameLength = frameCapacity
+                for channel in UnsafeMutableAudioBufferListPointer(silence.mutableAudioBufferList) {
+                    if let data = channel.mData {
+                        memset(data, 0, Int(channel.mDataByteSize))
+                    }
+                }
+                onTrailingSilence(silence)
+                try await Task.sleep(for: .milliseconds(100))
+            }
         }
+
+        private static let trailingSilenceChunkCount = 30
     }
 
     enum RealtimeImportedAudioReaderError: LocalizedError {
