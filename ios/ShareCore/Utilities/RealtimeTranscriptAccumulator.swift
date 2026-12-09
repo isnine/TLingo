@@ -429,8 +429,12 @@ public struct RealtimeTranscriptAccumulator {
         let shorterLength = min(previousNormalized.count, replacementNormalized.count)
         let previousTokens = Set(previousNormalized.split(separator: " "))
         let replacementTokens = Set(replacementNormalized.split(separator: " "))
-        let commonPrefixLength = zip(previousNormalized, replacementNormalized).prefix { $0 == $1 }.count
-        if shorterLength >= 12, Double(commonPrefixLength) / Double(shorterLength) >= 0.45 {
+        // Compare without spaces: recognizers insert punctuation mid-phrase in unspaced scripts.
+        let previousCharacters = previousNormalized.filter { $0 != " " }
+        let replacementCharacters = replacementNormalized.filter { $0 != " " }
+        let shorterCharacterCount = min(previousCharacters.count, replacementCharacters.count)
+        let commonPrefixLength = zip(previousCharacters, replacementCharacters).prefix { $0 == $1 }.count
+        if shorterCharacterCount >= 12, Double(commonPrefixLength) / Double(shorterCharacterCount) >= 0.45 {
             return true
         }
 
@@ -448,8 +452,10 @@ public struct RealtimeTranscriptAccumulator {
 
         guard previousTokens.count >= 4, replacementTokens.count >= 4 else { return false }
 
-        let sharedTokenCount = previousTokens.intersection(replacementTokens).count
+        // A short sentence whose words also appear in a much longer one is a new sentence, not a revision.
         let shorterTokenCount = min(previousTokens.count, replacementTokens.count)
+        guard shorterTokenCount * 2 >= max(previousTokens.count, replacementTokens.count) else { return false }
+        let sharedTokenCount = previousTokens.intersection(replacementTokens).count
         return Double(sharedTokenCount) / Double(shorterTokenCount) >= 0.6
     }
 

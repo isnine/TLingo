@@ -325,6 +325,28 @@ struct RealtimeTranscriptAccumulatorTests {
         #expect(accumulator.partialText.isEmpty)
     }
 
+    @Test("A short new sentence sharing words with the previous one does not replace it")
+    func shortSentenceSharingWordsDoesNotReplacePrevious() {
+        var accumulator = RealtimeTranscriptAccumulator()
+        let first = "Language, uh, specifically, I want to answer the question, is English a beautiful language?"
+        accumulator.recognize("Language specifically, I want to answer the question, is English a beautiful", .partial)
+        accumulator.recognize("Is it a beautiful language", .partial)
+        accumulator.recognize(first, .final)
+        accumulator.recognize("Is it a beautiful language?", .final)
+        #expect(accumulator.committedText == "\(first)\n\nIs it a beautiful language?")
+        #expect(accumulator.partialText.isEmpty)
+    }
+
+    @Test("Chinese partials that gain punctuation mid-phrase revise instead of duplicating")
+    func chinesePartialPunctuationRevises() {
+        var accumulator = RealtimeTranscriptAccumulator()
+        accumulator.recognize("测测这个线呢有两种刀法一种叫冲冲刀空刀就是你", .partial)
+        accumulator.recognize("测测这个线呢 ，有两种刀法一种叫冲刀空刀就是你看从右往左靠这", .partial)
+        accumulator.recognize("测测这个线呢 ，有两种刀法 ，一种叫冲刀空刀就是你看从右往左靠这个刀有点平大概 60度 ，然后", .final)
+        #expect(accumulator.committedText == "测测这个线呢 ，有两种刀法 ，一种叫冲刀空刀就是你看从右往左靠这个刀有点平大概 60度 ，然后")
+        #expect(accumulator.partialText.isEmpty)
+    }
+
     @Test("Snapshot stable text keeps recognizer paragraph breaks")
     func snapshotKeepsParagraphBreaks() {
         let snapshot = RealtimeRecognitionSnapshot(stableText: "So,\n\nAnd that's  a different type.")

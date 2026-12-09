@@ -673,6 +673,15 @@ struct RealtimeIncrementalTranslationState {
             return true
         }
 
+        // Unspaced scripts (Chinese, Japanese) revise mid-phrase and have no word tokens to compare.
+        let previousCharacters = previousKey.filter { !$0.isWhitespace }
+        let replacementCharacters = replacementKey.filter { !$0.isWhitespace }
+        let shorterLength = min(previousCharacters.count, replacementCharacters.count)
+        let commonPrefixLength = zip(previousCharacters, replacementCharacters).prefix { $0 == $1 }.count
+        if shorterLength >= 6, Double(commonPrefixLength) / Double(shorterLength) >= 0.5 {
+            return true
+        }
+
         let previousTokens = Set(previousKey.split(separator: " "))
         let replacementTokens = Set(replacementKey.split(separator: " "))
         guard previousTokens.count >= 4, replacementTokens.count >= 4 else { return false }
