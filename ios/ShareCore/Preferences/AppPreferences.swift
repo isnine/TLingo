@@ -926,6 +926,8 @@ private enum StorageKeys {
         case standard
         /// A short strip showing only the latest captions.
         case compact
+        /// A taller window that keeps more side by side paragraphs on screen.
+        case large
 
         public var id: String {
             rawValue

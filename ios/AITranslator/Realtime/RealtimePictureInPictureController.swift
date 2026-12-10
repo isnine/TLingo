@@ -61,7 +61,8 @@
                     store.$inputSource,
                     preferences.$accentTheme.combineLatest(
                         preferences.$realtimePictureInPictureSize,
-                        preferences.$realtimeCaptionAppearance
+                        preferences.$realtimeCaptionAppearance,
+                        preferences.$realtimeSentenceBySentenceEnabled
                     )
                 )
                 .receive(on: RunLoop.main)
@@ -210,28 +211,42 @@
             else { return }
             let colorScheme: ColorScheme = displayView.traitCollection.userInterfaceStyle == .dark ? .dark : .light
             let palette = AppColors.palette(for: colorScheme)
-            let style = RealtimeCaptionTextView.Style(
+            let splitsColumns = store.splitsSourceAndTranslationCaptions
+            var style = RealtimeCaptionTextView.Style(
                 palette: palette,
                 appearance: preferences.realtimeCaptionAppearance,
                 mode: store.resolvedCaptionDisplayMode
             )
+            if splitsColumns {
+                style.flowsIntoParagraphs = true
+                style.translationFont = style.sourceFont
+                style.translationLineSpacing = style.sourceLineSpacing
+            }
             let isCompact = preferences.realtimePictureInPictureSize == .compact
             let visibleLines = isCompact ? RealtimeCaptionDisplay.latestCaptionGroup(lines) : lines
             let visibleCount = isCompact ? visibleLines.count : Self.captionLineLimit
-            let captions = RealtimeCaptionTextView.attributedText(for: visibleLines, style: style, visibleCount: visibleCount)
+            let rows = splitsColumns
+                ? Array(Self.sideBySideRows(visibleLines, style: style).suffix(max(1, visibleCount / 2)))
+                : [[RealtimeCaptionTextView.attributedText(for: visibleLines, style: style, visibleCount: visibleCount)]]
             let width = min(displayView.window?.bounds.width ?? 393, Self.maxRenderWidth)
             // PiP sizes its window from the frame's aspect ratio.
-            var height = isCompact ? width / 4 : width / 2
-            if isCompact, !style.flowsIntoParagraphs, visibleLines.count > 1 {
+            var height = switch preferences.realtimePictureInPictureSize {
+            case .compact: width / 4
+            case .standard: width / 2
+            case .large: width * 3 / 4
+            }
+            if isCompact, splitsColumns || !style.flowsIntoParagraphs, visibleLines.count > 1 {
                 let textWidth = max(1, width - 2 * RealtimeCaptionTextView.horizontalPadding)
-                let textHeight = Self.textHeight(captions, width: textWidth)
+                let textHeight = Self.rowLayout(rows, textWidth: textWidth, rowGap: style.paragraphGap).totalHeight
                     + RealtimeCaptionTextView.topPadding + RealtimeCaptionTextView.bottomPadding
                 height = min(width, max(height, textHeight))
             }
             let frame = Frame(
                 size: CGSize(width: width, height: height.rounded()),
                 background: UIColor(preferences.realtimeCaptionAppearance.captionBackgroundColor(fallback: palette.background)),
-                captions: captions,
+                rows: rows,
+                rowGap: style.paragraphGap,
+                fillsFromTop: splitsColumns,
                 placeholder: visibleLines.isEmpty
                     ? Self.placeholderText(
                         Self.emptyPlaceholderText(isRunning: isRunning, inputSource: inputSource),
@@ -277,7 +292,11 @@
             /// Canvas size in points; drawn at `renderScale`.
             var size: CGSize
             var background: UIColor
-            var captions: NSAttributedString
+            /// Each row holds one cell, or source and translation side by side so a paragraph pair starts on the same line.
+            var rows: [[NSAttributedString]]
+            var rowGap: CGFloat
+            /// Side by side captions grow down from the top until they overflow.
+            var fillsFromTop: Bool
             var placeholder: NSAttributedString?
         }
 
@@ -299,8 +318,54 @@
                 .paragraphStyle: paragraph,
             ])
         }
+    }
 
+    extension RealtimePictureInPictureController {
         private static let drawOptions: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+
+        private static let columnGap: CGFloat = 20
+
+        /// A side by side row breaks before the next sentence once its source reaches this many characters.
+        private static let rowCharacterLimit = 80
+
+        private static func rowLayout(
+            _ rows: [[NSAttributedString]],
+            textWidth: CGFloat,
+            rowGap: CGFloat
+        ) -> RowLayout {
+            let count = CGFloat(rows.map(\.count).max() ?? 1)
+            let columnWidth = max(1, (textWidth - columnGap * (count - 1)) / count)
+            let rowHeights = rows.map { row in row.map { textHeight($0, width: columnWidth) }.max() ?? 0 }
+            let totalHeight = rowHeights.reduce(0, +) + rowGap * CGFloat(max(0, rowHeights.count - 1))
+            return RowLayout(columnWidth: columnWidth, rowHeights: rowHeights, totalHeight: totalHeight)
+        }
+
+        private struct RowLayout {
+            var columnWidth: CGFloat
+            var rowHeights: [CGFloat]
+            var totalHeight: CGFloat
+        }
+
+        /// Pairs each source paragraph with the translation of the same sentences.
+        private static func sideBySideRows(
+            _ lines: [RealtimeCaptionLine],
+            style: RealtimeCaptionTextView.Style
+        ) -> [[NSAttributedString]] {
+            let layouts = RealtimeCaptionTextView.layouts(for: lines, style: style)
+            var rows: [(source: NSMutableAttributedString, translation: NSMutableAttributedString)] = []
+            for (line, layout) in zip(lines, layouts) {
+                if rows.last == nil || (line.kind == .source && rows[rows.count - 1].source.length >= rowCharacterLimit) {
+                    rows.append((NSMutableAttributedString(), NSMutableAttributedString()))
+                }
+                let cell = line.kind == .source ? rows[rows.count - 1].source : rows[rows.count - 1].translation
+                if let last = cell.string.last {
+                    let joiner = RealtimeCaptionTextView.isCJK(last) ? "" : " "
+                    cell.append(NSAttributedString(string: joiner, attributes: layout.attributes))
+                }
+                cell.append(NSAttributedString(string: line.text, attributes: layout.attributes))
+            }
+            return rows.map { [$0.source, $0.translation] }
+        }
 
         private static func textHeight(_ text: NSAttributedString, width: CGFloat) -> CGFloat {
             text.boundingRect(
@@ -351,20 +416,34 @@
                     context: nil
                 )
             } else {
-                // Same insets as the in-app list; the newest caption sits at the bottom and older lines clip off the top.
+                // Same insets as the in-app list. Once the text overflows, the newest caption sits at the bottom
+                // and older lines clip off the top.
                 let textRect = bounds.inset(by: UIEdgeInsets(
                     top: RealtimeCaptionTextView.topPadding,
                     left: RealtimeCaptionTextView.horizontalPadding,
                     bottom: RealtimeCaptionTextView.bottomPadding,
                     right: RealtimeCaptionTextView.horizontalPadding
                 ))
-                let textHeight = Self.textHeight(frame.captions, width: textRect.width)
+                let layout = Self.rowLayout(frame.rows, textWidth: textRect.width, rowGap: frame.rowGap)
+                var rowTop = frame.fillsFromTop && layout.totalHeight <= textRect.height
+                    ? textRect.minY
+                    : textRect.maxY - layout.totalHeight
                 context.clip(to: textRect)
-                frame.captions.draw(
-                    with: CGRect(x: textRect.minX, y: textRect.maxY - textHeight, width: textRect.width, height: textHeight),
-                    options: drawOptions,
-                    context: nil
-                )
+                for (row, rowHeight) in zip(frame.rows, layout.rowHeights) {
+                    for (index, cell) in row.enumerated() {
+                        cell.draw(
+                            with: CGRect(
+                                x: textRect.minX + CGFloat(index) * (layout.columnWidth + columnGap),
+                                y: rowTop,
+                                width: layout.columnWidth,
+                                height: rowHeight
+                            ),
+                            options: drawOptions,
+                            context: nil
+                        )
+                    }
+                    rowTop += rowHeight + frame.rowGap
+                }
             }
             UIGraphicsPopContext()
 

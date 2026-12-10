@@ -104,6 +104,7 @@
         private static let paragraphCharacterLimit = 200
         private static let pendingSourceAlpha: CGFloat = 0.5
         private static let pendingTranslationAlpha: CGFloat = 0.85
+        private static let cjkTranslationScale: CGFloat = 0.82
 
         /// Caption text exactly as the in-app list lays it out; the Picture in Picture frame draws the same string.
         /// Layout is computed over all `lines` so paragraphs and emphasis match the in-app list, then only
@@ -190,11 +191,16 @@
             if line.isPending {
                 color = color.withAlphaComponent(isSource ? pendingSourceAlpha : pendingTranslationAlpha)
             }
-            let font: UIFont = switch (isSource, style.flowsIntoParagraphs) {
+            var font: UIFont = switch (isSource, style.flowsIntoParagraphs) {
             case (true, true): style.sourceFont
             case (true, false): style.pairedSourceFont
             case (false, true): style.translationFont
             case (false, false): isEmphasized ? style.emphasizedTranslationFont : style.translationFont
+            }
+            // CJK glyphs fill the em box while Latin text sits on a smaller x-height, so the same point size
+            // reads much larger next to the Latin source line.
+            if !isSource, !style.flowsIntoParagraphs, line.text.contains(where: isCJK) {
+                font = font.withSize((font.pointSize * cjkTranslationScale).rounded())
             }
             return [
                 .font: font,
@@ -204,7 +210,7 @@
         }
 
         /// CJK text joins without a space.
-        private static func isCJK(_ character: Character) -> Bool {
+        nonisolated static func isCJK(_ character: Character) -> Bool {
             character.unicodeScalars.contains { scalar in
                 switch scalar.value {
                 case 0x3000 ... 0x303F, 0x3040 ... 0x30FF, 0x3400 ... 0x4DBF, 0x4E00 ... 0x9FFF,

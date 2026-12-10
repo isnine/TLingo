@@ -1050,8 +1050,9 @@
                                 Toggle("Picture in Picture", isOn: pictureInPictureBinding)
                                 if preferences.realtimePictureInPictureEnabled {
                                     Picker("Window Size", selection: pictureInPictureSizeBinding) {
-                                        Text("Standard").tag(RealtimePictureInPictureSize.standard)
                                         Text("Compact").tag(RealtimePictureInPictureSize.compact)
+                                        Text("Standard").tag(RealtimePictureInPictureSize.standard)
+                                        Text("Large").tag(RealtimePictureInPictureSize.large)
                                     }
                                 }
                             }
