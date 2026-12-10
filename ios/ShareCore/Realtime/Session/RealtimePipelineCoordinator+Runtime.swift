@@ -276,25 +276,41 @@
             onSnapshotsChanged?(snapshots)
         }
 
+        nonisolated static func resolvedMemoryPressureLevel(
+            for event: DispatchSource.MemoryPressureEvent,
+            systemLevel: () -> RealtimeMemoryPressureLevel? = { RealtimeMemoryStatus.pressureLevel() }
+        ) -> RealtimeMemoryPressureLevel? {
+            let hasNormal = event.contains(.normal)
+            let hasWarning = event.contains(.warning)
+            let hasCritical = event.contains(.critical)
+            let flagCount = (hasNormal ? 1 : 0) + (hasWarning ? 1 : 0) + (hasCritical ? 1 : 0)
+            guard flagCount > 0 else { return nil }
+            if flagCount > 1, let liveLevel = systemLevel() {
+                return liveLevel
+            }
+            if hasCritical {
+                return .critical
+            }
+            if hasWarning {
+                return .warning
+            }
+            return .normal
+        }
+
         func handleMemoryPressure(_ event: DispatchSource.MemoryPressureEvent) async {
-            if event.contains(.normal) {
+            guard let nextLevel = Self.resolvedMemoryPressureLevel(for: event) else { return }
+            if nextLevel == .normal {
                 realtimePipelineLogger.info("memory pressure returned to normal")
-                if isUnderMemoryPressure {
-                    isUnderMemoryPressure = false
-                    onMemoryPressureChanged?(false)
-                }
-                return
-            }
-            if event.contains(.warning) || event.contains(.critical) {
+            } else {
                 realtimePipelineLogger.warning(
-                    "memory pressure event=\(event.rawValue, privacy: .public)"
+                    "memory pressure event=\(event.rawValue, privacy: .public) level=\(nextLevel.rawValue, privacy: .public)"
                 )
-                if !isUnderMemoryPressure {
-                    isUnderMemoryPressure = true
-                    onMemoryPressureChanged?(true)
-                }
             }
-            guard event.contains(.critical) else { return }
+            if nextLevel != memoryPressureLevel {
+                memoryPressureLevel = nextLevel
+                onMemoryPressureChanged?(nextLevel)
+            }
+            guard nextLevel.isCritical else { return }
             didEncounterCriticalMemoryPressure = true
             guard let candidate = configurations.reversed().first(where: {
                 $0.id != primaryLaneID && !removingLaneIDs.contains($0.id) &&

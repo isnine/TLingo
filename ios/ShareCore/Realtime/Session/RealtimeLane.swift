@@ -54,6 +54,10 @@ public struct RealtimeLaneConfiguration: Codable, Identifiable, Hashable, Sendab
         !translationProvider.streamsSpeechTranslation && recognitionModel.runtime == .geminiTranscribeLive
     }
 
+    public var runsOutsideAppMemory: Bool {
+        translationProvider.streamsSpeechTranslation || recognitionModel.runtime.runsOutsideAppMemory
+    }
+
     /// Lanes with the same ID share one node that consumes the audio.
     var recognitionNodeID: String {
         translationProvider.streamsSpeechTranslation ? translationProvider.rawValue : recognitionModel.id

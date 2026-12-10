@@ -48,12 +48,29 @@
         }
     }
 
+    public enum RealtimeMemoryPressureLevel: Int, Comparable, Equatable, Sendable {
+        case normal = 1
+        case warning = 2
+        case critical = 4
+
+        public var isElevated: Bool {
+            self >= .warning
+        }
+
+        public var isCritical: Bool {
+            self >= .critical
+        }
+
+        public static func < (lhs: Self, rhs: Self) -> Bool {
+            lhs.rawValue < rhs.rawValue
+        }
+    }
+
     extension RealtimePipelineCoordinator {
-        /// Re-reads the system pressure level in case the return-to-normal event was missed.
         func refreshMemoryPressure() {
-            guard let elevated = RealtimeMemoryStatus.isPressureElevated(), elevated != isUnderMemoryPressure else { return }
-            isUnderMemoryPressure = elevated
-            onMemoryPressureChanged?(elevated)
+            guard let level = RealtimeMemoryStatus.pressureLevel(), level != memoryPressureLevel else { return }
+            memoryPressureLevel = level
+            onMemoryPressureChanged?(level)
         }
     }
 
@@ -61,7 +78,7 @@
         public let availableBytes: UInt64
         public let totalBytes: UInt64
 
-        /// Free, inactive and purgeable pages, which macOS can hand out without swapping.
+        /// Free (excluding speculative overlap), file-backed cache, and purgeable pages.
         public static func current() -> RealtimeMemoryStatus? {
             var stats = vm_statistics64()
             var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
@@ -71,18 +88,40 @@
                 }
             }
             guard result == KERN_SUCCESS else { return nil }
-            let pages = UInt64(stats.free_count) + UInt64(stats.inactive_count) + UInt64(stats.purgeable_count)
+            var pageSize: vm_size_t = 0
+            guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
+            let totalBytes = ProcessInfo.processInfo.physicalMemory
             return RealtimeMemoryStatus(
-                availableBytes: pages * UInt64(getpagesize()),
-                totalBytes: ProcessInfo.processInfo.physicalMemory
+                availableBytes: availableBytes(from: stats, pageSize: UInt64(pageSize), totalBytes: totalBytes),
+                totalBytes: totalBytes
             )
         }
 
-        static func isPressureElevated() -> Bool? {
+        static func availableBytes(
+            from stats: vm_statistics64,
+            pageSize: UInt64,
+            totalBytes: UInt64
+        ) -> UInt64 {
+            // `free_count` already includes `speculative_count`, which is also counted in `external_page_count`.
+            let freePages = stats.free_count > stats.speculative_count
+                ? UInt64(stats.free_count - stats.speculative_count)
+                : 0
+            let reclaimablePages = freePages + UInt64(stats.external_page_count) + UInt64(stats.purgeable_count)
+            let (bytes, overflow) = reclaimablePages.multipliedReportingOverflow(by: pageSize)
+            return overflow ? totalBytes : min(bytes, totalBytes)
+        }
+
+        public static func pressureLevel() -> RealtimeMemoryPressureLevel? {
             var level: Int32 = 0
             var size = MemoryLayout<Int32>.size
             guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else { return nil }
-            return level > 1
+            if level >= 4 {
+                return .critical
+            }
+            if level >= 2 {
+                return .warning
+            }
+            return .normal
         }
     }
 

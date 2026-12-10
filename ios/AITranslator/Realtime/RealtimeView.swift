@@ -1,4 +1,5 @@
 #if os(macOS)
+    import AppKit
     import AVFoundation
     import ShareCore
     import SwiftUI
@@ -143,10 +144,14 @@
                     }
                     permissionManager.refresh()
                     permissionManager.startPolling()
+                    store.refreshRealtimeMemoryPressure()
                     syncFloatingCaptionVisibility()
                 }
                 .onDisappear {
                     permissionManager.stopPolling()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    store.refreshRealtimeMemoryPressure()
                 }
                 .onChange(of: preferences.realtimeRecognitionModelID) {
                     guard let primaryLane = store.primaryLaneConfiguration else { return }

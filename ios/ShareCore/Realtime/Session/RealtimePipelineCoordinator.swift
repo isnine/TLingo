@@ -17,7 +17,7 @@
 
         var onSnapshotsChanged: (([RealtimeLaneSnapshot]) -> Void)?
         var onFailure: ((UUID?, Error) -> Void)?
-        var onMemoryPressureChanged: ((Bool) -> Void)?
+        var onMemoryPressureChanged: ((RealtimeMemoryPressureLevel) -> Void)?
         var onLaneTerminated: ((UUID, String) -> Void)?
         var onRecognitionActivity: ((String) -> Void)?
 
@@ -41,7 +41,7 @@
         var isRunning = false
         var isStopping = false
         var memoryPressureSource: DispatchSourceMemoryPressure?
-        var isUnderMemoryPressure = false
+        var memoryPressureLevel: RealtimeMemoryPressureLevel = .normal
         var didEncounterCriticalMemoryPressure = false
         var recognitionLagBreachCounts: [String: Int] = [:]
         var didEncounterSustainedRecognitionLag = false
@@ -52,14 +52,16 @@
 
         init(audioFanout: RealtimePipelineAudioFanout = RealtimePipelineAudioFanout()) {
             self.audioFanout = audioFanout
+            memoryPressureLevel = RealtimeMemoryStatus.pressureLevel() ?? .normal
             let source = DispatchSource.makeMemoryPressureSource(
                 eventMask: [.normal, .warning, .critical],
                 queue: .main
             )
             source.setEventHandler { [weak self, weak source] in
                 guard let source else { return }
+                let event = source.data
                 Task { @MainActor in
-                    await self?.handleMemoryPressure(source.data)
+                    await self?.handleMemoryPressure(event)
                 }
             }
             source.resume()
@@ -85,6 +87,9 @@
         ) async throws {
             await stop()
             let uniqueConfigurations = try Self.validated(configurations)
+            guard !memoryPressureLevel.isCritical || uniqueConfigurations.allSatisfy(\.runsOutsideAppMemory) else {
+                throw RealtimePipelineError.memoryPressure
+            }
             let hasMOSS = uniqueConfigurations.contains {
                 $0.recognitionNodeID == RecognitionModelDescriptor.mossTranscribeDiarize.id
             }
@@ -147,7 +152,7 @@
         }
 
         func addLane(_ configuration: RealtimeLaneConfiguration) async throws {
-            guard !isUnderMemoryPressure || configuration.recognitionModel.runtime.runsOutsideAppMemory else {
+            guard !memoryPressureLevel.isCritical || configuration.runsOutsideAppMemory else {
                 throw RealtimePipelineError.memoryPressure
             }
             let reservedConfigurations = configurations + pendingLaneConfigurations

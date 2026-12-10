@@ -119,7 +119,7 @@ public final class RealtimeSessionStore: ObservableObject {
         @Published public internal(set) var laneConfigurations: [RealtimeLaneConfiguration] = []
         @Published public internal(set) var laneSnapshots: [RealtimeLaneSnapshot] = []
         @Published public internal(set) var primaryLaneID = UUID()
-        @Published public internal(set) var isRealtimeMemoryConstrained = false
+        @Published public internal(set) var realtimeMemoryPressureLevel: RealtimeMemoryPressureLevel = .normal
         @Published public internal(set) var importedAudioURL: URL?
         @Published public internal(set) var modelDownloads: [RealtimeModelDownload] = []
     #else
@@ -286,8 +286,9 @@ public final class RealtimeSessionStore: ObservableObject {
                     await self?.handleRuntimeFailure(error, context: "pipeline")
                 }
             }
-            realtimePipelineCoordinator.onMemoryPressureChanged = { [weak self] constrained in
-                self?.isRealtimeMemoryConstrained = constrained
+            realtimeMemoryPressureLevel = realtimePipelineCoordinator.memoryPressureLevel
+            realtimePipelineCoordinator.onMemoryPressureChanged = { [weak self] level in
+                self?.realtimeMemoryPressureLevel = level
             }
             realtimePipelineCoordinator.onRecognitionActivity = { [weak self] nodeID in
                 guard nodeID == RecognitionModelDescriptor.geminiTranscribeLive.id else { return }
@@ -344,8 +345,15 @@ public final class RealtimeSessionStore: ObservableObject {
 
     #if os(macOS)
         public var canAddRealtimeLane: Bool {
-            laneConfigurations.count < RealtimePipelineCoordinator.maximumLaneCount &&
-                !isRealtimeMemoryConstrained
+            guard laneConfigurations.count < RealtimePipelineCoordinator.maximumLaneCount else {
+                return false
+            }
+            guard realtimeMemoryPressureLevel.isCritical else {
+                return true
+            }
+            return RecognitionModelStore.selectableDescriptor(
+                forModelID: preferences.realtimeRecognitionModelID
+            ).runtime.runsOutsideAppMemory
         }
 
         public var primaryLaneConfiguration: RealtimeLaneConfiguration? {
@@ -370,7 +378,7 @@ public final class RealtimeSessionStore: ObservableObject {
             Self.startConfigurationBlocker(
                 configurations: laneConfigurations,
                 hasImportedAudio: hasImportedAudio,
-                isMemoryConstrained: isRealtimeMemoryConstrained,
+                memoryPressureLevel: realtimeMemoryPressureLevel,
                 sourceLanguage: preferences.realtimeSourceLanguage
             )
         }
@@ -378,15 +386,15 @@ public final class RealtimeSessionStore: ObservableObject {
         nonisolated static func startConfigurationBlocker(
             configurations: [RealtimeLaneConfiguration],
             hasImportedAudio: Bool,
-            isMemoryConstrained: Bool,
+            memoryPressureLevel: RealtimeMemoryPressureLevel = .normal,
             sourceLanguage: SourceLanguageOption = .auto,
             physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
         ) -> RealtimeStartBlocker? {
             guard !configurations.isEmpty else {
                 return .missingLane
             }
-            guard !isMemoryConstrained ||
-                configurations.allSatisfy(\.recognitionModel.runtime.runsOutsideAppMemory)
+            guard !memoryPressureLevel.isCritical ||
+                configurations.allSatisfy(\.runsOutsideAppMemory)
             else {
                 return .memoryPressure
             }
@@ -480,13 +488,13 @@ public final class RealtimeSessionStore: ObservableObject {
                 throw RealtimePipelineError.maximumLaneCount
             }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
-            guard !isRealtimeMemoryConstrained || model.runtime.runsOutsideAppMemory else {
-                throw RealtimePipelineError.memoryPressure
-            }
             let configuration = RealtimeLaneConfiguration(
                 recognitionModelID: model.id,
                 translationProvider: translationProvider
             )
+            guard !realtimeMemoryPressureLevel.isCritical || configuration.runsOutsideAppMemory else {
+                throw RealtimePipelineError.memoryPressure
+            }
             guard !laneConfigurations.contains(where: { $0.combinationKey == configuration.combinationKey }) else {
                 throw RealtimePipelineError.duplicateLane
             }

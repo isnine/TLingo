@@ -92,13 +92,13 @@ import Testing
     private func blocker(
         _ lanes: [RealtimeLaneConfiguration],
         imported: Bool = false,
-        constrained: Bool = false,
+        pressure: RealtimeMemoryPressureLevel = .normal,
         memory: UInt64 = ProcessInfo.processInfo.physicalMemory
     ) -> RealtimeStartBlocker? {
         RealtimeSessionStore.startConfigurationBlocker(
             configurations: lanes,
             hasImportedAudio: imported,
-            isMemoryConstrained: constrained,
+            memoryPressureLevel: pressure,
             physicalMemory: memory
         )
     }
@@ -439,12 +439,55 @@ import Testing
                 translationProvider: .appleTranslator
             )
             #expect(blocker([]) == .missingLane)
-            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], constrained: true) == .memoryPressure)
-            #expect(blocker([appleLane], constrained: true) == nil)
+            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], pressure: .warning) == nil)
+            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], pressure: .critical) == .memoryPressure)
+            #expect(blocker([appleLane], pressure: .critical) == nil)
+            #expect(blocker([lane(.geminiTranscribeLive, .appleTranslator)], pressure: .critical) == nil)
+            #expect(
+                blocker([lane(.confuciusR2T2, .geminiLiveTranslate)], pressure: .critical) == nil
+            )
             #expect(blocker([appleLane, appleLane]) == .duplicateLane)
             #expect(blocker([unsupportedLane]) == .unsupportedRecognitionModel("unsupported-model"))
             #expect(blocker(tooManyLanes) == .maximumLaneCount)
             #expect(blocker([appleLane]) == nil)
+        }
+
+        @Test("Calculates available memory from non-overlapping reclaimable pages")
+        func calculatesAvailableMemoryFromReclaimablePages() {
+            let pageSize: UInt64 = 16384
+            let totalBytes: UInt64 = 64 * gib
+            var stats = vm_statistics64()
+            stats.free_count = 1000
+            stats.speculative_count = 200
+            stats.inactive_count = 500_000
+            stats.external_page_count = 3000
+            stats.purgeable_count = 400
+
+            let available = RealtimeMemoryStatus.availableBytes(
+                from: stats,
+                pageSize: pageSize,
+                totalBytes: totalBytes
+            )
+            #expect(available == (1000 - 200 + 3000 + 400) * pageSize)
+        }
+
+        @Test("Resolves single and coalesced memory pressure events")
+        func resolvesMemoryPressureEvents() {
+            #expect(RealtimePipelineCoordinator.resolvedMemoryPressureLevel(for: .normal) == .normal)
+            #expect(RealtimePipelineCoordinator.resolvedMemoryPressureLevel(for: .warning) == .warning)
+            #expect(RealtimePipelineCoordinator.resolvedMemoryPressureLevel(for: .critical) == .critical)
+            #expect(
+                RealtimePipelineCoordinator.resolvedMemoryPressureLevel(
+                    for: [.normal, .warning],
+                    systemLevel: { .warning }
+                ) == .warning
+            )
+            #expect(
+                RealtimePipelineCoordinator.resolvedMemoryPressureLevel(
+                    for: [.normal, .warning],
+                    systemLevel: { nil }
+                ) == .warning
+            )
         }
 
         @Test("Requires imported audio for MOSS")

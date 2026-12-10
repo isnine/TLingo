@@ -489,7 +489,7 @@ extension RealtimeSessionStore {
                 captionDisplayMode: captionDisplayMode,
                 importedAudioURL: importedAudioURL,
                 serializesMOSS: Self.shouldSerializeMOSS(configurations: laneConfigurations) ||
-                    isRealtimeMemoryConstrained
+                    realtimeMemoryPressureLevel.isElevated
             )
             if importedAudioURL == nil, laneConfigurations.contains(where: \.usesGeminiTranscribe) {
                 startGeminiTranscribeIdleWatch()

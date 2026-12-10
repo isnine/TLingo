@@ -35,6 +35,21 @@
                         try? await Task.sleep(for: .seconds(1))
                     }
                 }
+                .task(id: store.realtimeMemoryPressureLevel) {
+                    guard store.realtimeMemoryPressureLevel.isElevated else {
+                        memoryStatus = nil
+                        return
+                    }
+                    while !Task.isCancelled {
+                        store.refreshRealtimeMemoryPressure()
+                        memoryStatus = store.realtimeMemoryPressureLevel.isElevated ? .current() : nil
+                        guard store.realtimeMemoryPressureLevel.isElevated else { break }
+                        try? await Task.sleep(for: .seconds(3))
+                    }
+                }
+                .onDisappear {
+                    memoryStatus = nil
+                }
             }
         }
 
@@ -86,7 +101,7 @@
                     action: nil
                 )
             }
-            if let startBlocker, let message = startBlocker.errorDescription {
+            if !store.isRunning, let startBlocker, let message = startBlocker.errorDescription {
                 switch startBlocker {
                 case .starting, .stopping:
                     return nil
@@ -100,7 +115,27 @@
                     )
                 }
             }
+            if let memoryWarningNotice {
+                return memoryWarningNotice
+            }
             return nil
+        }
+
+        private var memoryWarningNotice: RealtimeNotice? {
+            guard !store.isRunning,
+                  store.realtimeMemoryPressureLevel == .warning,
+                  store.laneConfigurations.contains(where: { !$0.runsOutsideAppMemory })
+            else {
+                return nil
+            }
+            let advice = String(localized: "You can still start, or choose a lighter model if performance drops.")
+            return RealtimeNotice(
+                id: "memory-pressure-warning",
+                systemImage: "memorychip",
+                title: Text("High Memory Pressure"),
+                message: Text(verbatim: memoryPressureMessage(advice)),
+                action: refreshMemoryAction
+            )
         }
 
         private var missingPermissionKind: RealtimePermissionKind? {
@@ -175,12 +210,16 @@
                     perform: onImportAudio
                 )
             case .memoryPressure:
-                return RealtimeNotice.Action(title: "Refresh", systemImage: "arrow.clockwise") {
-                    store.refreshRealtimeMemoryPressure()
-                    memoryStatus = .current()
-                }
+                return refreshMemoryAction
             default:
                 return nil
+            }
+        }
+
+        private var refreshMemoryAction: RealtimeNotice.Action {
+            RealtimeNotice.Action(title: "Refresh", systemImage: "arrow.clockwise") {
+                store.refreshRealtimeMemoryPressure()
+                memoryStatus = store.realtimeMemoryPressureLevel.isElevated ? .current() : nil
             }
         }
 
@@ -192,8 +231,10 @@
                 parts.append(String(localized: "\(available) of \(total) memory available."))
             }
             var seen = Set<String>()
-            let sizes = store.laneConfigurations.map(\.recognitionModel)
-                .filter { !$0.runtime.runsOutsideAppMemory && !$0.sizeDisplayName.isEmpty && seen.insert($0.id).inserted }
+            let sizes = store.laneConfigurations
+                .filter { !$0.runsOutsideAppMemory }
+                .map(\.recognitionModel)
+                .filter { !$0.sizeDisplayName.isEmpty && seen.insert($0.id).inserted }
                 .map(\.sizeDisplayName)
             if !sizes.isEmpty {
                 parts.append(String(localized: "The selected models need about \(sizes.joined(separator: " + "))."))
