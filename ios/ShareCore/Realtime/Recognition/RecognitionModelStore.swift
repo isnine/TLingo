@@ -32,30 +32,26 @@ public actor RecognitionModelStore {
         "parakeet-tdt-0.6b-v3",
         "parakeet-flash",
         "qwen3-asr-int8",
+        "parakeet-eou-320ms",
+        "parakeet-eou-1280ms",
+        "parakeet-unified-en-1120ms",
+        "nemotron-streaming-560ms",
+        "nemotron-streaming-1120ms",
+        "nemotron-streaming-2240ms",
+        "nemotron-multilingual-2240ms",
+        "confucius4-r2t2-8bit",
     ]
 
     public static let knownModels: [RecognitionModelDescriptor] = [
         .appleSpeech,
+        .cohereTranscribe2Nano,
         .mossTranscribeDiarize,
-        .parakeetUnified,
-        .parakeetEOU320,
-        .parakeetEOU1280,
-        .nemotronStreaming560,
-        .nemotronStreaming1120,
-        .nemotronStreaming2240,
-        .nemotronMultilingual2240,
-        .confuciusR2T2,
         .geminiTranscribeLive,
     ]
+
     public static let selectableModels: [RecognitionModelDescriptor] = [
         .appleSpeech,
-        .parakeetUnified,
-        .parakeetEOU1280,
-        .nemotronStreaming560,
-        .nemotronStreaming1120,
-        .nemotronStreaming2240,
-        .nemotronMultilingual2240,
-        .confuciusR2T2,
+        .cohereTranscribe2Nano,
     ]
     public static let localModels: [RecognitionModelDescriptor] = [.appleSpeech]
     public static let experimentalModels = Array(selectableModels.dropFirst())
@@ -108,6 +104,9 @@ public actor RecognitionModelStore {
         for model in knownModels where model.download != nil && !model.isAvailableOnCurrentPlatform {
             try? fileManager.removeItem(at: directory.appendingPathComponent(model.id, isDirectory: true))
         }
+        for retiredID in retiredModelIDs {
+            try? fileManager.removeItem(at: directory.appendingPathComponent(retiredID, isDirectory: true))
+        }
         return directory
     }()
 
@@ -154,12 +153,6 @@ public actor RecognitionModelStore {
             #else
                 return false
             #endif
-        case .mlxStreaming:
-            #if os(macOS) && arch(arm64) && canImport(MLXAudioSTT)
-                return true
-            #else
-                return false
-            #endif
         case .geminiTranscribeLive:
             return true
         case .coreML, .onnx:
@@ -192,16 +185,8 @@ public actor RecognitionModelStore {
 
     /// Where a model with more than one download source comes from: the copy on disk, or Apple
     /// hosting before it is downloaded. `nil` for models with a single source.
-    public func downloadSource(for model: RecognitionModelDescriptor) -> RecognitionModelDownloadSource? {
-        guard model.download == .fluidAudio(.parakeetUnified1120) else { return nil }
-        #if arch(arm64) && canImport(FluidAudio)
-            if !RecognitionAssetPack.parakeetUnified.isAvailableLocally,
-               isParakeetUnifiedFallbackCached(at: cachedModelURL(for: model))
-            {
-                return .huggingFace
-            }
-        #endif
-        return .apple
+    public func downloadSource(for _: RecognitionModelDescriptor) -> RecognitionModelDownloadSource? {
+        nil
     }
 
     public func isModelCached(_ model: RecognitionModelDescriptor) -> Bool {
@@ -299,9 +284,6 @@ public actor RecognitionModelStore {
     }
 
     public func deleteModel(_ model: RecognitionModelDescriptor) async throws {
-        if model.download == .fluidAudio(.parakeetUnified1120), RecognitionAssetPack.parakeetUnified.isAvailableLocally {
-            try await RecognitionAssetPack.parakeetUnified.remove()
-        }
         let url = cachedModelURL(for: model)
         guard fileManager.fileExists(atPath: url.path) else { return }
         try fileManager.removeItem(at: url)
@@ -427,48 +409,16 @@ public actor RecognitionModelStore {
         return Data(digest).hexEncodedString()
     }
 
-    #if arch(arm64) && canImport(FluidAudio)
-        private func isParakeetUnifiedFallbackCached(at directory: URL) -> Bool {
-            guard !containsPartialDownload(in: directory) else { return false }
-            let modelDirectory = directory.appendingPathComponent(Repo.parakeetUnified.folderName, isDirectory: true)
-            return RealtimeFluidAudioEngineCache.parakeetUnifiedFiles.allSatisfy { name in
-                fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(name))
-            }
-        }
-    #endif
-
     private func isFluidAudioModelCached(_ model: RecognitionFluidAudioModel, at directory: URL) -> Bool {
         #if arch(arm64) && canImport(FluidAudio)
-            if model == .parakeetUnified1120, RecognitionAssetPack.parakeetUnified.isAvailableLocally {
-                return true
-            }
             guard !containsPartialDownload(in: directory) else { return false }
             switch model {
-            case .parakeetEOU320, .parakeetEOU1280:
-                return streamingArtifactsExist(ModelNames.ParakeetEOU.requiredModels, for: model, in: directory)
-            case .nemotronStreaming560, .nemotronStreaming1120, .nemotronStreaming2240:
-                return streamingArtifactsExist(ModelNames.NemotronStreaming.requiredModels, for: model, in: directory)
-            case .nemotronMultilingual2240:
-                let modelDirectory = directory
-                    .appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
-                    .appendingPathComponent("multilingual/2240ms", isDirectory: true)
-                let names = ModelNames.NemotronMultilingualStreaming.self
-                return [
-                    names.preprocessor,
-                    names.encoder,
-                    names.decoder,
-                    names.joint,
-                ].allSatisfy { name in
-                    fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent("\(name).mlmodelc")) ||
-                        fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent("\(name).mlpackage"))
-                } && [
-                    names.tokenizer,
-                    names.metadata,
-                ].allSatisfy { name in
-                    fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(name))
-                }
-            case .parakeetUnified1120:
-                return isParakeetUnifiedFallbackCached(at: directory)
+            case .cohereTranscribe2Nano:
+                return streamingArtifactsExist(
+                    ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps,
+                    for: model,
+                    in: directory
+                )
             }
         #else
             return false
@@ -481,7 +431,7 @@ public actor RecognitionModelStore {
             for model: RecognitionFluidAudioModel,
             in directory: URL
         ) -> Bool {
-            guard let repo = Self.streamingRepo(for: model) else { return false }
+            let repo = Self.streamingRepo(for: model)
             let modelDirectory = directory.appendingPathComponent(repo.folderName, isDirectory: true)
             return modelNames.allSatisfy { modelName in
                 fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent(modelName))
@@ -528,37 +478,17 @@ public actor RecognitionModelStore {
             let modelDirectory = cachedModelURL(for: descriptor)
             try fileManager.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
 
-            if fluidAudioModel == .parakeetUnified1120 {
-                return try await downloadParakeetUnified(descriptor: descriptor, modelDirectory: modelDirectory)
-            }
-
             await selectModelRegistryIfNeeded()
             let config = DownloadConfig(timeout: Self.downloadIdleTimeout)
-            if fluidAudioModel == .nemotronMultilingual2240 {
-                // downloadVariant skips the download whenever metadata.json exists, which
-                // would leave an interrupted variant incomplete; fetch the subdirectory directly.
-                let repoDirectory = modelDirectory
-                    .appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
-                try await ModelHub.download(
-                    .nemotronMultilingual,
-                    subdirectory: "multilingual/2240ms",
-                    to: repoDirectory,
-                    config: config,
-                    progressHandler: { [weak self] progress in
-                        Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 1) }
-                    },
-                    shouldSkip: { $0.contains(".mlpackage") }
-                )
-                return repoDirectory.appendingPathComponent("multilingual/2240ms", isDirectory: true)
-            }
-
-            guard let repo = Self.streamingRepo(for: fluidAudioModel) else { preconditionFailure("Handled above") }
+            let repo = Self.streamingRepo(for: fluidAudioModel)
             try await ModelHub.download(
                 repo,
                 to: modelDirectory,
                 config: config,
                 progressHandler: { [weak self] progress in
-                    Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 0.5) }
+                    Task {
+                        await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 1.0)
+                    }
                 }
             )
 
@@ -571,55 +501,9 @@ public actor RecognitionModelStore {
 
 #if arch(arm64) && canImport(FluidAudio)
     private extension RecognitionModelStore {
-        /// Apple hosts this model as an asset pack. When Apple hosting fails (including builds run
-        /// from Xcode, which cannot reach it without `ba-serve`), fall back to the Hugging Face repo.
-        func downloadParakeetUnified(
-            descriptor: RecognitionModelDescriptor,
-            modelDirectory: URL
-        ) async throws -> URL {
-            let assetPack = RecognitionAssetPack.parakeetUnified
-            do {
-                downloadStatuses[descriptor.id]?.source = .apple
-                try await assetPack.ensureLocalAvailability { [weak self] fraction, bytes, totalBytes in
-                    Task {
-                        await self?.setDownloadProgress(fraction, for: descriptor.id, bytes: bytes, totalBytes: totalBytes)
-                    }
-                }
-                return try assetPack.directoryURL()
-            } catch {
-                guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
-                RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
-                if var status = downloadStatuses[descriptor.id] {
-                    status.source = .huggingFace
-                    status.fractionCompleted = 0
-                    status.downloadedBytes = 0
-                    status.totalBytes = nil
-                    downloadStatuses[descriptor.id] = status
-                }
-                downloadMetrics[descriptor.id] = RecognitionModelDownloadMetrics()
-                await selectModelRegistryIfNeeded()
-                try await ModelHub.download(
-                    .parakeetUnified,
-                    to: modelDirectory,
-                    additionalModelNames: [RealtimeFluidAudioEngineCache.parakeetUnifiedEncoderFile],
-                    config: DownloadConfig(timeout: Self.downloadIdleTimeout),
-                    progressHandler: { [weak self] progress in
-                        Task { await self?.setFluidAudioProgress(progress, for: descriptor.id, downloadWeight: 1) }
-                    }
-                )
-                return modelDirectory.appendingPathComponent(Repo.parakeetUnified.folderName, isDirectory: true)
-            }
-        }
-
-        /// The single-repo streaming models; `nil` for models downloaded another way.
-        static func streamingRepo(for model: RecognitionFluidAudioModel) -> Repo? {
+        static func streamingRepo(for model: RecognitionFluidAudioModel) -> Repo {
             switch model {
-            case .parakeetEOU320: .parakeetEou320
-            case .parakeetEOU1280: .parakeetEou1280
-            case .nemotronStreaming560: .nemotronStreaming560
-            case .nemotronStreaming1120: .nemotronStreaming1120
-            case .nemotronStreaming2240: .nemotronStreaming2240
-            case .nemotronMultilingual2240, .parakeetUnified1120: nil
+            case .cohereTranscribe2Nano: .cohereTranscribe2NanoCoreml
             }
         }
 
@@ -650,19 +534,10 @@ private extension RecognitionModelStore {
     }
 
     func downloadHuggingFaceModel(
-        repoID: String,
+        repoID _: String,
         descriptor: RecognitionModelDescriptor
     ) async throws -> URL {
-        #if os(macOS) && arch(arm64) && canImport(MLXAudioSTT)
-            let modelDirectory = cachedModelURL(for: descriptor)
-            try await RealtimeR2T2Recognizer.downloadSnapshot(repoID: repoID, to: modelDirectory) {
-                [weak self] fraction in
-                Task { await self?.setDownloadProgress(fraction, for: descriptor.id) }
-            }
-            return modelDirectory
-        #else
-            throw RecognitionModelStoreError.unsupportedRuntime(descriptor.id)
-        #endif
+        throw RecognitionModelStoreError.unsupportedRuntime(descriptor.id)
     }
 }
 
@@ -679,7 +554,7 @@ private extension RecognitionModelStore {
             guard !hasSelectedModelRegistry else { return }
             hasSelectedModelRegistry = true
             var request = URLRequest(
-                url: URL(string: "https://huggingface.co/api/models/FluidInference/parakeet-realtime-eou-120m-coreml")!,
+                url: URL(string: "https://huggingface.co/api/models/FluidInference/cohere-transcribe-2.0-nano-coreml")!,
                 timeoutInterval: 6
             )
             request.httpMethod = "HEAD"

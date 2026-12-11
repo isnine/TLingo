@@ -6,6 +6,9 @@
 import AVFoundation
 import Combine
 import Foundation
+#if arch(arm64) && canImport(FluidAudio)
+    import FluidAudio
+#endif
 #if canImport(UIKit)
     import UIKit
 #endif
@@ -53,7 +56,7 @@ public final class SpeechRecognitionService: NSObject, ObservableObject {
 
     public init(
         transcribe: @escaping @Sendable (URL) async throws -> String = {
-            try await WhisperService.shared.transcribe(audioFileURL: $0)
+            try await SpeechRecognitionService.defaultTranscribe(audioFileURL: $0)
         }
     ) {
         self.transcribe = transcribe
@@ -160,6 +163,33 @@ public final class SpeechRecognitionService: NSObject, ObservableObject {
         state = .idle
         transcript = ""
         cleanupAudioFile()
+    }
+
+    public static func defaultTranscribe(audioFileURL: URL) async throws -> String {
+        #if arch(arm64) && canImport(FluidAudio)
+            if await RecognitionModelStore.shared.isModelCached(.cohereTranscribe2Nano) {
+                do {
+                    let output = try await CohereTranscribeService.shared.transcribeAudioFile(
+                        at: audioFileURL,
+                        language: .auto,
+                        transcriptMode: .clean,
+                        includeWordTimestamps: false
+                    )
+                    let text = output.text.whitespaceTrimmed
+                    if !text.isEmpty {
+                        return text
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    RealtimeLog.warn(
+                        "cohere",
+                        "local voice transcription failed error=\(error.localizedDescription); falling back to Whisper"
+                    )
+                }
+            }
+        #endif
+        return try await WhisperService.shared.transcribe(audioFileURL: audioFileURL)
     }
 
     // MARK: - Private

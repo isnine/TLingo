@@ -169,9 +169,10 @@
         }
 
         private var availableModels: [RecognitionModelDescriptor] {
-            let includesMOSS = store.hasImportedAudio && RecognitionModelStore.isRuntimeSupported(.mossTranscribeDiarize)
-            let moss: [RecognitionModelDescriptor] = includesMOSS ? [.mossTranscribeDiarize] : []
-            return RecognitionModelStore.availableModels + moss
+            guard store.hasImportedAudio, RecognitionModelStore.isRuntimeSupported(.mossTranscribeDiarize) else {
+                return RecognitionModelStore.availableModels
+            }
+            return RecognitionModelStore.availableModels + [.mossTranscribeDiarize]
         }
 
         private var usableModels: [RecognitionModelDescriptor] {
@@ -192,7 +193,7 @@
         }
 
         private func isRuntimeAvailable(_ model: RecognitionModelDescriptor) -> Bool {
-            model.runtime == .mossOffline || model.runtime == .geminiTranscribeLive
+            model.isOfflineOnly || model.runtime == .geminiTranscribeLive
                 ? RecognitionModelStore.isRuntimeSupported(model)
                 : RecognitionModelStore.isSelectable(model)
         }

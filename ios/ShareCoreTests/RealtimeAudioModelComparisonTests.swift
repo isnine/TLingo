@@ -71,12 +71,7 @@
         private var comparisonModels: [RecognitionModelDescriptor] {
             let models: [RecognitionModelDescriptor] = [
                 .appleSpeech,
-                .parakeetEOU320,
-                .parakeetEOU1280,
-                .nemotronStreaming560,
-                .nemotronStreaming1120,
-                .nemotronStreaming2240,
-                .nemotronMultilingual2240,
+                .cohereTranscribe2Nano,
                 .mossTranscribeDiarize,
             ]
             guard let rawModelIDs = Self.environmentValue("REALTIME_AUDIO_MODEL_IDS") else {

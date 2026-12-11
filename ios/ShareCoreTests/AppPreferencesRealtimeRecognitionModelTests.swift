@@ -4,9 +4,8 @@
 //
 
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 @Suite("AppPreferences recognition model")
 struct AppPreferencesRecognitionModelTests {
@@ -61,6 +60,23 @@ struct AppPreferencesRecognitionModelTests {
         let preferences = AppPreferences(defaults: defaults)
 
         #expect(preferences.realtimeRecognitionModelID == RecognitionModelStore.defaultRealtimeModel.id)
+    }
+
+    @Test("Migrates retired Parakeet, Nemotron, and Confucius models")
+    func migratesRetiredStreamingModels() throws {
+        for modelID in [
+            "parakeet-unified-en-1120ms",
+            "nemotron-streaming-1120ms",
+            "nemotron-multilingual-2240ms",
+            "confucius4-r2t2-8bit",
+        ] {
+            let (defaults, suiteName) = try makeDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            defaults.set(modelID, forKey: "realtime_recognition_model_id")
+
+            let preferences = AppPreferences(defaults: defaults)
+            #expect(preferences.realtimeRecognitionModelID == RecognitionModelStore.defaultRealtimeModel.id)
+        }
     }
 
     private func makeDefaults() throws -> (UserDefaults, String) {

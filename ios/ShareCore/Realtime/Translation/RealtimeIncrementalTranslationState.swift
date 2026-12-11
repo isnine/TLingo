@@ -9,6 +9,7 @@ struct RealtimeTextTranslationRequest {
     let sourceLanguage: SourceLanguageOption
     let source: Locale.Language?
     let targetLanguage: TargetLanguageOption
+    let createdAt = Date()
 }
 
 struct RealtimeIncrementalTranslationState {
@@ -654,7 +655,12 @@ struct RealtimeIncrementalTranslationState {
 
     private static func sourceParts(committedText: String, pendingText: String) -> (stableText: String, pendingText: String) {
         let committed = committedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pendingSplit = RealtimeTranscriptSegmenter.completedSegmentsAndPending(from: pendingText)
+        var pendingSplit = RealtimeTranscriptSegmenter.completedSegmentsAndPending(from: pendingText)
+        // Recognizers guess a period mid-sentence and drop it as more words arrive, so the last unconfirmed
+        // sentence stays pending until text follows it.
+        if pendingSplit.pending.isEmpty, let lastSegment = pendingSplit.segments.popLast() {
+            pendingSplit.pending = lastSegment
+        }
         let completedPending = pendingSplit.segments.joined(separator: "\n\n")
         let stableText = [committed, completedPending]
             .filter { !$0.isEmpty }

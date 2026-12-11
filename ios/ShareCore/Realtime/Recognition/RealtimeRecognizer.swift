@@ -38,6 +38,13 @@ final class RealtimeRecognizerSlot: @unchecked Sendable {
     private var startupBuffer: [AVAudioPCMBuffer] = []
     private var startupBufferedDuration: TimeInterval = 0
     private var isBufferingStartupAudio = false
+    private var isPaused = false
+    private var appendedDuration: TimeInterval = 0
+
+    /// Audio handed to the current recognizer, on the same timeline as its text offsets.
+    var appendedAudioDuration: TimeInterval {
+        lock.withLock { appendedDuration }
+    }
 
     func beginStartupBuffering() {
         lock.lock()
@@ -59,18 +66,27 @@ final class RealtimeRecognizerSlot: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         self.recognizer = recognizer
+        isPaused = false
+        appendedDuration = 0
         guard let recognizer else { return }
         let replay = startupBuffer
         startupBuffer.removeAll()
         startupBufferedDuration = 0
         isBufferingStartupAudio = false
         for buffer in replay {
+            appendedDuration += Double(buffer.frameLength) / buffer.format.sampleRate
             recognizer.append(buffer)
         }
     }
 
     func append(_ sampleBuffer: CMSampleBuffer) {
-        let recognizer = currentRecognizer()
+        let recognizer = lock.withLock {
+            if recognizer != nil, !isPaused {
+                let duration = CMSampleBufferGetDuration(sampleBuffer).seconds
+                appendedDuration += duration.isFinite ? duration : 0
+            }
+            return self.recognizer
+        }
         recognizer?.append(sampleBuffer)
     }
 
@@ -88,24 +104,24 @@ final class RealtimeRecognizerSlot: @unchecked Sendable {
             lock.unlock()
             return
         }
+        if !isPaused {
+            appendedDuration += Double(pcmBuffer.frameLength) / pcmBuffer.format.sampleRate
+        }
         lock.unlock()
         recognizer.append(pcmBuffer)
     }
 
     func setPaused(_ isPaused: Bool) {
-        let recognizer = currentRecognizer()
+        let recognizer = lock.withLock {
+            self.isPaused = isPaused
+            return self.recognizer
+        }
         recognizer?.setPaused(isPaused)
     }
 
     func stop() async {
         let recognizer = takeRecognizer()
         await recognizer?.stop()
-    }
-
-    private func currentRecognizer() -> (any RealtimeRecognizer)? {
-        lock.lock()
-        defer { lock.unlock() }
-        return recognizer
     }
 
     private func takeRecognizer() -> (any RealtimeRecognizer)? {

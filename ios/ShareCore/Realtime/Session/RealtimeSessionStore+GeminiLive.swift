@@ -50,6 +50,7 @@ extension RealtimeSessionStore {
     extension RealtimeSessionStore {
         var playsGeminiLiveSpeech: Bool {
             preferences.realtimeTranslationProvider.streamsSpeechTranslation && preferences.realtimeSpeechPlaybackEnabled
+                && inputSource == .microphone
         }
 
         func startGeminiLiveTranslation(sessionID: UUID) async throws -> Int {

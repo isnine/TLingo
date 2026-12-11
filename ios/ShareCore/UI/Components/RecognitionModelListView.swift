@@ -5,7 +5,7 @@ public struct RecognitionModelListView: View {
     @ObservedObject private var preferences: AppPreferences
     private let models: [RecognitionModelDescriptor]
     private let isDisabled: Bool
-    private let offersGeminiLive: Bool
+    private let offersCloudModels: Bool
     private let onPremiumRequired: (() -> Void)?
 
     @State private var cachedModelIDs: Set<String> = []
@@ -23,13 +23,13 @@ public struct RecognitionModelListView: View {
         preferences: AppPreferences = .shared,
         models: [RecognitionModelDescriptor],
         isDisabled: Bool,
-        offersGeminiLive: Bool = false,
+        offersCloudModels: Bool = false,
         onPremiumRequired: (() -> Void)? = nil
     ) {
         self.preferences = preferences
         self.models = models
         self.isDisabled = isDisabled
-        self.offersGeminiLive = offersGeminiLive
+        self.offersCloudModels = offersCloudModels
         self.onPremiumRequired = onPremiumRequired
     }
 
@@ -43,12 +43,9 @@ public struct RecognitionModelListView: View {
                     }
                 }
 
-                if offersGeminiLive {
+                if offersCloudModels, offersGeminiTranscribe {
                     Section("Cloud") {
-                        geminiLiveRow
-                        if offersGeminiTranscribe {
-                            geminiTranscribeRow
-                        }
+                        geminiTranscribeRow
                     }
                 }
 
@@ -63,7 +60,7 @@ public struct RecognitionModelListView: View {
         .tint(colors.accent)
         .navigationTitle("Recognition Model")
         .task {
-            guard offersGeminiLive, RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) else { return }
+            guard offersCloudModels, RecognitionModelStore.isRuntimeSupported(.geminiTranscribeLive) else { return }
             geminiTranscribeStatus = await RealtimeGeminiTranscribeStatus.refresh()
         }
         .task {
@@ -189,7 +186,7 @@ public struct RecognitionModelListView: View {
                 }
             }
         }
-        .accessibilityAddTraits(isSelected(model) && !usesGeminiLive ? .isSelected : [])
+        .accessibilityAddTraits(isSelected(model) ? .isSelected : [])
     }
 
     private func modelTitle(_ model: RecognitionModelDescriptor) -> some View {
@@ -203,18 +200,9 @@ public struct RecognitionModelListView: View {
         }
     }
 
-    /// Gemini Live recognizes and translates in one cloud model, replacing the local recognizer and translator.
-    private var geminiLiveRow: some View {
-        cloudRow(
-            RealtimeTranslationProvider.geminiLiveTranslate.title,
-            isSelected: usesGeminiLive,
-            action: selectGeminiLive
-        )
-    }
-
     private var geminiTranscribeRow: some View {
         let model = RecognitionModelDescriptor.geminiTranscribeLive
-        return cloudRow(model.title, isSelected: isSelected(model) && !usesGeminiLive) {
+        return cloudRow(model.title, isSelected: isSelected(model)) {
             guard StoreManager.shared.isPremium else {
                 onPremiumRequired?()
                 return
@@ -250,25 +238,11 @@ public struct RecognitionModelListView: View {
             && (geminiTranscribeStatus?.enabled == true || isSelected(.geminiTranscribeLive))
     }
 
-    private var usesGeminiLive: Bool {
-        preferences.realtimeTranslationProvider.streamsSpeechTranslation
-    }
-
-    private func selectGeminiLive() {
-        let provider = RealtimeTranslationProvider.geminiLiveTranslate
-        guard !provider.requiresPremium || StoreManager.shared.isPremium else {
-            onPremiumRequired?()
-            return
-        }
-        preferences.setRealtimeTranslationProvider(provider)
-        RealtimeSessionStore.shared.languageSelectionDidChange()
-    }
-
     @ViewBuilder
     private func accessory(for model: RecognitionModelDescriptor) -> some View {
         if isDownloading(model) {
             downloadProgressRing(progress: downloadStatuses[model.id]?.fractionCompleted)
-        } else if isSelected(model), !usesGeminiLive {
+        } else if isSelected(model) {
             Image(systemName: "checkmark")
                 .fontWeight(.semibold)
                 .foregroundStyle(.tint)
@@ -375,10 +349,6 @@ public struct RecognitionModelListView: View {
             return
         }
         preferences.setRealtimeRecognitionModelID(model.id)
-        if usesGeminiLive {
-            preferences.setRealtimeTranslationProvider(.default)
-            RealtimeSessionStore.shared.languageSelectionDidChange()
-        }
     }
 
     private func refreshModelState() async {

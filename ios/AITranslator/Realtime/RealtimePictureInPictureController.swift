@@ -218,9 +218,7 @@
                 mode: store.resolvedCaptionDisplayMode
             )
             if splitsColumns {
-                style.flowsIntoParagraphs = true
-                style.translationFont = style.sourceFont
-                style.translationLineSpacing = style.sourceLineSpacing
+                style.flowIntoColumns()
             }
             let isCompact = preferences.realtimePictureInPictureSize == .compact
             let visibleLines = isCompact ? RealtimeCaptionDisplay.latestCaptionGroup(lines) : lines
@@ -347,7 +345,7 @@
         }
 
         /// Pairs each source paragraph with the translation of the same sentences.
-        private static func sideBySideRows(
+        static func sideBySideRows(
             _ lines: [RealtimeCaptionLine],
             style: RealtimeCaptionTextView.Style
         ) -> [[NSAttributedString]] {

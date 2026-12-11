@@ -104,14 +104,10 @@ import Testing
     }
 
     private let tooManyLanes = RealtimeTranslationProvider.allCases.map { lane(.appleSpeech, $0) }
-        + [lane(.parakeetEOU320, .appleTranslator)]
-    private let mossAndParakeet = [
+        + [lane(.cohereTranscribe2Nano, .appleTranslator)]
+    private let mossAndCohere = [
         lane(.mossTranscribeDiarize, .transcriptionOnly),
-        lane(.parakeetEOU320, .appleTranslator),
-    ]
-    private let nemotronAndParakeet = [
-        lane(.nemotronStreaming1120, .appleTranslator),
-        lane(.parakeetEOU320, .appleTranslator),
+        lane(.cohereTranscribe2Nano, .appleTranslator),
     ]
     private var missingPackError: NSError {
         NSError(
@@ -166,7 +162,7 @@ import Testing
         func changesPresentationAcrossLanes() async throws {
             let coordinator = RealtimePipelineCoordinator()
             try await coordinator.addLane(lane(.appleSpeech, .appleTranslator))
-            try await coordinator.addLane(lane(.parakeetEOU320, .appleTranslator))
+            try await coordinator.addLane(lane(.cohereTranscribe2Nano, .appleTranslator))
             let primary = coordinator.primaryLaneID
             let configurations = coordinator.configurations
             coordinator.updateCaptionDisplayMode(.translationOnly)
@@ -201,12 +197,12 @@ import Testing
             let lanes = [
                 lane(.appleSpeech, .appleTranslator),
                 lane(.appleSpeech, .appleTranslationRealtime),
-                lane(.parakeetEOU320, .appleTranslator),
+                lane(.cohereTranscribe2Nano, .appleTranslator),
             ]
             #expect(RealtimePipelineCoordinator.distinctRecognitionModelIDs(in: lanes) == [
                 RecognitionModelDescriptor.appleSpeech.id,
                 RecognitionModelStore.selectableDescriptor(
-                    forModelID: RecognitionModelDescriptor.parakeetEOU320.id
+                    forModelID: RecognitionModelDescriptor.cohereTranscribe2Nano.id
                 ).id,
             ])
         }
@@ -399,7 +395,7 @@ import Testing
         @Test("Preserves model EOU boundaries in captions and History")
         func preservesModelEOUBoundaries() {
             let runtime = makeRuntime(
-                lane(.parakeetEOU320, .transcriptionOnly),
+                lane(.cohereTranscribe2Nano, .transcriptionOnly),
                 displayMode: { .sourceOnly },
                 elapsed: 12
             )
@@ -439,12 +435,12 @@ import Testing
                 translationProvider: .appleTranslator
             )
             #expect(blocker([]) == .missingLane)
-            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], pressure: .warning) == nil)
-            #expect(blocker([lane(.parakeetEOU320, .appleTranslator)], pressure: .critical) == .memoryPressure)
+            #expect(blocker([lane(.cohereTranscribe2Nano, .appleTranslator)], pressure: .warning) == nil)
+            #expect(blocker([lane(.cohereTranscribe2Nano, .appleTranslator)], pressure: .critical) == .memoryPressure)
             #expect(blocker([appleLane], pressure: .critical) == nil)
             #expect(blocker([lane(.geminiTranscribeLive, .appleTranslator)], pressure: .critical) == nil)
             #expect(
-                blocker([lane(.confuciusR2T2, .geminiLiveTranslate)], pressure: .critical) == nil
+                blocker([lane(.cohereTranscribe2Nano, .geminiLiveTranslate)], pressure: .critical) == nil
             )
             #expect(blocker([appleLane, appleLane]) == .duplicateLane)
             #expect(blocker([unsupportedLane]) == .unsupportedRecognitionModel("unsupported-model"))
@@ -497,56 +493,24 @@ import Testing
             #expect(blocker(lanes, imported: true) == nil)
         }
 
-        @Test("Maps local model limits to start blockers")
-        func mapsLocalModelLimitsToStartBlockers() {
-            #expect(blocker(nemotronAndParakeet, memory: 16 * gib) == .tooManyLocalRecognitionModels)
-            #expect(blocker(nemotronAndParakeet, memory: 24 * gib) == nil)
-            #expect(blocker(nemotronAndParakeet, memory: 32 * gib) == nil)
-        }
-
-        @Test("Limits distinct FluidAudio models on sixteen gigabyte Macs")
-        func limitsDistinctFluidAudioModels() {
-            #expect(throws: RealtimePipelineError.tooManyLocalRecognitionModels) {
-                try RealtimePipelineCoordinator.validated(
-                    nemotronAndParakeet,
-                    physicalMemory: 16 * gib
-                )
-            }
-        }
-
         @Test("Allows MOSS beside one FluidAudio model on sixteen gigabyte Macs")
         func allowsMOSSBesideOneFluidAudioModel() throws {
             #expect(try RealtimePipelineCoordinator.validated(
-                mossAndParakeet,
+                mossAndCohere,
                 physicalMemory: 16 * gib
-            ) == mossAndParakeet)
+            ) == mossAndCohere)
         }
 
         @Test("Serializes MOSS after FluidAudio on low-memory Macs")
         func serializesMOSSAfterFluidAudioOnLowMemory() {
             #expect(RealtimeSessionStore.shouldSerializeMOSS(
-                configurations: mossAndParakeet,
+                configurations: mossAndCohere,
                 physicalMemory: 16 * gib
             ))
             #expect(!RealtimeSessionStore.shouldSerializeMOSS(
-                configurations: mossAndParakeet,
+                configurations: mossAndCohere,
                 physicalMemory: 24 * gib
             ))
-        }
-
-        @Test("Scales FluidAudio limits with physical memory")
-        func scalesFluidAudioLimitsWithPhysicalMemory() throws {
-            let lanes = nemotronAndParakeet + [lane(.nemotronStreaming560, .appleTranslator)]
-            #expect(throws: RealtimePipelineError.tooManyLocalRecognitionModels) {
-                try RealtimePipelineCoordinator.validated(
-                    lanes,
-                    physicalMemory: 24 * gib
-                )
-            }
-            #expect(try RealtimePipelineCoordinator.validated(
-                lanes,
-                physicalMemory: 32 * gib
-            ) == lanes)
         }
 
         @Test("Persists lane order and primary lane")
@@ -574,7 +538,7 @@ import Testing
                     ],
                     [
                         "id": retainedLaneID.uuidString,
-                        "recognitionModelID": RecognitionModelDescriptor.nemotronStreaming1120.id,
+                        "recognitionModelID": RecognitionModelDescriptor.cohereTranscribe2Nano.id,
                         "translationProvider": RealtimeTranslationProvider.appleTranslationRealtime.rawValue,
                     ],
                 ]

@@ -114,7 +114,7 @@
 
             do {
                 for configuration in distinctNodeConfigurations(in: uniqueConfigurations)
-                    where configuration.recognitionNodeID != RecognitionModelDescriptor.mossTranscribeDiarize.id
+                    where !configuration.recognitionModel.isOfflineOnly
                 {
                     try await startRecognitionNode(for: configuration, sessionID: sessionID)
                 }
@@ -142,10 +142,7 @@
             for runtime in laneRuntimes.values {
                 runtime.markListening()
             }
-            if let importedAudioURL,
-               hasMOSS,
-               !serializesMOSS
-            {
+            if let importedAudioURL, !serializesMOSS, hasMOSS {
                 startMOSSRecognition(url: importedAudioURL, sessionID: sessionID)
             }
             publishSnapshots()
@@ -166,15 +163,13 @@
 
             var createdRecognitionNode = false
             let nodeID = configuration.recognitionNodeID
-            if isRunning {
-                if recognitionNodes[nodeID] == nil {
-                    pendingLaneConfigurations.append(configuration)
-                    defer { pendingLaneConfigurations.removeAll { $0.id == configuration.id } }
-                    createdRecognitionNode = try await startRecognitionNode(
-                        for: configuration,
-                        sessionID: activeSessionID
-                    )
-                }
+            if isRunning, recognitionNodes[nodeID] == nil {
+                pendingLaneConfigurations.append(configuration)
+                defer { pendingLaneConfigurations.removeAll { $0.id == configuration.id } }
+                createdRecognitionNode = try await startRecognitionNode(
+                    for: configuration,
+                    sessionID: activeSessionID
+                )
             }
 
             let activationOffset = audioFanout.currentAudioOffset

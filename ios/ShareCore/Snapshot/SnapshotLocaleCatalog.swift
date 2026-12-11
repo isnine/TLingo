@@ -256,8 +256,8 @@ public enum SnapshotLocaleCatalog {
         let firstProvider = locale == "ms" ? realtime : RealtimeTranslationProvider.appleTranslator.rawValue
         let expectedLanes = [
             (RecognitionModelDescriptor.appleSpeech.id, firstProvider),
-            (RecognitionModelDescriptor.nemotronStreaming1120.id, realtime),
-            (RecognitionModelDescriptor.nemotronStreaming560.id, realtime),
+            ("nemotron-streaming-1120ms", realtime),
+            ("nemotron-streaming-560ms", realtime),
         ]
         let actualLanes = scenes.realtimeLanes.map { ($0.recognitionModelID, $0.translationProviderID) }
         guard actualLanes.elementsEqual(expectedLanes, by: { $0.0 == $1.0 && $0.1 == $1.1 }),

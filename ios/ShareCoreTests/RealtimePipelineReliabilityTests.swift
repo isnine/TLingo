@@ -51,7 +51,7 @@ import Testing
         @MainActor
         @Test("New structured lane ignores recognition before activation")
         func newStructuredLaneIgnoresEarlierRecognition() {
-            let runtime = makeRuntime(.parakeetEOU320)
+            let runtime = makeRuntime(.cohereTranscribe2Nano)
             let earlier = segment("Earlier.", 0, 5)
             let active = segment("Active.", 10, 15)
 
@@ -82,7 +82,7 @@ import Testing
         @Test("Matches translated History metadata by source text")
         func matchesTranslatedHistoryMetadataBySourceText() async {
             let runtime = makeRuntime(
-                .parakeetEOU320,
+                .cohereTranscribe2Nano,
                 .appleTranslator,
                 startedOffset: 0,
                 displayMode: .bilingual,

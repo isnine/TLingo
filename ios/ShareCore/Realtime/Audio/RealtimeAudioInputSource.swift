@@ -61,7 +61,7 @@ public enum RealtimeAudioInputSource: String, CaseIterable, Identifiable {
         switch self {
         #if os(iOS)
             case .iphoneAudio:
-                return [.appleTranslator, .transcriptionOnly]
+                return [.appleTranslator, .transcriptionOnly, .geminiLiveTranslate]
         #endif
         default:
             return RealtimeTranslationProvider.availableCases

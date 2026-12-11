@@ -116,13 +116,6 @@
             #expect(!feed(0.1))
         }
 
-        @Test("Maps TLingo Chinese locale identifiers to Nemotron prompts")
-        func mapsNemotronLanguageCodes() {
-            for (code, expected) in [("zh-Hans", "zh-CN"), ("zh-Hant", "zh-TW"), ("ja", "ja")] {
-                #expect(RealtimeFluidAudioLanguageMapper.nemotronLanguageCode(code) == expected, "\(code)")
-            }
-        }
-
         @Test("EOU commit cannot be submitted twice")
         func eouCommitCannotBeSubmittedTwice() {
             var state = RealtimeStreamingTranscriptState()
@@ -170,12 +163,7 @@
             )
             let fixtureURL = URL(fileURLWithPath: fixturePath)
             let models: [RecognitionModelDescriptor] = [
-                .parakeetEOU320,
-                .parakeetEOU1280,
-                .nemotronStreaming560,
-                .nemotronStreaming1120,
-                .nemotronStreaming2240,
-                .nemotronMultilingual2240,
+                .cohereTranscribe2Nano,
             ]
             let outputDirectory = Self.buildDirectory.appendingPathComponent(
                 "realtime-benchmarks/20260710-2234",
@@ -216,13 +204,13 @@
             .enabled(if: ProcessInfo.processInfo.environment["RUN_REALTIME_10_MIN_BENCHMARK"] == "1")
         )
         func runsThreeLanesForTenMinutes() async throws {
-            for model: RecognitionModelDescriptor in [.parakeetEOU320, .nemotronStreaming1120] {
+            for model: RecognitionModelDescriptor in [.cohereTranscribe2Nano] {
                 try #require(await RecognitionModelStore.shared.isModelCached(model), "\(model.title) is not cached.")
             }
             let lanes: [(RecognitionModelDescriptor, RealtimeTranslationProvider)] = [
-                (.parakeetEOU320, .appleTranslator),
-                (.parakeetEOU320, .appleTranslationRealtime),
-                (.nemotronStreaming1120, .appleTranslator),
+                (.appleSpeech, .appleTranslator),
+                (.appleSpeech, .appleTranslationRealtime),
+                (.cohereTranscribe2Nano, .appleTranslator),
             ]
             let configurations = lanes.map { model, provider in
                 RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: provider)

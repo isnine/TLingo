@@ -23,6 +23,7 @@ struct SettingsView: View {
         case models
         case actions
         case readingStyle
+        case customWords
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -111,6 +112,8 @@ struct SettingsView: View {
                     ActionsView(configurationStore: configStore, embedsInNavigationStack: false)
                 case .readingStyle:
                     ResultReadingStyleView(embedsInNavigationStack: false)
+                case .customWords:
+                    CustomWordsView()
                 }
             }
             #if os(iOS)
@@ -230,6 +233,11 @@ struct SettingsView: View {
             } label: {
                 settingsLabel("Voice", systemImage: "waveform")
             }
+
+            navigationRow(value: .customWords) {
+                settingsLabel("Custom Words", systemImage: "character.book.closed")
+            }
+            .accessibilityIdentifier("settings_custom_words_row")
 
             #if os(iOS)
                 actionRow {

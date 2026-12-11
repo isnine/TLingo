@@ -27,7 +27,7 @@ extension RealtimeSessionStore {
         case .auto:
             return RecognitionModelStore.selectableDescriptor(
                 forModelID: preferences.realtimeRecognitionModelID
-            ) == .nemotronMultilingual2240
+            ) == .cohereTranscribe2Nano
                 ? Locale(identifier: "und")
                 : Locale(identifier: "en-US")
         default:
@@ -89,6 +89,13 @@ extension RealtimeSessionStore {
                 """,
                 stage: "broadcast"
             )
+            if !preferences.realtimeTranslationProvider.streamsSpeechTranslation,
+               preferences.realtimeRecognitionModelID == RecognitionModelDescriptor.geminiTranscribeLive.id,
+               !StoreManager.shared.isPremium
+            {
+                handleStartFailure(RealtimeGeminiLiveError.premiumRequired)
+                return
+            }
             // Runs first so a missing language pack surfaces as the alert that offers the download.
             do {
                 try await ensureAppleTranslateLanguagesInstalledIfNeeded()
@@ -100,7 +107,8 @@ extension RealtimeSessionStore {
             if let failure = await RealtimeIPhoneAudioPreflight.evaluate(
                 sourceLanguage: preferences.realtimeSourceLanguage,
                 targetLanguage: preferences.realtimeTargetLanguage,
-                requiresTranslation: preferences.realtimeTranslationProvider.performsTranslation
+                requiresTranslation: preferences.realtimeTranslationProvider.usesAppleTextTranslation,
+                requiresSpeechRecognition: RealtimeIPhoneAudioPreflight.requiresSpeechRecognition(preferences: preferences)
             ) {
                 logRealtime("preflightFailed error=\(Self.describe(failure))", stage: "broadcast")
                 handleStartFailure(failure)
@@ -249,6 +257,7 @@ extension RealtimeSessionStore {
             )
             if !usesHostRecognitionRelay {
                 assignIfChanged(&sourceText, state.sourceText)
+                assignIfChanged(&latency, state.latency)
             }
             if transcriptChanged {
                 lastAppliedBroadcastSourceSegments = state.sourceSegments
@@ -311,6 +320,8 @@ extension RealtimeSessionStore {
         }
 
         func hostRelayRecognitionModel() async -> RecognitionModelDescriptor? {
+            // Gemini Live runs in the extension, which relays nothing.
+            guard !preferences.realtimeTranslationProvider.streamsSpeechTranslation else { return nil }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
             guard model.runtime == .fluidAudio else { return nil }
             guard await RecognitionModelStore.shared.isModelCached(model) else {
@@ -521,7 +532,7 @@ extension RealtimeSessionStore {
                     return transcriber.sampleRate
                 case .fluidAudio:
                     #if arch(arm64) && canImport(FluidAudio)
-                        if let progress = await RealtimeFluidAudioEngineCache.shared.loadProgress(for: model) {
+                        if let progress = await CohereTranscribeService.shared.loadProgress() {
                             recognitionModelLoad = progress
                         }
                         defer { recognitionModelLoad = nil }
@@ -542,7 +553,7 @@ extension RealtimeSessionStore {
                     activeRecognizer.set(recognizer)
                     startGeminiTranscribeIdleWatch()
                     return recognizer.sampleRate
-                case .coreML, .mossOffline, .mlxStreaming, .onnx:
+                case .coreML, .mossOffline, .onnx:
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 }
             }
@@ -836,6 +847,9 @@ extension RealtimeSessionStore {
             sourceText = recognizedSourceText
         }
         updateTranslationSources()
+        #if os(iOS)
+            latency.noteRecognition(result, capturedAudioDuration: activeRecognizer.appendedAudioDuration)
+        #endif
         let recognitionTimings = result.snapshot.map(Self.recognitionTimings(in:)) ?? []
         recognitionAudioPosition = max(
             recognitionAudioPosition,
@@ -1163,7 +1177,9 @@ extension RealtimeSessionStore {
     func currentRealtimeHistorySession() -> RealtimeHistorySession? {
         #if os(iOS)
             if inputSource == .iphoneAudio, !usesHostRecognitionRelay {
-                guard [.appleTranslator, .transcriptionOnly].contains(preferences.realtimeTranslationProvider) else {
+                guard [.appleTranslator, .transcriptionOnly, .geminiLiveTranslate]
+                    .contains(preferences.realtimeTranslationProvider)
+                else {
                     return nil
                 }
                 var session = latestBroadcastRealtimeHistorySession

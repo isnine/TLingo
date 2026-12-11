@@ -31,8 +31,13 @@
             var paragraphGap: CGFloat
             /// Single-language captions flow into paragraphs instead of one line per segment.
             var flowsIntoParagraphs: Bool
-            /// Short content sits mid-viewport and grows both ways until it fills, then follows the bottom.
-            var centersShortContent = false
+
+            /// Side by side, both columns share one size so a paragraph wraps to similar heights.
+            mutating func flowIntoColumns() {
+                flowsIntoParagraphs = true
+                translationFont = sourceFont
+                translationLineSpacing = sourceLineSpacing
+            }
 
             /// The default appearance follows Apple Podcasts transcripts: New York serif, about 1.2x line height.
             /// CJK text falls back to the system cascade (PingFang).
@@ -508,11 +513,10 @@
                 let obscured = effectiveObscuredInsets
                 let viewport = bounds.height - obscured.top - obscured.bottom
                 let alignmentGap = max(0, viewport - height - bottomSlack)
-                let topGap = style?.centersShortContent == true ? (alignmentGap / 2).rounded() : alignmentGap
                 let insets = UIEdgeInsets(
-                    top: obscured.top + topGap,
+                    top: obscured.top + alignmentGap,
                     left: 0,
-                    bottom: obscured.bottom + bottomSlack + alignmentGap - topGap,
+                    bottom: obscured.bottom + bottomSlack,
                     right: 0
                 )
                 if contentInset != insets {

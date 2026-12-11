@@ -132,14 +132,14 @@
                 translation: "季度评审将在五分钟后开始。"
             ),
             makeSnapshot(
-                modelID: RecognitionModelDescriptor.nemotronStreaming1120.id,
+                modelID: RecognitionModelDescriptor.cohereTranscribe2Nano.id,
                 provider: .appleTranslationRealtime,
                 phase: .translating,
                 source: "Please open the latest revenue forecast.",
                 translation: "请打开最新的收入预测。"
             ),
             makeSnapshot(
-                modelID: RecognitionModelDescriptor.parakeetEOU320.id,
+                modelID: RecognitionModelDescriptor.geminiTranscribeLive.id,
                 provider: .appleTranslationRealtime,
                 phase: .listening,
                 source: "We should compare both recognition streams.",

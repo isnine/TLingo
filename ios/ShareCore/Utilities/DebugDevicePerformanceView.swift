@@ -56,7 +56,8 @@
                     report.historyAudio = try await Self.runHistoryAudio(bucketCount: bucketCount)
                 case "realtime", "realtime-lifecycle":
                     #if arch(arm64) && canImport(FluidAudio)
-                        let model = value(after: "-TLingoDebugRealtimeModel") ?? "nemotron-streaming-1120ms"
+                        let model = value(after: "-TLingoDebugRealtimeModel")
+                            ?? RecognitionModelDescriptor.cohereTranscribe2Nano.id
                         let seconds = min(3600, max(1, value(after: "-TLingoDebugAudioSeconds").flatMap(Int.init) ?? 60))
                         let allowsDownload = arguments.contains("-TLingoDebugAllowModelDownload")
                         let worker = Task.detached(priority: .userInitiated) { () async throws

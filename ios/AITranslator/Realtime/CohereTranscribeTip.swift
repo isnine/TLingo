@@ -3,18 +3,18 @@
     import SwiftUI
     import TipKit
 
-    /// Suggests the on-device English model when realtime captions English with another model.
-    struct ParakeetUnifiedTip: Tip {
+    /// Suggests the on-device Cohere Transcribe 2 Nano model when realtime uses another local recognizer.
+    struct CohereTranscribeTip: Tip {
         @Parameter static var isEligible: Bool = false
 
         static let chooseModelActionID = "chooseModel"
 
         var title: Text {
-            Text("Try \(RecognitionModelDescriptor.parakeetUnified.title)")
+            Text("Try \(RecognitionModelDescriptor.cohereTranscribe2Nano.title)")
         }
 
         var message: Text? {
-            Text("More accurate English captions with punctuation, recognized on this device.")
+            Text("More accurate captions with punctuation, recognized on this device.")
         }
 
         var image: Image? {
@@ -30,7 +30,7 @@
         }
 
         static func updateEligibility(source: SourceLanguageOption, modelID: String, usesCloudModel: Bool) {
-            let model = RecognitionModelDescriptor.parakeetUnified
+            let model = RecognitionModelDescriptor.cohereTranscribe2Nano
             isEligible = !usesCloudModel
                 && source != .auto
                 && model.supports(sourceLanguage: source)

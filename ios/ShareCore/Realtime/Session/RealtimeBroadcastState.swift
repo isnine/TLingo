@@ -35,6 +35,7 @@
         /// Set by the host when it recognizes relayed audio itself; the extension's local
         /// pipeline never sets it, so it reads false once the extension falls back.
         public var usesHostRecognition: Bool
+        public var latency: RealtimeLatency
         public var realtimeHistorySession: RealtimeHistorySession?
 
         public init(
@@ -54,6 +55,7 @@
             stopRequested: Bool = false,
             isRecognitionReady: Bool = false,
             usesHostRecognition: Bool = false,
+            latency: RealtimeLatency = RealtimeLatency(),
             realtimeHistorySession: RealtimeHistorySession? = nil
         ) {
             self.sessionID = sessionID
@@ -72,6 +74,7 @@
             self.stopRequested = stopRequested
             self.isRecognitionReady = isRecognitionReady
             self.usesHostRecognition = usesHostRecognition
+            self.latency = latency
             self.realtimeHistorySession = realtimeHistorySession
         }
 
@@ -92,6 +95,7 @@
             case stopRequested
             case isRecognitionReady
             case usesHostRecognition
+            case latency
             case realtimeHistorySession
         }
 
@@ -113,6 +117,7 @@
             stopRequested = try container.decodeIfPresent(Bool.self, forKey: .stopRequested) ?? false
             isRecognitionReady = try container.decodeIfPresent(Bool.self, forKey: .isRecognitionReady) ?? false
             usesHostRecognition = try container.decodeIfPresent(Bool.self, forKey: .usesHostRecognition) ?? false
+            latency = try container.decodeIfPresent(RealtimeLatency.self, forKey: .latency) ?? RealtimeLatency()
             realtimeHistorySession = try container.decodeIfPresent(
                 RealtimeHistorySession.self,
                 forKey: .realtimeHistorySession

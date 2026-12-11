@@ -23,110 +23,6 @@
         let pendingChunkCount: Int
     }
 
-    enum RealtimeFluidAudioLanguageMapper {
-        static func nemotronLanguageCode(_ identifier: String) -> String {
-            switch identifier.lowercased() {
-            case "zh-hans":
-                return "zh-CN"
-            case "zh-hant":
-                return "zh-TW"
-            default:
-                return identifier
-            }
-        }
-    }
-
-    enum RealtimeFluidAudioStreamingEngine: Sendable {
-        case eou(StreamingEouAsrManager)
-        case standard(any StreamingAsrManager)
-        case multilingual(StreamingNemotronMultilingualAsrManager)
-
-        func setPartialTranscriptCallback(_ callback: @escaping @Sendable (String) -> Void) async {
-            switch self {
-            case let .eou(manager):
-                await manager.setPartialTranscriptCallback(callback)
-            case let .standard(manager):
-                await manager.setPartialTranscriptCallback(callback)
-            case let .multilingual(manager):
-                await manager.setPartialCallback(callback)
-            }
-        }
-
-        func process(_ buffer: AVAudioPCMBuffer) async throws {
-            switch self {
-            case let .eou(manager):
-                try await manager.appendAudio(buffer)
-                try await manager.processBufferedAudio()
-            case let .standard(manager):
-                try await manager.appendAudio(buffer)
-                try await manager.processBufferedAudio()
-            case let .multilingual(manager):
-                _ = try await manager.process(audioBuffer: buffer)
-            }
-        }
-
-        func finish() async throws -> String {
-            switch self {
-            case let .eou(manager):
-                return try await manager.finish()
-            case let .standard(manager):
-                return try await manager.finish()
-            case let .multilingual(manager):
-                return try await manager.finish()
-            }
-        }
-
-        func reset() async throws {
-            switch self {
-            case let .eou(manager):
-                try await manager.reset()
-            case let .standard(manager):
-                try await manager.reset()
-            case let .multilingual(manager):
-                await manager.reset()
-            }
-        }
-    }
-
-    /// Detects speaker pauses from processed audio energy. Levels are relative to recent speech so
-    /// quiet microphones and loud media both work without a fixed threshold.
-    struct RealtimeSpeechPauseDetector {
-        static let minimumPauseDuration: TimeInterval = 0.6
-        private static let silenceFloorRMS: Float = 0.002
-        private static let relativeSilenceRatio: Float = 0.2
-        private static let speechLevelHalfLife: TimeInterval = 3
-
-        private var speechLevel: Float = 0
-        private var silenceStartOffset: TimeInterval?
-        private var hasReportedCurrentPause = false
-
-        /// Returns true once per silence run, after the run outlasts both the minimum pause and the
-        /// model's decode latency so words spoken before the pause have been emitted.
-        mutating func process(
-            rms: Float,
-            startOffset: TimeInterval,
-            endOffset: TimeInterval,
-            decodeLatency: TimeInterval
-        ) -> Bool {
-            let decay = Float(pow(0.5, max(0, endOffset - startOffset) / Self.speechLevelHalfLife))
-            speechLevel = max(rms, speechLevel * decay)
-            guard rms < max(Self.silenceFloorRMS, speechLevel * Self.relativeSilenceRatio) else {
-                silenceStartOffset = nil
-                hasReportedCurrentPause = false
-                return false
-            }
-            let silenceStart = silenceStartOffset ?? startOffset
-            silenceStartOffset = silenceStart
-            guard !hasReportedCurrentPause,
-                  endOffset - silenceStart >= max(Self.minimumPauseDuration, decodeLatency)
-            else {
-                return false
-            }
-            hasReportedCurrentPause = true
-            return true
-        }
-    }
-
     struct RealtimeStreamingTranscriptState {
         // Pauses are the primary boundary; these word-count fallbacks only cover continuous speech.
         private static let minimumBoundaryWordCount = 20
@@ -260,6 +156,23 @@
             return !completedSegments.isEmpty || previousPendingText != pendingText
         }
 
+        /// Replaces only the unfinished pending caption during pseudo-streaming drafts, without
+        /// committing incomplete sentences that a later re-transcription may revise.
+        @discardableResult
+        mutating func updatePendingDraft(_ text: String, audioOffset: TimeInterval) -> Bool {
+            let normalized = Self.normalized(text)
+            guard !normalized.isEmpty, normalized != pendingText else { return false }
+            pendingSegment = RealtimeRecognitionSegment(
+                id: pendingSegment?.id ?? UUID(),
+                alreadyNormalizedText: normalized,
+                startOffset: pendingSegment?.startOffset ?? currentSegmentStartOffset,
+                endOffset: max(currentSegmentStartOffset, audioOffset),
+                speakerID: pendingSegment?.speakerID,
+                boundaryReason: .stableWindow
+            )
+            return true
+        }
+
         func makeSnapshot(
             audioOffset: TimeInterval? = nil,
             tokenTimings: [RealtimeRecognitionTokenTiming] = [],
@@ -374,6 +287,13 @@
                         .trimmingCharacters(in: .whitespaces)
                 }
             }
+            if let anchorTail = punctuationInsensitiveTail(
+                from: normalized,
+                committedNormalizedPrefix: committedNormalizedPrefix,
+                committedInGeneration: committedInGeneration
+            ) {
+                return anchorTail
+            }
             let committedWords = committedNormalizedPrefix.split(whereSeparator: \.isWhitespace)
             let words = normalized.split(whereSeparator: \.isWhitespace)
             if words.count > 1, committedWords.count > 1 {
@@ -448,24 +368,117 @@
         }
     }
 
+    private extension RealtimeStreamingTranscriptState {
+        /// Matches committed text ignoring punctuation and casing drift introduced when pseudo-streaming
+        /// re-transcribes a growing window (e.g. `"Hello everyone."` -> `"Hello, everyone. Today..."`).
+        static func punctuationInsensitiveTail(
+            from normalized: String,
+            committedNormalizedPrefix: String,
+            committedInGeneration: [String]
+        ) -> String? {
+            let haystack = alphanumericElements(in: normalized)
+            guard !haystack.isEmpty else { return nil }
+
+            let fullTarget = alphanumericCharacters(in: committedNormalizedPrefix)
+            if !fullTarget.isEmpty,
+               haystack.count >= fullTarget.count,
+               zip(haystack, fullTarget).allSatisfy({ $0.char == $1 })
+            {
+                return tailSubstring(in: normalized, afterMatchEnd: haystack[fullTarget.count - 1].endIndex)
+            }
+
+            for segmentText in committedInGeneration.reversed() {
+                let target = alphanumericCharacters(in: segmentText)
+                guard target.count >= 4, haystack.count >= target.count else { continue }
+                for start in stride(from: haystack.count - target.count, through: 0, by: -1) {
+                    var matched = true
+                    for offset in 0 ..< target.count where haystack[start + offset].char != target[offset] {
+                        matched = false
+                        break
+                    }
+                    if matched {
+                        return tailSubstring(
+                            in: normalized,
+                            afterMatchEnd: haystack[start + target.count - 1].endIndex
+                        )
+                    }
+                }
+            }
+            return nil
+        }
+
+        static func alphanumericCharacters(in text: String) -> [Character] {
+            text.lowercased().filter { character in
+                character.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
+            }
+        }
+
+        static func alphanumericElements(
+            in text: String
+        ) -> [(endIndex: String.Index, char: Character)] {
+            var elements: [(endIndex: String.Index, char: Character)] = []
+            var index = text.startIndex
+            while index < text.endIndex {
+                let nextIndex = text.index(after: index)
+                let character = text[index]
+                if character.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) }) {
+                    for lowerChar in character.lowercased() {
+                        elements.append((endIndex: nextIndex, char: lowerChar))
+                    }
+                }
+                index = nextIndex
+            }
+            return elements
+        }
+
+        static func tailSubstring(in text: String, afterMatchEnd endIndex: String.Index) -> String {
+            let trailingPunctuation: Set<Character> = [
+                ".", ",", "!", "?", ";", ":", "。", "，", "！", "？", "、", "…", "\"", "'", "”", "’", ")", "]",
+            ]
+            var cursor = endIndex
+            while cursor < text.endIndex {
+                let character = text[cursor]
+                if character.isWhitespace || trailingPunctuation.contains(character) {
+                    cursor = text.index(after: cursor)
+                } else {
+                    break
+                }
+            }
+            return String(text[cursor...])
+        }
+    }
+
     final class RealtimeFluidAudioRecognizer: @unchecked Sendable, RealtimeRecognizer {
         private struct StopResources {
             let processingTask: Task<Void, Never>?
-            let streamingEngine: RealtimeFluidAudioStreamingEngine?
-            let model: RecognitionFluidAudioModel?
+            let loadedModels: CoherePipeline.LoadedModels?
+            let cohereLanguage: CohereAsrConfig.Language?
+            let convertsToTraditionalChinese: Bool
             let sessionID: UUID
         }
 
-        private struct PendingAudioWork {
-            let samples: [Float]
-            let streamingEngine: RealtimeFluidAudioStreamingEngine
-            let endOffset: TimeInterval
+        private enum PendingWork {
+            case commit(
+                action: CoherePseudoStreamingBuffer.Action,
+                models: CoherePipeline.LoadedModels,
+                cohereLanguage: CohereAsrConfig.Language?,
+                convertsToTraditionalChinese: Bool
+            )
+            case draft(
+                samples: [Float],
+                endOffset: TimeInterval,
+                models: CoherePipeline.LoadedModels,
+                cohereLanguage: CohereAsrConfig.Language?,
+                convertsToTraditionalChinese: Bool
+            )
+            case idle
         }
 
         /// Startup replay can deliver up to 15 s at once, so the bound leaves room for
         /// the live audio that keeps arriving while recognition catches up.
         private static let maximumPendingAudioDuration: TimeInterval = 30
         private static let lagReportInterval: TimeInterval = 3
+        private static let maximumEncoderWindowSamples = 35 * CoherePseudoStreamingBuffer.sampleRate
 
         nonisolated static func acceptsPendingAudio(
             pendingSampleCount: Int,
@@ -479,7 +492,7 @@
         weak var delegate: RealtimeFluidAudioRecognizerDelegate?
 
         var sampleRate: Int {
-            16000
+            CoherePseudoStreamingBuffer.sampleRate
         }
 
         private let stateLock = NSLock()
@@ -487,19 +500,20 @@
         private let converter = RealtimePCMBufferConverter(commonFormat: .pcmFormatFloat32)!
 
         private var model: RecognitionFluidAudioModel?
-        private var streamingEngine: RealtimeFluidAudioStreamingEngine?
+        private var loadedModels: CoherePipeline.LoadedModels?
+        private var cohereLanguage: CohereAsrConfig.Language?
+        private var convertsToTraditionalChinese = false
         private var pendingSampleChunks: [[Float]] = []
+        private var pendingHeadOffset = 0
         private var processingTask: Task<Void, Never>?
+        private var pseudoStreamingBuffer = CoherePseudoStreamingBuffer()
         private var transcriptState = RealtimeStreamingTranscriptState()
-        private var pauseDetector = RealtimeSpeechPauseDetector()
         private var totalSampleCount = 0
         private var processedSampleCount = 0
-        private var callbackAudioOffset: TimeInterval = 0
         private var maximumInputRMS: Float = 0
         private var maximumInputAmplitude: Float = 0
         private var partialCallbackCount = 0
         private var lastReportedLagBucket = 0
-        private var engineNeedsReset = false
         private var isPaused = false
         private var isStopping = false
         private var hasReportedRuntimeFailure = false
@@ -524,44 +538,33 @@
             prepareForStart(sessionID: sessionID)
 
             guard case let .fluidAudio(fluidAudioModel) = model.download,
-                  model.runtime == .fluidAudio
+                  model.runtime == .fluidAudio,
+                  fluidAudioModel == .cohereTranscribe2Nano
             else {
                 throw RealtimeRecognizerError.unsupportedModel(model.id)
             }
 
             let waitStartedAt = Date()
-            let engine = try await RealtimeFluidAudioEngineCache.shared.checkOut(model)
-            switch engine {
-            case let .eou(manager):
-                await manager.setEouCallback { [weak self] text in
-                    self?.commitEOU(text, sessionID: sessionID)
-                }
-            case .standard:
-                break
-            case let .multilingual(manager):
-                let languageCode = locale.identifier == "und"
-                    ? "auto"
-                    : RealtimeFluidAudioLanguageMapper.nemotronLanguageCode(locale.identifier)
-                await manager.setLanguage(languageCode)
-            }
-            await engine.setPartialTranscriptCallback { [weak self] text in
-                self?.publishStreamingPartial(text, sessionID: sessionID)
-            }
+            let loaded = try await CohereTranscribeService.shared.loadedModels(includeWordTimestamps: false)
+            let language = CohereTranscribeHelpers.cohereLanguageCode(forLocaleIdentifier: locale.identifier)
+                .flatMap(CohereAsrConfig.Language.init(rawValue:))
+            let traditionalChinese = CohereTranscribeHelpers.isTraditionalChineseLocaleIdentifier(locale.identifier)
+
             let isCurrentSession = stateLock.withLock {
                 guard activeSessionID == sessionID, !isStopping else { return false }
                 self.model = fluidAudioModel
-                streamingEngine = engine
+                loadedModels = loaded
+                cohereLanguage = language
+                convertsToTraditionalChinese = traditionalChinese
                 return true
             }
             guard isCurrentSession else {
-                // stop() ran while the engine was loading and found nothing to check in.
-                await RealtimeFluidAudioEngineCache.shared.checkIn(engine, model: fluidAudioModel)
                 throw CancellationError()
             }
             RealtimeLog.log(
-                "fluid",
+                "cohere",
                 """
-                model ready model=\(fluidAudioModel.rawValue) locale=\(locale.identifier) \
+                pseudo-stream ready model=\(fluidAudioModel.rawValue) locale=\(locale.identifier) \
                 waitMs=\(Int(Date().timeIntervalSince(waitStartedAt) * 1000))
                 """
             )
@@ -590,7 +593,7 @@
             }
             let rms = Float(sqrt(squareSum / Double(audioSamples.count)))
             stateLock.lock()
-            guard !isPaused, !isStopping, streamingEngine != nil else {
+            guard !isPaused, !isStopping, loadedModels != nil else {
                 stateLock.unlock()
                 return
             }
@@ -605,7 +608,7 @@
                 let sessionID = activeSessionID
                 stateLock.unlock()
                 RealtimeLog.warn(
-                    "fluid",
+                    "cohere",
                     "audio backlog exceeded pendingSeconds=\(Double(pendingSampleCount) / Double(sampleRate)) recognizer paused"
                 )
                 reportRuntimeFailure(RealtimeRecognizerError.audioBacklogExceeded, sessionID: sessionID)
@@ -617,9 +620,8 @@
             let lagBucket = Int(lagSeconds / Self.lagReportInterval)
             if lagBucket > lastReportedLagBucket || (lagBucket == 0 && lastReportedLagBucket > 0) {
                 lastReportedLagBucket = lagBucket
-                // Recognition falling behind delays captions and can end in a backlog failure.
                 RealtimeLog.warn(
-                    "fluid",
+                    "cohere",
                     "processing lag \(String(format: "%.1f", lagSeconds))s chunks=\(pendingSampleChunks.count)"
                 )
             }
@@ -646,8 +648,9 @@
                 isPaused = true
                 return StopResources(
                     processingTask: processingTask,
-                    streamingEngine: streamingEngine,
-                    model: model,
+                    loadedModels: loadedModels,
+                    cohereLanguage: cohereLanguage,
+                    convertsToTraditionalChinese: convertsToTraditionalChinese,
                     sessionID: activeSessionID
                 )
             }
@@ -656,25 +659,48 @@
 
             var finalTextLength = 0
             do {
-                if let engine = resources.streamingEngine {
-                    let finalText = try await engine.finish()
-                    finalTextLength = finalText.count
-                    let endOffset = stateLock.withLock {
-                        Double(processedSampleCount) / Double(sampleRate)
+                if let models = resources.loadedModels {
+                    while let action = stateLock.withLock({ nextPendingCommitLocked() }) {
+                        if case let .commit(samples, endOffset, reason) = action {
+                            let text = try await transcribeWindow(
+                                samples: samples,
+                                models: models,
+                                language: resources.cohereLanguage,
+                                convertsToTraditionalChinese: resources.convertsToTraditionalChinese
+                            )
+                            stateLock.withLock {
+                                _ = transcriptState.commit(text, boundaryReason: reason, audioOffset: endOffset)
+                                transcriptState.beginEngineGeneration()
+                            }
+                            publishCurrentSnapshot(sessionID: resources.sessionID)
+                        }
                     }
-                    _ = stateLock.withLock {
-                        transcriptState.commit(
-                            finalText,
-                            boundaryReason: .terminal,
-                            audioOffset: endOffset
+
+                    let finalAction = stateLock.withLock { pseudoStreamingBuffer.finish() }
+                    if case let .commit(samples, endOffset, reason) = finalAction {
+                        let finalText = try await transcribeWindow(
+                            samples: samples,
+                            models: models,
+                            language: resources.cohereLanguage,
+                            convertsToTraditionalChinese: resources.convertsToTraditionalChinese
                         )
+                        finalTextLength = finalText.count
+                        _ = stateLock.withLock {
+                            transcriptState.commit(
+                                finalText,
+                                boundaryReason: reason,
+                                audioOffset: endOffset
+                            )
+                        }
+                    } else {
+                        let endOffset = stateLock.withLock {
+                            Double(processedSampleCount) / Double(sampleRate)
+                        }
+                        _ = stateLock.withLock {
+                            transcriptState.commit(nil, boundaryReason: .terminal, audioOffset: endOffset)
+                        }
                     }
                     publishCurrentSnapshot(isTerminal: true, sessionID: resources.sessionID)
-                    try await engine.reset()
-                    let hasFailed = stateLock.withLock { hasReportedRuntimeFailure }
-                    if let model = resources.model, !hasFailed {
-                        await RealtimeFluidAudioEngineCache.shared.checkIn(engine, model: model)
-                    }
                 }
             } catch {
                 reportRuntimeFailure(error, sessionID: resources.sessionID)
@@ -686,7 +712,7 @@
             }
             if finalDiagnostics.inputAudioOffset > 0 {
                 RealtimeLog.log(
-                    "fluid",
+                    "cohere",
                     """
                     stopped model=\(signal.0) inputSeconds=\(finalDiagnostics.inputAudioOffset) \
                     processedSeconds=\(finalDiagnostics.processedAudioOffset) \
@@ -698,7 +724,7 @@
             stateLock.withLock {
                 isStopping = true
                 model = nil
-                streamingEngine = nil
+                loadedModels = nil
                 resetSessionStateLocked(sessionID: UUID())
             }
         }
@@ -717,17 +743,16 @@
         func resetSessionStateLocked(sessionID: UUID) {
             isPaused = false
             pendingSampleChunks.removeAll()
+            pendingHeadOffset = 0
             processingTask = nil
+            pseudoStreamingBuffer = CoherePseudoStreamingBuffer()
             transcriptState.reset()
-            pauseDetector = RealtimeSpeechPauseDetector()
             totalSampleCount = 0
             processedSampleCount = 0
-            callbackAudioOffset = 0
             maximumInputRMS = 0
             maximumInputAmplitude = 0
             partialCallbackCount = 0
             lastReportedLagBucket = 0
-            engineNeedsReset = false
             activeSessionID = sessionID
         }
 
@@ -741,105 +766,155 @@
                 }
             }
             while !Task.isCancelled {
-                let work = stateLock.withLock { () -> PendingAudioWork? in
-                    guard sessionID == activeSessionID,
-                          !pendingSampleChunks.isEmpty,
-                          let streamingEngine
-                    else {
-                        // Release in the same critical section that saw the empty queue, so a
-                        // concurrent append starts a new task instead of leaving its chunk queued.
+                let work = stateLock.withLock { () -> PendingWork in
+                    guard sessionID == activeSessionID, let models = loadedModels else {
                         if sessionID == activeSessionID {
                             processingTask = nil
                             releasedProcessingTask = true
                         }
-                        return nil
+                        return .idle
                     }
-                    let samples = pendingSampleChunks.removeFirst()
-                    let endOffset = Double(processedSampleCount + samples.count) / Double(sampleRate)
-                    callbackAudioOffset = endOffset
-                    return PendingAudioWork(
-                        samples: samples,
-                        streamingEngine: streamingEngine,
-                        endOffset: endOffset
-                    )
-                }
-                guard let work else { return }
-                guard let buffer = Self.pcmBuffer(from: work.samples) else {
-                    reportRuntimeFailure(
-                        RealtimeRecognizerError.audioBufferAllocationFailed,
-                        sessionID: sessionID
-                    )
-                    return
-                }
-
-                do {
-                    try await work.streamingEngine.process(buffer)
-
-                    let rms = Self.rms(of: work.samples)
-                    let shouldFlushPause = stateLock.withLock { () -> Bool in
-                        let startOffset = Double(processedSampleCount) / Double(sampleRate)
-                        processedSampleCount += work.samples.count
-                        let isPause = pauseDetector.process(
-                            rms: rms,
-                            startOffset: startOffset,
-                            endOffset: work.endOffset,
-                            decodeLatency: model.map(Self.decodeLatency(of:)) ?? 0
+                    if let action = nextPendingCommitLocked() {
+                        return .commit(
+                            action: action,
+                            models: models,
+                            cohereLanguage: cohereLanguage,
+                            convertsToTraditionalChinese: convertsToTraditionalChinese
                         )
-                        return isPause && transcriptState.pendingSegment != nil
                     }
-                    // The last partial can still lack the final word's tokens; finishing flushes them
-                    // before the reset discards the decoder state.
-                    let pauseText = shouldFlushPause ? try await work.streamingEngine.finish() : nil
-                    let shouldReset = stateLock.withLock { () -> Bool in
-                        // Resetting at a pause also restarts the model's word count, which
-                        // count-based trimming cannot track for unspaced CJK hypotheses.
-                        if shouldFlushPause,
-                           transcriptState.commit(pauseText, boundaryReason: .pause, audioOffset: work.endOffset)
-                        {
-                            engineNeedsReset = true
-                        }
-                        return engineNeedsReset
+                    if let draft = pseudoStreamingBuffer.takeDraftIfDue() {
+                        return .draft(
+                            samples: draft.samples,
+                            endOffset: draft.endOffset,
+                            models: models,
+                            cohereLanguage: cohereLanguage,
+                            convertsToTraditionalChinese: convertsToTraditionalChinese
+                        )
                     }
-                    if shouldReset {
-                        RealtimeLog.log("fluid", "engine reset at boundary at=\(String(format: "%.1fs", work.endOffset))")
-                        publishCurrentSnapshot(sessionID: sessionID)
-                        try await work.streamingEngine.reset()
-                        stateLock.withLock {
-                            engineNeedsReset = false
-                            transcriptState.beginEngineGeneration()
-                        }
-                    }
-                } catch {
-                    reportRuntimeFailure(error, sessionID: sessionID)
+                    // Release in the same critical section that saw the empty queue, so a
+                    // concurrent append starts a new task instead of leaving its chunk queued.
+                    processingTask = nil
+                    releasedProcessingTask = true
+                    return .idle
+                }
+
+                switch work {
+                case .idle:
                     return
+                case let .commit(action, models, language, traditionalChinese):
+                    guard case let .commit(samples, endOffset, reason) = action else { continue }
+                    do {
+                        let text = try await transcribeWindow(
+                            samples: samples,
+                            models: models,
+                            language: language,
+                            convertsToTraditionalChinese: traditionalChinese
+                        )
+                        let changed = stateLock.withLock {
+                            guard sessionID == activeSessionID else { return false }
+                            let committed = transcriptState.commit(
+                                text,
+                                boundaryReason: reason,
+                                audioOffset: endOffset
+                            )
+                            transcriptState.beginEngineGeneration()
+                            return committed
+                        }
+                        if changed {
+                            RealtimeLog.log(
+                                "cohere",
+                                """
+                                window commit reason=\(reason.rawValue) \
+                                at=\(String(format: "%.1fs", endOffset)) text=\(RealtimeLog.text(text))
+                                """
+                            )
+                            publishCurrentSnapshot(sessionID: sessionID)
+                        }
+                    } catch {
+                        reportRuntimeFailure(error, sessionID: sessionID)
+                        return
+                    }
+                case let .draft(samples, endOffset, models, language, traditionalChinese):
+                    do {
+                        let text = try await transcribeWindow(
+                            samples: samples,
+                            models: models,
+                            language: language,
+                            convertsToTraditionalChinese: traditionalChinese
+                        )
+                        let changed = stateLock.withLock {
+                            guard sessionID == activeSessionID else { return false }
+                            partialCallbackCount += 1
+                            return transcriptState.updatePendingDraft(text, audioOffset: endOffset)
+                        }
+                        if changed {
+                            publishCurrentSnapshot(sessionID: sessionID)
+                        }
+                    } catch {
+                        reportRuntimeFailure(error, sessionID: sessionID)
+                        return
+                    }
                 }
             }
         }
 
-        func publishStreamingPartial(_ text: String, sessionID: UUID) {
-            let changed = stateLock.withLock {
-                partialCallbackCount += 1
-                return transcriptState.updatePartial(text, audioOffset: callbackAudioOffset)
+        /// Feeds queued audio in 100 ms frames into `pseudoStreamingBuffer` until a commit boundary
+        /// fires or the queue empties. Must be called with `stateLock` held.
+        func nextPendingCommitLocked() -> CoherePseudoStreamingBuffer.Action? {
+            while !pendingSampleChunks.isEmpty {
+                let chunk = pendingSampleChunks[0]
+                let available = chunk.count - pendingHeadOffset
+                if available <= 0 {
+                    pendingSampleChunks.removeFirst()
+                    pendingHeadOffset = 0
+                    continue
+                }
+                let takeCount = min(available, CoherePseudoStreamingBuffer.frameSampleCount)
+                let slice = Array(chunk[pendingHeadOffset ..< (pendingHeadOffset + takeCount)])
+                pendingHeadOffset += takeCount
+                processedSampleCount += takeCount
+                if pendingHeadOffset >= chunk.count {
+                    pendingSampleChunks.removeFirst()
+                    pendingHeadOffset = 0
+                }
+                let actions = pseudoStreamingBuffer.appendSamples(slice)
+                if let commit = actions.first {
+                    return commit
+                }
             }
-            if changed {
-                publishCurrentSnapshot(sessionID: sessionID)
-            }
+            return nil
         }
 
-        func commitEOU(_ text: String, sessionID: UUID) {
-            RealtimeLog.log("fluid", "eou text=\(RealtimeLog.text(text))")
-            let changed = stateLock.withLock { () -> Bool in
-                let committed = transcriptState.commit(
-                    text,
-                    boundaryReason: .modelEOU,
-                    audioOffset: callbackAudioOffset
-                )
-                engineNeedsReset = true
-                return committed
+        func transcribeWindow(
+            samples: [Float],
+            models: CoherePipeline.LoadedModels,
+            language: CohereAsrConfig.Language?,
+            convertsToTraditionalChinese: Bool
+        ) async throws -> String {
+            guard samples.count >= 400 else { return "" }
+            let pipeline = CoherePipeline()
+            let rawText: String
+            if samples.count <= Self.maximumEncoderWindowSamples {
+                rawText = try await pipeline.transcribe(
+                    audio: samples,
+                    models: models,
+                    language: language,
+                    transcriptMode: .clean
+                ).text
+            } else {
+                rawText = try await pipeline.transcribeLong(
+                    audio: samples,
+                    models: models,
+                    language: language,
+                    transcriptMode: .clean,
+                    chunking: language == nil ? .pauseAligned() : .automatic,
+                    skipSilentWindows: true
+                ).text
             }
-            if changed {
-                publishCurrentSnapshot(sessionID: sessionID)
-            }
+            return CohereTranscribeHelpers.normalizeChineseScript(
+                rawText.whitespaceTrimmed,
+                convertsToTraditionalChinese: convertsToTraditionalChinese
+            )
         }
 
         func publishCurrentSnapshot(
@@ -877,7 +952,7 @@
                 return shouldReport
             }
             guard shouldReport else { return }
-            RealtimeLog.warn("fluid", "runtime failure error=\(String(describing: error))")
+            RealtimeLog.warn("cohere", "runtime failure error=\(String(describing: error))")
             delegate?.realtimeFluidAudioRecognizer(self, sessionID: sessionID, didFail: error)
         }
 
@@ -901,45 +976,6 @@
         func rawFloatSamples(from buffer: AVAudioPCMBuffer) -> [Float]? {
             guard let channelData = buffer.floatChannelData else { return nil }
             return Array(UnsafeBufferPointer(start: channelData[0], count: Int(buffer.frameLength)))
-        }
-
-        static func rms(of samples: [Float]) -> Float {
-            guard !samples.isEmpty else { return 0 }
-            let squareSum = samples.reduce(0.0) { $0 + Double($1) * Double($1) }
-            return Float(sqrt(squareSum / Double(samples.count)))
-        }
-
-        /// Audio the engine can hold before emitting words: one model chunk plus a decode margin.
-        static func decodeLatency(of model: RecognitionFluidAudioModel) -> TimeInterval {
-            let chunkDuration: TimeInterval = switch model {
-            case .parakeetEOU320: 0.32
-            case .parakeetEOU1280: 1.28
-            case .nemotronStreaming560: 0.56
-            case .nemotronStreaming1120, .parakeetUnified1120: 1.12
-            case .nemotronStreaming2240, .nemotronMultilingual2240: 2.24
-            }
-            return chunkDuration + 0.2
-        }
-
-        static func pcmBuffer(from samples: [Float]) -> AVAudioPCMBuffer? {
-            let format = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: 16000,
-                channels: 1,
-                interleaved: false
-            )!
-            guard let buffer = AVAudioPCMBuffer(
-                pcmFormat: format,
-                frameCapacity: AVAudioFrameCount(samples.count)
-            ) else {
-                return nil
-            }
-            buffer.frameLength = AVAudioFrameCount(samples.count)
-            samples.withUnsafeBufferPointer { source in
-                guard let baseAddress = source.baseAddress else { return }
-                buffer.floatChannelData?[0].update(from: baseAddress, count: samples.count)
-            }
-            return buffer
         }
     }
 #endif

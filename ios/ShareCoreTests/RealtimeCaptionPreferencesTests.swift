@@ -129,7 +129,10 @@ struct RealtimeCaptionPreferencesTests {
                 let preferences = AppPreferences(defaults: defaults)
                 preferences.setRealtimeCaptionDisplayMode(.translationOnly)
                 let store = RealtimeSessionStore(preferences: preferences)
-                let snapshots = [RecognitionModelDescriptor.appleSpeech.id, RecognitionModelDescriptor.parakeetEOU320.id].map {
+                let snapshots = [
+                    RecognitionModelDescriptor.appleSpeech.id,
+                    RecognitionModelDescriptor.cohereTranscribe2Nano.id,
+                ].map {
                     RealtimeLaneSnapshot(
                         configuration: RealtimeLaneConfiguration(
                             recognitionModelID: $0,

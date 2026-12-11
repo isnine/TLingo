@@ -31,7 +31,7 @@
         @State private var isSourceLanguagePickerPresented = false
         @State private var isTargetLanguagePickerPresented = false
         @State private var controlDockHeight: CGFloat = 0
-        private let parakeetUnifiedTip = ParakeetUnifiedTip()
+        private let cohereTranscribeTip = CohereTranscribeTip()
         @State private var translationPack: TranslationPackState = .ready
         @State private var translationPackDownloadConfiguration: TranslationSession.Configuration?
 
@@ -106,16 +106,6 @@
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     controlDock
-                        // Popover tips do not present from navigation bar items here.
-                        .popoverTip(parakeetUnifiedTip) { action in
-                            guard action.id == ParakeetUnifiedTip.chooseModelActionID else { return }
-                            parakeetUnifiedTip.invalidate(reason: .actionPerformed)
-                            Task {
-                                // A sheet presented while the tip popover is dismissing never appears.
-                                try? await Task.sleep(for: .milliseconds(400))
-                                controlModel.opensRecognitionModels = true
-                            }
-                        }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlDockHeight = $0 }
                 }
                 .background(colors.background.ignoresSafeArea())
@@ -132,14 +122,20 @@
                 .sheet(isPresented: $isSettingsPresented) {
                     settingsSheet
                 }
+                .sheet(isPresented: Binding(
+                    get: { isPaywallPresented && !isSettingsPresented },
+                    set: { isPaywallPresented = $0 }
+                )) {
+                    PaywallView(context: .featureLocked(.realtime))
+                }
                 .onChange(of: controlModel.opensRecognitionModels, initial: true) { _, opens in
                     guard opens else { return }
                     controlModel.opensRecognitionModels = false
                     presentSettings(.recognitionModels)
                 }
                 .onAppear(perform: repairSameLanguageDirection)
-                .task(id: parakeetUnifiedTipKey) {
-                    ParakeetUnifiedTip.updateEligibility(
+                .task(id: cohereTranscribeTipKey) {
+                    CohereTranscribeTip.updateEligibility(
                         source: preferences.realtimeSourceLanguage,
                         modelID: preferences.realtimeRecognitionModelID,
                         usesCloudModel: usesGeminiLive
@@ -371,9 +367,18 @@
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
 
-                if store.isRunning, store.inputSource != .iphoneAudio {
-                    pauseButton
+                HStack(spacing: 0) {
+                    if store.isRunning, !usesGeminiLive {
+                        RealtimeLatencyInfoButton(
+                            latency: store.latency,
+                            performsTranslation: preferences.realtimeTranslationProvider.performsTranslation
+                        )
                         .transition(.scale.combined(with: .opacity))
+                    }
+                    if store.isRunning, store.inputSource != .iphoneAudio {
+                        pauseButton
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
             }
             .padding(.leading, 18)
@@ -870,22 +875,11 @@
             return ZStack {
                 Group {
                     if store.splitsSourceAndTranslationCaptions {
-                        VStack(spacing: 0) {
-                            RealtimeCaptionTextView(
-                                lines: lines.filter { $0.kind == .source },
-                                style: splitCaptionStyle,
-                                bottomAccessoryHeight: 0,
-                                revision: store.captionRevision
-                            )
-                            Divider()
-                                .opacity(lines.isEmpty ? 0 : 1)
-                            RealtimeCaptionTextView(
-                                lines: lines.filter { $0.kind == .translation },
-                                style: splitCaptionStyle,
-                                bottomAccessoryHeight: controlDockHeight,
-                                revision: store.captionRevision
-                            )
-                        }
+                        RealtimeSideBySideCaptionView(
+                            lines: lines,
+                            style: sideBySideCaptionStyle,
+                            bottomAccessoryHeight: controlDockHeight
+                        )
                     } else {
                         RealtimeCaptionTextView(
                             lines: lines,
@@ -896,6 +890,13 @@
                     }
                 }
                 .ignoresSafeArea(.container, edges: .vertical)
+
+                if store.splitsSourceAndTranslationCaptions, !lines.isEmpty {
+                    Rectangle()
+                        .fill(colors.divider)
+                        .frame(width: 1)
+                        .allowsHitTesting(false)
+                }
 
                 if lines.isEmpty {
                     if store.isRunning {
@@ -910,12 +911,23 @@
                             }
                         }
                     } else {
-                        ContentUnavailableView {
-                            Label("Start Realtime Translation", systemImage: "captions.bubble")
-                        } description: {
-                            Text(emptyStateDescription)
-                        } actions: {
-                            emptyStateOptions
+                        VStack(spacing: TLingoSpacing.md) {
+                            ContentUnavailableView {
+                                Label("Start Realtime Translation", systemImage: "captions.bubble")
+                            } description: {
+                                Text(emptyStateDescription)
+                            } actions: {
+                                emptyStateOptions
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+
+                            TipView(cohereTranscribeTip, arrowEdge: .top) { action in
+                                guard action.id == CohereTranscribeTip.chooseModelActionID else { return }
+                                cohereTranscribeTip.invalidate(reason: .actionPerformed)
+                                presentSettings(.recognitionModels)
+                            }
+                            .tipBackground(colors.cardBackground)
+                            .frame(maxWidth: 320)
                         }
                     }
                 }
@@ -934,50 +946,81 @@
         }
 
         private var emptyStateOptions: some View {
-            VStack(spacing: 0) {
-                // A menu-style Picker swallows the next tap after a selection (the play button
-                // ignored its first tap), and its chevron can't match the row below.
-                Menu {
+            VStack(spacing: TLingoSpacing.md) {
+                if RealtimeAudioInputSource.allCases.count > 1 {
                     Picker("Input", selection: inputSourceBinding) {
                         ForEach(RealtimeAudioInputSource.allCases) { source in
                             Text(source.title)
                                 .tag(source)
                         }
                     }
-                } label: {
-                    emptyStateOptionRow("Input", value: store.inputSource.title)
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-                .buttonStyle(.plain)
 
-                Divider()
+                VStack(spacing: 0) {
+                    // Model choice needs download and language checks, so it opens the model list.
+                    if usesGeminiLive {
+                        emptyStateOptionRow("Recognition", value: recognitionModelTitle) {
+                            RecognitionLockedInfoButton()
+                        }
+                    } else {
+                        Button {
+                            presentSettings(.recognitionModels)
+                        } label: {
+                            emptyStateOptionRow("Recognition", value: recognitionModelTitle) {
+                                emptyStateChevron
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
 
-                // Model choice needs download and language checks, so it opens the model list.
-                Button {
-                    presentSettings(.recognitionModels)
-                } label: {
-                    emptyStateOptionRow("Speech Recognition", value: recognitionModelTitle)
+                    Divider()
+
+                    // A menu-style Picker swallows the next tap after a selection (the play button
+                    // ignored its first tap), and its chevron can't match the row above.
+                    Menu {
+                        Picker("Translator", selection: translationProviderBinding) {
+                            ForEach(store.inputSource.supportedTranslationProviders) { provider in
+                                Text(provider.title)
+                                    .tag(provider)
+                            }
+                        }
+                    } label: {
+                        emptyStateOptionRow("Translator", value: preferences.realtimeTranslationProvider.title) {
+                            emptyStateChevron
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, TLingoSpacing.md)
+                .background(
+                    RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                        .fill(colors.cardBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
+                                .stroke(colors.divider, lineWidth: 1)
+                        )
+                )
             }
-            .padding(.horizontal, TLingoSpacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                    .fill(colors.cardBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
-                            .stroke(colors.divider, lineWidth: 1)
-                    )
-            )
-            .frame(maxWidth: 320)
+            .frame(width: 320)
         }
 
-        private func emptyStateOptionRow(_ title: LocalizedStringKey, value: String) -> some View {
+        private var emptyStateChevron: some View {
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+        }
+
+        private func emptyStateOptionRow(
+            _ title: LocalizedStringKey,
+            value: String,
+            @ViewBuilder accessory: () -> some View
+        ) -> some View {
             LabeledContent(title) {
                 HStack(spacing: TLingoSpacing.xxs) {
                     Text(value)
                         .multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
+                    accessory()
                 }
                 .foregroundStyle(colors.textSecondary)
             }
@@ -995,14 +1038,13 @@
             )
         }
 
-        private var splitCaptionStyle: RealtimeCaptionTextView.Style {
+        private var sideBySideCaptionStyle: RealtimeCaptionTextView.Style {
             var style = RealtimeCaptionTextView.Style(
                 palette: colors,
                 appearance: preferences.realtimeCaptionAppearance,
                 mode: .bilingual
             )
-            style.flowsIntoParagraphs = true
-            style.centersShortContent = true
+            style.flowIntoColumns()
             return style
         }
 
@@ -1021,22 +1063,28 @@
                                 .pickerStyle(.segmented)
                                 .disabled(store.isRunning)
                             }
-                            NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
-                                LabeledContent("Recognition", value: recognitionModelTitle)
-                            }
                             if usesGeminiLive {
-                                Toggle("Speak Translation", isOn: speechPlaybackBinding)
-                                    .disabled(store.isRunning)
-                            } else {
-                                Picker("Translator", selection: translationProviderBinding) {
-                                    ForEach(store.inputSource.supportedTranslationProviders.filter {
-                                        !$0.streamsSpeechTranslation
-                                    }) { provider in
-                                        Text(provider.title)
-                                            .tag(provider)
+                                LabeledContent("Recognition") {
+                                    HStack(spacing: TLingoSpacing.xxs) {
+                                        Text("Recognized by Gemini Live")
+                                        RecognitionLockedInfoButton()
                                     }
                                 }
-                                .disabled(store.isRunning)
+                            } else {
+                                NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
+                                    LabeledContent("Recognition", value: selectedRecognitionModel.title)
+                                }
+                            }
+                            Picker("Translator", selection: translationProviderBinding) {
+                                ForEach(store.inputSource.supportedTranslationProviders) { provider in
+                                    Text(provider.title)
+                                        .tag(provider)
+                                }
+                            }
+                            .disabled(store.isRunning)
+                            if usesGeminiLive, store.inputSource == .microphone {
+                                Toggle("Speak Translation", isOn: speechPlaybackBinding)
+                                    .disabled(store.isRunning)
                             }
                         }
 
@@ -1074,8 +1122,7 @@
                             preferences: preferences,
                             models: store.inputSource.supportedRecognitionModels,
                             isDisabled: store.isRunning || store.isStopping,
-                            offersGeminiLive: store.inputSource.supportedTranslationProviders
-                                .contains(.geminiLiveTranslate),
+                            offersCloudModels: true,
                             onPremiumRequired: { isPaywallPresented = true }
                         )
                         .navigationBarTitleDisplayMode(.inline)
@@ -1106,7 +1153,7 @@
             .presentationDetents([.medium, .large], selection: $settingsDetent)
         }
 
-        private var parakeetUnifiedTipKey: String {
+        private var cohereTranscribeTipKey: String {
             "\(preferences.realtimeSourceLanguage.rawValue)|\(preferences.realtimeRecognitionModelID)|\(usesGeminiLive)"
         }
 
@@ -1128,7 +1175,7 @@
                 set: { source in
                     store.inputSource = source
                     if source == .iphoneAudio {
-                        controlModel.enforceIPhoneAudioLocalRoute(store: store, preferences: preferences)
+                        controlModel.enforceIPhoneAudioLocalRoute(preferences: preferences)
                     }
                 }
             )
@@ -1159,6 +1206,10 @@
             Binding(
                 get: { preferences.realtimeTranslationProvider },
                 set: { provider in
+                    guard !provider.requiresPremium || StoreManager.shared.isPremium else {
+                        isPaywallPresented = true
+                        return
+                    }
                     preferences.setRealtimeTranslationProvider(provider)
                     store.languageSelectionDidChange()
                 }
@@ -1233,6 +1284,79 @@
 
     /// Shortens the model title (dropping the latency suffix, then trailing words) until the
     /// status fits one line, so the sentence itself is never truncated.
+    private struct RecognitionLockedInfoButton: View {
+        @State private var isPresented = false
+
+        var body: some View {
+            Button {
+                isPresented = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .padding(TLingoSpacing.sm)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(-TLingoSpacing.sm)
+            .accessibilityLabel("Switch the translator to choose a recognition model.")
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                Text("Switch the translator to choose a recognition model.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 240, alignment: .leading)
+                    .padding(TLingoSpacing.md)
+                    .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+
+    private struct RealtimeLatencyInfoButton: View {
+        let latency: RealtimeLatency
+        let performsTranslation: Bool
+
+        @ThemeColors private var colors: AppColorPalette
+        @State private var isPresented = false
+
+        var body: some View {
+            Button {
+                isPresented = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.body)
+                    .foregroundStyle(colors.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Latency")
+            .accessibilityIdentifier("realtime_latency_button")
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                Grid(alignment: .leading, horizontalSpacing: TLingoSpacing.md, verticalSpacing: TLingoSpacing.xs) {
+                    Text("Latency")
+                        .font(.subheadline.weight(.semibold))
+                    metric("Recognition", milliseconds: latency.recognitionMilliseconds)
+                    if performsTranslation {
+                        metric("Translation", milliseconds: latency.translationMilliseconds)
+                    }
+                }
+                .foregroundStyle(Color.primary)
+                .padding(TLingoSpacing.md)
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+
+        private func metric(_ title: LocalizedStringKey, milliseconds: Int?) -> some View {
+            GridRow {
+                Text(title)
+                    .foregroundStyle(Color.secondary)
+                Text(milliseconds.map { "\($0) ms" } ?? "—")
+                    .monospacedDigit()
+                    .gridColumnAlignment(.trailing)
+            }
+            .font(.subheadline)
+        }
+    }
+
     private struct RealtimeModelLoadingStatusText: View {
         let modelTitle: String
 
@@ -1505,12 +1629,13 @@
                 isStartingRealtimeSession = false
             }
 
-            enforceIPhoneAudioLocalRoute(store: store, preferences: preferences)
+            enforceIPhoneAudioLocalRoute(preferences: preferences)
             // A missing language pack falls through: store.start() shows the alert that offers the download.
             if let failure = await RealtimeIPhoneAudioPreflight.evaluateAfterRequestingSpeechAuthorization(
                 sourceLanguage: preferences.realtimeSourceLanguage,
                 targetLanguage: preferences.realtimeTargetLanguage,
-                requiresTranslation: preferences.realtimeTranslationProvider.performsTranslation
+                requiresTranslation: preferences.realtimeTranslationProvider.usesAppleTextTranslation,
+                requiresSpeechRecognition: RealtimeIPhoneAudioPreflight.requiresSpeechRecognition(preferences: preferences)
             ), failure != .translationPackNotInstalled {
                 startBlockedAlert = StartBlockedAlert(
                     title: String(localized: "iPhone Audio Not Ready"),
@@ -1526,17 +1651,13 @@
             broadcastPickerTrigger = UUID()
         }
 
-        func enforceIPhoneAudioLocalRoute(store: RealtimeSessionStore, preferences: AppPreferences) {
+        func enforceIPhoneAudioLocalRoute(preferences: AppPreferences) {
             if preferences.realtimeRecognitionEngine != .appleSpeech {
                 preferences.setRealtimeRecognitionEngine(.appleSpeech)
             }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
-            if model.runtime != .fluidAudio {
+            if model.runtime != .fluidAudio, model.runtime != .geminiTranscribeLive {
                 preferences.setRealtimeRecognitionModelID(RecognitionModelDescriptor.appleSpeech.id)
-            }
-            if preferences.realtimeTranslationProvider.streamsSpeechTranslation {
-                preferences.setRealtimeTranslationProvider(.default)
-                store.languageSelectionDidChange()
             }
         }
     }

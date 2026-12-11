@@ -1255,7 +1255,7 @@
         private func applyCurrentInput() {
             store.inputSource = currentInput.realtimeSource
             if currentInput == .iphoneAudio {
-                controlModel.enforceIPhoneAudioLocalRoute(store: store, preferences: preferences)
+                controlModel.enforceIPhoneAudioLocalRoute(preferences: preferences)
             }
         }
 

@@ -270,20 +270,6 @@
                 #else
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 #endif
-            case .mlxStreaming:
-                #if arch(arm64) && canImport(MLXAudioSTT)
-                    let r2t2Recognizer = RealtimeR2T2Recognizer()
-                    r2t2Recognizer.onResult = { [weak self] sessionID, result in
-                        guard let self else { return }
-                        onResult?(sessionID, resultWithTimelineOffset(result))
-                    }
-                    r2t2Recognizer.onFailure = { [weak self] sessionID, error in
-                        self?.onFailure?(sessionID, error)
-                    }
-                    recognizer = r2t2Recognizer
-                #else
-                    throw RealtimeRecognizerError.unsupportedModel(model.id)
-                #endif
             case .geminiTranscribeLive:
                 recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
             case .coreML, .mossOffline, .onnx:
@@ -311,12 +297,6 @@
             #if arch(arm64) && canImport(FluidAudio)
                 if let fluidRecognizer = recognizer as? RealtimeFluidAudioRecognizer {
                     fluidRecognizer.append(chunk.floatSamples)
-                    return
-                }
-            #endif
-            #if arch(arm64) && canImport(MLXAudioSTT)
-                if let r2t2Recognizer = recognizer as? RealtimeR2T2Recognizer {
-                    r2t2Recognizer.append(chunk.floatSamples)
                     return
                 }
             #endif

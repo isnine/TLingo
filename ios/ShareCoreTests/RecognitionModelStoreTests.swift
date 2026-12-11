@@ -11,80 +11,55 @@ import Testing
 struct RecognitionModelStoreTests {
     @Test("Defines local and experimental recognition models")
     func definesLocalAndExperimentalRecognitionModels() {
-        let fluidAudioModels = [
-            RecognitionModelDescriptor.parakeetEOU1280,
-            .nemotronStreaming560,
-            .nemotronStreaming1120,
-            .nemotronStreaming2240,
-            .nemotronMultilingual2240,
-            .confuciusR2T2,
-        ]
-        #if os(macOS)
-            #expect(RecognitionModelStore.availableModels == [.appleSpeech] + fluidAudioModels)
-        #else
-            #expect(RecognitionModelStore.availableModels == [
-                .appleSpeech,
-                .nemotronStreaming1120,
-                .nemotronMultilingual2240,
-            ])
-        #endif
-        #expect(RecognitionModelStore.selectableModels == [.appleSpeech] + fluidAudioModels)
+        #expect(RecognitionModelStore.availableModels == [
+            .appleSpeech,
+            .cohereTranscribe2Nano,
+        ])
+        #expect(RecognitionModelStore.selectableModels == [
+            .appleSpeech,
+            .cohereTranscribe2Nano,
+        ])
         #expect(RecognitionModelStore.knownModels == [
             .appleSpeech,
+            .cohereTranscribe2Nano,
             .mossTranscribeDiarize,
-            .parakeetEOU320,
-            .parakeetEOU1280,
-            .nemotronStreaming560,
-            .nemotronStreaming1120,
-            .nemotronStreaming2240,
-            .nemotronMultilingual2240,
-            .confuciusR2T2,
+            .geminiTranscribeLive,
         ])
         #expect(RecognitionModelStore.localModels == [.appleSpeech])
         #expect(RecognitionModelStore.descriptor(for: .appleSpeech) == .appleSpeech)
-        #expect(RecognitionModelStore.experimentalModels == fluidAudioModels)
-        let downloadable: [RecognitionModelDescriptor] = [
-            .parakeetEOU320,
-            .parakeetEOU1280,
-            .nemotronStreaming560,
-            .nemotronStreaming1120,
-            .nemotronStreaming2240,
-            .nemotronMultilingual2240,
-        ]
-        for model in downloadable {
-            #expect(model.download != nil, "\(model.id)")
-        }
+        #expect(RecognitionModelStore.experimentalModels == [.cohereTranscribe2Nano])
+        #expect(RecognitionModelDescriptor.cohereTranscribe2Nano.download != nil)
         #expect(
-            RecognitionModelStore.isSelectable(.nemotronStreaming1120) ==
+            RecognitionModelStore.isSelectable(.cohereTranscribe2Nano) ==
                 RecognitionModelStore.isFluidAudioRuntimeAvailable
         )
     }
 
     @Test("Matches source languages by exact code and base language")
     func matchesSourceLanguagesByExactCodeAndBaseLanguage() {
-        #expect(RecognitionModelDescriptor.parakeetEOU320.supports(sourceLanguage: .englishUnitedStates))
+        #expect(RecognitionModelDescriptor.cohereTranscribe2Nano.supports(sourceLanguage: .englishUnitedStates))
         #expect(makeDirectModel(supportedLanguageIDs: ["pt"]).supports(sourceLanguage: .portugueseBrazil))
     }
 
     @Test("Rejects unsupported source languages but does not narrow system model languages")
     func rejectsUnsupportedSourceLanguages() {
-        #expect(!RecognitionModelDescriptor.parakeetEOU320.supports(sourceLanguage: .simplifiedChinese))
-        #expect(!RecognitionModelDescriptor.nemotronStreaming560.supports(sourceLanguage: .simplifiedChinese))
-        #expect(RecognitionModelDescriptor.nemotronMultilingual2240.supports(sourceLanguage: .simplifiedChinese))
+        #expect(!RecognitionModelDescriptor.cohereTranscribe2Nano.supports(sourceLanguage: .russian))
+        #expect(RecognitionModelDescriptor.cohereTranscribe2Nano.supports(sourceLanguage: .simplifiedChinese))
         #expect(RecognitionModelDescriptor.appleSpeech.supports(sourceLanguage: .japanese))
     }
 
     @Test("Describes single language models by language")
     func describesSingleLanguageModelsByLanguage() {
+        let single = makeDirectModel(supportedLanguageIDs: ["en"])
         let languageName = Locale.current.localizedString(forIdentifier: "en") ?? "en"
-        #expect(RecognitionModelDescriptor.parakeetEOU320.languageSummary == String(localized: "\(languageName) only"))
+        #expect(single.languageSummary == String(localized: "\(languageName) only"))
     }
 
     @Test("Treats built-in models as cached")
     func treatsBuiltInModelsAsCached() async throws {
         try await withStore { store in
             #expect(await store.isModelCached(.appleSpeech))
-            #expect(await store.cachedModels(from: [.appleSpeech, .nemotronStreaming1120]) == [.appleSpeech])
+            #expect(await store.cachedModels(from: [.appleSpeech, .cohereTranscribe2Nano]) == [.appleSpeech])
             await #expect(throws: RecognitionModelStoreError.missingDownload("apple-speech")) {
                 _ = try await store.downloadModel(.appleSpeech)
             }
@@ -110,53 +85,12 @@ struct RecognitionModelStoreTests {
     @Test("Ignores direct artifacts for FluidAudio models")
     func ignoresDirectArtifactsForFluidAudioModels() async throws {
         try await withStore { store in
-            let model = RecognitionModelDescriptor.nemotronStreaming1120
+            let model = RecognitionModelDescriptor.cohereTranscribe2Nano
             let modelDirectory = await store.cachedModelURL(for: model)
             try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
-            try Data("nemo".utf8).write(to: modelDirectory.appendingPathComponent("artifact"))
+            try Data("cohere".utf8).write(to: modelDirectory.appendingPathComponent("artifact"))
 
             #expect(!(await store.isModelCached(model)))
-        }
-    }
-
-    @Test("Rejects incomplete compiled FluidAudio models")
-    func rejectsIncompleteCompiledFluidAudioModels() async throws {
-        try await withStore { store in
-            let modelDirectory = await store.cachedModelURL(for: .nemotronStreaming1120)
-                .appendingPathComponent("nemotron-streaming/1120ms", isDirectory: true)
-            try writeCompiledModels(
-                [
-                    "preprocessor.mlmodelc",
-                    "encoder/encoder_int8.mlmodelc",
-                    "decoder.mlmodelc",
-                    "joint.mlmodelc",
-                    "decoder_joint.mlmodelc",
-                ],
-                in: modelDirectory
-            )
-
-            #expect(await store.isModelCached(.nemotronStreaming1120))
-            let weightURL = modelDirectory.appendingPathComponent("decoder_joint.mlmodelc/weights/weight.bin")
-            let partialURL = weightURL.appendingPathExtension("partial")
-            try FileManager.default.moveItem(at: weightURL, to: partialURL)
-            #expect(!(await store.isModelCached(.nemotronStreaming1120)))
-            try FileManager.default.removeItem(at: partialURL)
-            #expect(!(await store.isModelCached(.nemotronStreaming1120)))
-        }
-    }
-
-    @Test("Detects cached multilingual Nemotron variant")
-    func detectsCachedMultilingualNemotronVariant() async throws {
-        try await withStore { store in
-            let model = RecognitionModelDescriptor.nemotronMultilingual2240
-            let modelDirectory = await store.cachedModelURL(for: model)
-                .appendingPathComponent("nemotron-multilingual/multilingual/2240ms", isDirectory: true)
-            try writeCompiledModels(
-                ["preprocessor", "encoder", "decoder", "joint"].map { "\($0).mlmodelc" },
-                in: modelDirectory
-            )
-
-            #expect(await store.isModelCached(model))
         }
     }
 
@@ -205,6 +139,95 @@ struct RecognitionModelStoreTests {
             #expect(await store.isModelCached(model))
             #expect(await store.downloadStatus(for: model)?.phase == .completed)
             #expect(await store.downloadProgress(for: model) == nil)
+        }
+    }
+
+    @Test("Registers Cohere Transcribe 2 Nano as a selectable realtime and offline model")
+    func registersCohereTranscribe2NanoAsSelectable() {
+        let model = RecognitionModelDescriptor.cohereTranscribe2Nano
+        #expect(RecognitionModelStore.knownModels.contains(model))
+        #expect(RecognitionModelStore.selectableModels.contains(model))
+        #expect(!model.isOfflineOnly)
+        #expect(RecognitionModelStore.isSelectable(model) == RecognitionModelStore.isFluidAudioRuntimeAvailable)
+        #expect(RecognitionModelStore.isRuntimeSupported(model) == RecognitionModelStore.isFluidAudioRuntimeAvailable)
+    }
+
+    @Test("Maps retired Parakeet, Nemotron, and Confucius IDs back to Apple Speech")
+    func mapsRetiredModelsToDefault() {
+        for retiredID in [
+            "parakeet-eou-320ms",
+            "parakeet-eou-1280ms",
+            "parakeet-unified-en-1120ms",
+            "nemotron-streaming-560ms",
+            "nemotron-streaming-1120ms",
+            "nemotron-streaming-2240ms",
+            "nemotron-multilingual-2240ms",
+            "confucius4-r2t2-8bit",
+        ] {
+            #expect(
+                RecognitionModelStore.selectableDescriptor(forModelID: retiredID) == .appleSpeech,
+                "\(retiredID)"
+            )
+        }
+    }
+
+    @Test("Supports all 14 Cohere Transcribe 2 Nano languages and rejects unsupported ones")
+    func supportsCohere14Languages() {
+        let model = RecognitionModelDescriptor.cohereTranscribe2Nano
+        let supportedOptions: [SourceLanguageOption] = [
+            .auto,
+            .english,
+            .englishUnitedStates,
+            .englishUnitedKingdom,
+            .french,
+            .german,
+            .spanish,
+            .italian,
+            .portugueseBrazil,
+            .dutch,
+            .polish,
+            .arabic,
+            .japanese,
+            .simplifiedChinese,
+            .traditionalChinese,
+            .vietnamese,
+            .korean,
+        ]
+        for option in supportedOptions {
+            #expect(model.supports(sourceLanguage: option), "Expected support for \(option.rawValue)")
+        }
+        #expect(model.supports(languageID: "el"))
+        #expect(!model.supports(sourceLanguage: .russian))
+        #expect(!model.supports(languageID: "ru"))
+    }
+
+    @Test("Detects cached Cohere Transcribe 2 Nano artifacts and rejects incomplete ones")
+    func detectsCachedCohereTranscribe2NanoArtifacts() async throws {
+        try await withStore { store in
+            let model = RecognitionModelDescriptor.cohereTranscribe2Nano
+            let modelDirectory = await store.cachedModelURL(for: model)
+                .appendingPathComponent("cohere-transcribe-2.0-nano/q8", isDirectory: true)
+            let compiledArtifacts = [
+                "cohere_encoder_v3.mlmodelc",
+                "cohere_decoder_cache_external_v4.mlmodelc",
+                "cohere_alignment_head.mlmodelc",
+            ]
+            for artifact in compiledArtifacts {
+                try writeCompiledModel(at: modelDirectory.appendingPathComponent(artifact, isDirectory: true))
+            }
+            let vocabURL = modelDirectory.appendingPathComponent("vocab.json")
+            let alignmentTokenizerURL = modelDirectory.appendingPathComponent("alignment_tokenizer.json")
+            try Data("{}".utf8).write(to: vocabURL)
+            try Data("{}".utf8).write(to: alignmentTokenizerURL)
+
+            #expect(await store.isModelCached(model))
+
+            let partialURL = alignmentTokenizerURL.appendingPathExtension("partial")
+            try FileManager.default.moveItem(at: alignmentTokenizerURL, to: partialURL)
+            #expect(!(await store.isModelCached(model)))
+
+            try FileManager.default.removeItem(at: partialURL)
+            #expect(!(await store.isModelCached(model)))
         }
     }
 

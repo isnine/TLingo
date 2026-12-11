@@ -309,7 +309,7 @@ struct TranslationRecordRealtimeHistoryTests {
         do {
             _ = try await RealtimeHistoryAudioPostProcessor.processMicrophoneRecording(
                 session,
-                recognitionModelID: RecognitionModelDescriptor.nemotronStreaming1120.id
+                recognitionModelID: RecognitionModelDescriptor.cohereTranscribe2Nano.id
             )
             Issue.record("Expected missing microphone recording error")
         } catch let error as RealtimeHistoryAudioPostProcessorError {

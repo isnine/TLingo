@@ -14,6 +14,8 @@
         private let stateStore: RealtimeBroadcastStateStore
         private let transcriber = RealtimeLiveSpeechTranscriber()
         private let converter = RealtimePCMBufferConverter()
+        private let usesGeminiTranscribe: Bool
+        private var geminiRecognizer: RealtimeGeminiTranscribeRecognizer?
         private let stateLock = NSLock()
         private var activeRecognitionSessionID = UUID()
         private var state: RealtimeBroadcastState
@@ -23,6 +25,7 @@
         private var historyTargetLanguage: TargetLanguageOption?
         private var transcriptAccumulator = RealtimeTranscriptAccumulator()
         private var translationState = RealtimeIncrementalTranslationState()
+        private var capturedAudioDuration: TimeInterval = 0
         private var historySessionBuilder = RealtimeHistorySessionBuilder()
         private var finalTranslationTask: Task<Void, Never>?
         private var partialTranslationTask: Task<Void, Never>?
@@ -40,17 +43,21 @@
         public init(
             stateStore: RealtimeBroadcastStateStore = RealtimeBroadcastStateStore() ??
                 RealtimeBroadcastStateStore(defaults: .standard),
-            sessionID: String = UUID().uuidString
+            sessionID: String = UUID().uuidString,
+            usesGeminiTranscribe: Bool = false
         ) {
             let recognitionSessionID = UUID(uuidString: sessionID) ?? UUID()
             self.stateStore = stateStore
+            self.usesGeminiTranscribe = usesGeminiTranscribe
             state = RealtimeBroadcastState(sessionID: recognitionSessionID.uuidString, phase: .idle)
             transcriber.delegate = self
         }
 
         deinit {
             let transcriber = transcriber
+            let geminiRecognizer = geminiRecognizer
             Task {
+                await geminiRecognizer?.stop()
                 await transcriber.stop()
             }
         }
@@ -87,6 +94,7 @@
             self.targetLanguage = translatesText ? targetLanguage : nil
             historyTargetLanguage = targetLanguage
             transcriptAccumulator.reset()
+            stateLock.withLock { capturedAudioDuration = 0 }
             cancelTranslationWork()
             translationState.reset()
             historySessionBuilder.start(
@@ -107,15 +115,24 @@
                 state.errorMessage = nil
                 state.stopRequested = false
                 state.isRecognitionReady = false
+                state.latency = RealtimeLatency()
                 state.realtimeHistorySession = nil
             }
             Self.log("start reset \(Self.stateSummary(state))")
 
             do {
-                try await transcriber.start(
-                    locale: Locale(identifier: sourceLanguage.rawValue),
-                    sessionID: recognitionSessionID
-                )
+                let locale = Locale(identifier: sourceLanguage.rawValue)
+                if usesGeminiTranscribe {
+                    let recognizer = RealtimeGeminiTranscribeRecognizer(delegate: self)
+                    stateLock.withLock { geminiRecognizer = recognizer }
+                    try await recognizer.start(
+                        model: .geminiTranscribeLive,
+                        locale: locale,
+                        sessionID: recognitionSessionID
+                    )
+                } else {
+                    try await transcriber.start(locale: locale, sessionID: recognitionSessionID)
+                }
                 let startState = stateLock.withLock {
                     guard recognitionSessionID == activeRecognitionSessionID, !isStopping else {
                         return (shouldStart: false, isPaused: false)
@@ -124,11 +141,11 @@
                     return (shouldStart: true, isPaused: isPaused)
                 }
                 guard startState.shouldStart else {
-                    await transcriber.stop()
+                    await stopRecognizer()
                     return
                 }
                 let shouldRemainPaused = startState.isPaused
-                transcriber.setPaused(shouldRemainPaused)
+                setRecognizerPaused(shouldRemainPaused)
                 updateState { state in
                     state.phase = shouldRemainPaused ? .paused : .broadcasting
                     state.isRecognitionReady = true
@@ -154,10 +171,17 @@
                 updateState { $0.phase = .broadcasting }
             }
 
+            if let geminiRecognizer = stateLock.withLock({ geminiRecognizer }) {
+                geminiRecognizer.append(sampleBuffer)
+                return
+            }
             guard let converter,
                   let pcmBuffer = converter.pcmBuffer(from: sampleBuffer)
             else {
                 return
+            }
+            stateLock.withLock {
+                capturedAudioDuration += Double(pcmBuffer.frameLength) / pcmBuffer.format.sampleRate
             }
             transcriber.append(pcmBuffer)
         }
@@ -172,7 +196,7 @@
                     historySessionBuilder.resume()
                 }
             }
-            transcriber.setPaused(isPaused)
+            setRecognizerPaused(isPaused)
             updateState { state in
                 guard state.phase != .failed, state.phase != .stopped, state.phase != .stopping else { return }
                 state.phase = isPaused ? .paused : .broadcasting
@@ -197,9 +221,25 @@
             await task.value
         }
 
+        private func setRecognizerPaused(_ isPaused: Bool) {
+            if let geminiRecognizer = stateLock.withLock({ geminiRecognizer }) {
+                geminiRecognizer.setPaused(isPaused)
+            } else {
+                transcriber.setPaused(isPaused)
+            }
+        }
+
+        private func stopRecognizer() async {
+            if let geminiRecognizer = stateLock.withLock({ geminiRecognizer }) {
+                await geminiRecognizer.stop()
+            } else {
+                await transcriber.stop()
+            }
+        }
+
         private func drain() async {
-            transcriber.setPaused(true)
-            await transcriber.stop()
+            setRecognizerPaused(true)
+            await stopRecognizer()
 
             let finalRequests = stateLock.withLock { () -> [RealtimeTextTranslationRequest] in
                 defer {
@@ -245,6 +285,7 @@
                 let previousPairCount = translationState.sentencePairs.count
                 let text = transcriptAccumulator.append(result, afterLongSilence: false)
                 translationState.updateSources(from: transcriptAccumulator)
+                state.latency.noteRecognition(result, capturedAudioDuration: capturedAudioDuration)
                 state.sourceText = text
                 applyTranslationStatePresentation(into: &state)
                 state.phase = .recognizing
@@ -431,6 +472,9 @@
                 switch result.response {
                 case let .success(text):
                     let applied = translationState.applyFinalTranslationSuccess(result, request: request)
+                    if applied {
+                        state.latency.noteTranslation(of: request)
+                    }
                     applyTranslationStatePresentation(into: &state)
                     state.phase = isPaused ? .paused : .broadcasting
                     state.errorMessage = nil
@@ -677,6 +721,34 @@
             displayedTranslationLen=\(previousDisplayedTranslationLength)->\(displayedTranslationLength) \
             pairs=\(previousPairCount)->\(state.sentencePairs.count)
             """
+        }
+    }
+
+    extension RealtimeLocalSpeechTranslationPipeline: RealtimeGeminiTranscribeRecognizerDelegate {
+        func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didRecognize result: RealtimeRecognitionResult
+        ) {
+            guard stateLock.withLock({
+                isStarted && sessionID == activeRecognitionSessionID
+            }) else {
+                return
+            }
+            handleRecognized(result)
+        }
+
+        func realtimeGeminiTranscribeRecognizer(
+            _: RealtimeGeminiTranscribeRecognizer,
+            sessionID: UUID,
+            didFail error: Error
+        ) {
+            guard stateLock.withLock({
+                isStarted && sessionID == activeRecognitionSessionID
+            }) else {
+                return
+            }
+            fail(error)
         }
     }
 

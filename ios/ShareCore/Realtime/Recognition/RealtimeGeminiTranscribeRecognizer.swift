@@ -86,6 +86,7 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
     }
 
     override func fetchConnection() async throws -> Connection {
+        let customWords = RealtimeCustomWords.load()
         #if DEBUG
             if let key = ProcessInfo.processInfo.environment["TLINGO_DEBUG_GEMINI_API_KEY"], !key.isEmpty,
                var components = URLComponents(
@@ -101,13 +102,14 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
                         setup: [
                             "model": model,
                             "generationConfig": ["responseModalities": ["TEXT"]],
-                            "inputAudioTranscription": ["languageCodes": [String]()],
+                            "inputAudioTranscription": ["languageCodes": [String](), "customVocabulary": customWords],
                         ]
                     )
                 }
             }
         #endif
-        let data = try await Self.requestToken(path: "/realtime/gemini-transcribe/token", body: Data("{}".utf8))
+        let body = try JSONEncoder().encode(customWords.isEmpty ? [:] : ["customVocabulary": customWords])
+        let data = try await Self.requestToken(path: "/realtime/gemini-transcribe/token", body: body)
         let token = try JSONDecoder().decode(TokenResponse.self, from: data)
         let url = try Self.socketURL(token.websocketURL, token: token.token)
         return Connection(url: url, model: token.model, setup: ["model": token.model])

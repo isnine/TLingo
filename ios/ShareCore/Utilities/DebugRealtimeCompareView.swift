@@ -47,7 +47,8 @@
             }
             let label = value(after: "-TLingoDebugRealtimeCompare") ?? "run"
             let providerID = value(after: "-TLingoDebugCompareProvider") ?? RealtimeTranslationProvider.appleTranslationRealtime.rawValue
-            let modelID = value(after: "-TLingoDebugCompareModel") ?? RecognitionModelDescriptor.parakeetUnified.id
+            let modelID = value(after: "-TLingoDebugCompareModel")
+                ?? RecognitionModelDescriptor.cohereTranscribe2Nano.id
             let seconds = value(after: "-TLingoDebugCompareSeconds").flatMap(Int.init) ?? 240
             let leadIn = value(after: "-TLingoDebugCompareLeadIn").flatMap(Int.init) ?? 15
             let preferences = AppPreferences.shared

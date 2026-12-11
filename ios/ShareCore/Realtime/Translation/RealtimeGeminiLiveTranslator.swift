@@ -363,6 +363,12 @@ private let realtimeGeminiLiveSpeechFormat = AVAudioFormat(standardFormatWithSam
 final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGeminiLiveContent>,
     RealtimeRecognizer, @unchecked Sendable
 {
+    private struct TokenRequest: Encodable {
+        let targetLanguageCode: String
+        let sourceLanguageCode: String?
+        let customVocabulary: [String]?
+    }
+
     private struct Credential: Decodable {
         let token: String
         let websocketURL: URL
@@ -402,8 +408,12 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
     override var connectionLogDetail: String { " source=\(sourceLanguageCode ?? "auto") target=\(targetLanguageCode)" }
 
     override func fetchConnection() async throws -> Connection {
-        var request = ["targetLanguageCode": targetLanguageCode]
-        request["sourceLanguageCode"] = sourceLanguageCode
+        let customWords = RealtimeCustomWords.load()
+        let request = TokenRequest(
+            targetLanguageCode: targetLanguageCode,
+            sourceLanguageCode: sourceLanguageCode,
+            customVocabulary: customWords.isEmpty ? nil : customWords
+        )
         let body = try JSONEncoder().encode(request)
         let data = try await Self.requestToken(path: "/realtime/gemini-live/token", body: body)
         let credential = try JSONDecoder().decode(Credential.self, from: data)

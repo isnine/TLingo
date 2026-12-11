@@ -14,9 +14,7 @@
         private static let maximumLag: TimeInterval = 5
 
         private static let models: [RecognitionModelDescriptor] = [
-            .parakeetEOU320, .parakeetEOU1280,
-            .nemotronStreaming560, .nemotronStreaming1120, .nemotronStreaming2240,
-            .nemotronMultilingual2240,
+            .cohereTranscribe2Nano,
         ]
 
         @Test("Records memory and speed per audio minute")
@@ -28,8 +26,8 @@
                 isDirectory: true
             )
             try FileManager.default.createDirectory(at: outputURL, withIntermediateDirectories: true)
-            let modelIDs = (Self.environmentValue("REALTIME_AUDIO_MODEL_IDS") ?? RecognitionModelDescriptor.nemotronStreaming560
-                .id)
+            let modelIDs = (Self.environmentValue("REALTIME_AUDIO_MODEL_IDS") ?? RecognitionModelDescriptor
+                .cohereTranscribe2Nano.id)
                 .split(separator: ",").map(String.init)
 
             for modelID in modelIDs {

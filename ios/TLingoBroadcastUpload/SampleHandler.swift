@@ -10,7 +10,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private let heartbeatLock = NSLock()
     private var heartbeatTimer: DispatchSourceTimer?
     private let pipelineLock = NSLock()
-    private var _pipeline: RealtimeLocalSpeechTranslationPipeline?
+    private var _pipeline: (any RealtimeBroadcastPipeline)?
     private var _relayWriter: RealtimeAudioRelayWriter?
     private var relayedBufferCount = 0
     /// Set once the waiting phase has been advanced; later heartbeats only record liveness.
@@ -24,7 +24,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private static let relayStateReportInterval = 8
 
     /// Read on ReplayKit's sample queue and cleared from heartbeat and failure callbacks.
-    private var pipeline: RealtimeLocalSpeechTranslationPipeline? {
+    private var pipeline: (any RealtimeBroadcastPipeline)? {
         get { pipelineLock.withLock { _pipeline } }
         set { pipelineLock.withLock { _pipeline = newValue } }
     }
@@ -91,20 +91,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     "route=local reason=hostUnavailable hostAge=\(Self.format(hostAge)) session=\(sessionID)"
                 )
             } else {
-                RealtimeLog.log("broadcast", "route=local reason=appleSpeechSelected session=\(sessionID)")
+                RealtimeLog.log(
+                    "broadcast",
+                    "route=extension model=\(AppPreferences.shared.realtimeRecognitionModelID) session=\(sessionID)"
+                )
             }
             startLocalPipeline(sessionID: sessionID)
         }
     }
 
     private func startLocalPipeline(sessionID: String) {
-        let pipeline = RealtimeLocalSpeechTranslationPipeline(stateStore: stateStore, sessionID: sessionID)
+        let preferences = AppPreferences.shared
+        let pipeline: any RealtimeBroadcastPipeline = preferences.realtimeTranslationProvider.streamsSpeechTranslation
+            ? RealtimeGeminiLiveBroadcastPipeline(stateStore: stateStore, sessionID: sessionID)
+            : RealtimeLocalSpeechTranslationPipeline(
+                stateStore: stateStore,
+                sessionID: sessionID,
+                usesGeminiTranscribe: preferences.realtimeRecognitionModelID
+                    == RecognitionModelDescriptor.geminiTranscribeLive.id
+            )
         pipeline.onFailure = { [weak self] error in
             self?.finishBroadcast(error)
         }
         self.pipeline = pipeline
 
-        let preferences = AppPreferences.shared
         Task { [weak self] in
             do {
                 try await pipeline.start(

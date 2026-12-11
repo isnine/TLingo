@@ -109,8 +109,8 @@ struct SnapshotFixtureTests {
         #expect(scenes.realtimeLanes.count == 3)
         #expect(scenes.realtimeLanes.map(\.recognitionModelID) == [
             RecognitionModelDescriptor.appleSpeech.id,
-            RecognitionModelDescriptor.nemotronStreaming1120.id,
-            RecognitionModelDescriptor.nemotronStreaming560.id,
+            "nemotron-streaming-1120ms",
+            "nemotron-streaming-560ms",
         ])
         #expect(scenes.realtimeLanes.map(\.translationProviderID) == [
             RealtimeTranslationProvider.appleTranslator.rawValue,

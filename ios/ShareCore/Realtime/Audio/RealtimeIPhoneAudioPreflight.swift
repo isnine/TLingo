@@ -38,7 +38,9 @@
             case .speechNotAuthorized:
                 return String(localized: "Enable Speech Recognition access in Settings before starting iPhone Audio.")
             case .translationPackNotInstalled:
-                return String(localized: "Apple Translate has not downloaded this language pair. Use Apple Translate in the main app once, then start iPhone Audio again.")
+                return String(
+                    localized: "Apple Translate has not downloaded this language pair. Use Apple Translate in the main app once, then start iPhone Audio again."
+                )
             case .translationPairUnsupported:
                 return String(localized: "Apple Translate does not support the selected language pair.")
             case .appleTranslateTimedOut:
@@ -56,14 +58,16 @@
             targetLanguage: TargetLanguageOption,
             speechAuthorization: RealtimeIPhoneAudioSpeechAuthorization,
             translationPackStatus: RealtimeIPhoneAudioTranslationPackStatus,
-            requiresTranslation: Bool = true
+            requiresTranslation: Bool = true,
+            requiresSpeechRecognition: Bool = true
         ) -> RealtimeIPhoneAudioPreflightFailure? {
             guard sourceLanguage != .auto else { return .missingSourceLanguage }
             guard !requiresTranslation || targetLanguage != .appLanguage else { return .missingTargetLanguage }
-            guard speechAuthorization == .authorized else { return .speechNotAuthorized }
+            guard !requiresSpeechRecognition || speechAuthorization == .authorized else { return .speechNotAuthorized }
             guard requiresTranslation else { return nil }
             if let source = sourceLanguage.localeLanguage,
-               RealtimeLanguageMatcher.matches(source, targetLanguage.localeLanguage) {
+               RealtimeLanguageMatcher.matches(source, targetLanguage.localeLanguage)
+            {
                 return nil
             }
 
@@ -108,24 +112,36 @@
             }
         }
 
+        /// Cloud models recognize without the system speech recognizer.
+        public static func requiresSpeechRecognition(preferences: AppPreferences) -> Bool {
+            !preferences.realtimeTranslationProvider.streamsSpeechTranslation
+                && preferences.realtimeRecognitionModelID != RecognitionModelDescriptor.geminiTranscribeLive.id
+        }
+
         public static func evaluateAfterRequestingSpeechAuthorization(
             sourceLanguage: SourceLanguageOption,
             targetLanguage: TargetLanguageOption,
-            requiresTranslation: Bool = true
+            requiresTranslation: Bool = true,
+            requiresSpeechRecognition: Bool = true
         ) async -> RealtimeIPhoneAudioPreflightFailure? {
+            guard requiresSpeechRecognition else {
+                return await evaluated(sourceLanguage, targetLanguage, requiresTranslation, false) { .unknown }
+            }
             let speechAuthorization = await requestSpeechAuthorizationIfNeeded()
-            return await evaluated(sourceLanguage, targetLanguage, requiresTranslation) { speechAuthorization }
+            return await evaluated(sourceLanguage, targetLanguage, requiresTranslation, true) { speechAuthorization }
         }
 
         public static func evaluate(
             sourceLanguage: SourceLanguageOption,
             targetLanguage: TargetLanguageOption,
-            requiresTranslation: Bool = true
+            requiresTranslation: Bool = true,
+            requiresSpeechRecognition: Bool = true
         ) async -> RealtimeIPhoneAudioPreflightFailure? {
             await evaluated(
                 sourceLanguage,
                 targetLanguage,
                 requiresTranslation,
+                requiresSpeechRecognition,
                 speechAuthorization: currentSpeechAuthorization
             )
         }
@@ -135,6 +151,7 @@
             _ sourceLanguage: SourceLanguageOption,
             _ targetLanguage: TargetLanguageOption,
             _ requiresTranslation: Bool,
+            _ requiresSpeechRecognition: Bool,
             speechAuthorization: () -> RealtimeIPhoneAudioSpeechAuthorization
         ) async -> RealtimeIPhoneAudioPreflightFailure? {
             var packStatus = RealtimeIPhoneAudioTranslationPackStatus.unknown
@@ -146,7 +163,8 @@
                 targetLanguage: targetLanguage,
                 speechAuthorization: speechAuthorization(),
                 translationPackStatus: packStatus,
-                requiresTranslation: requiresTranslation
+                requiresTranslation: requiresTranslation,
+                requiresSpeechRecognition: requiresSpeechRecognition
             )
         }
 

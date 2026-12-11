@@ -126,15 +126,16 @@ public enum RealtimeHistoryAudioPostProcessor {
                 throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
             }
             #if arch(arm64) && canImport(FluidAudio)
-                let engine = try await loadFluidAudioEngine(model: model, language: sourceLanguage)
-                try await forEachAudioBuffer(at: url) { buffer in
-                    try await engine.process(buffer)
-                }
-                return try await engine.finish()
+                return try await CohereTranscribeService.shared.transcribeAudioFile(
+                    at: url,
+                    language: sourceLanguage,
+                    transcriptMode: .clean,
+                    includeWordTimestamps: false
+                ).text
             #else
                 throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
             #endif
-        case .coreML, .mossOffline, .mlxStreaming, .onnx, .geminiTranscribeLive:
+        case .coreML, .mossOffline, .onnx, .geminiTranscribeLive:
             throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
         }
     }
@@ -236,16 +237,15 @@ private extension RealtimeHistoryAudioPostProcessor {
             guard recognitionModel.supports(sourceLanguage: language) else { break }
             #if arch(arm64) && canImport(FluidAudio)
                 guard await RecognitionModelStore.shared.isModelCached(recognitionModel) else { break }
-                return try await transcribeWithFluidAudio(
+                return try await transcribeWithCohere(
                     recordings,
-                    model: recognitionModel,
                     language: language,
                     onSegmentUpdate: onSegmentUpdate
                 )
             #else
                 throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(recognitionModel.title)
             #endif
-        case .coreML, .mossOffline, .mlxStreaming, .onnx:
+        case .coreML, .mossOffline, .onnx:
             throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(recognitionModel.title)
         }
         return try await transcribeWithAppleSpeech(
@@ -505,59 +505,22 @@ private extension RealtimeHistoryAudioPostProcessor {
     }
 
     #if arch(arm64) && canImport(FluidAudio)
-        private static func transcribeWithFluidAudio(
+        private static func transcribeWithCohere(
             _ recordings: [RealtimeHistoryAudioRecording],
-            model: RecognitionModelDescriptor,
             language: SourceLanguageOption,
             onSegmentUpdate: @escaping TranscriptSegmentUpdate = { _ in }
         ) async throws -> [RealtimeHistoryTranscriptSegment] {
-            // Loading compiles the CoreML encoder, so load once and reset between segments.
-            let engine = try await loadFluidAudioEngine(model: model, language: language)
-            return try await transcribeSegments(
+            try await transcribeSegments(
                 recordings,
-                logLabel: "Realtime history FluidAudio transcription",
+                logLabel: "Realtime history Cohere transcription",
                 onSegmentUpdate: onSegmentUpdate
             ) { url, _ in
-                try await engine.reset()
-                try await forEachAudioBuffer(at: url) { buffer in
-                    try await engine.process(buffer)
-                }
-                return try await engine.finish()
-            }
-        }
-
-        private static func loadFluidAudioEngine(
-            model: RecognitionModelDescriptor,
-            language: SourceLanguageOption
-        ) async throws -> RealtimeFluidAudioStreamingEngine {
-            guard case let .fluidAudio(fluidAudioModel) = model.download else {
-                throw RealtimeHistoryAudioPostProcessorError.unsupportedRecognitionModel(model.title)
-            }
-            return try await RealtimeFluidAudioEngineCache.load(
-                fluidAudioModel,
-                descriptor: model,
-                language: language
-            )
-        }
-
-        private static func forEachAudioBuffer(
-            at url: URL,
-            _ body: (AVAudioPCMBuffer) async throws -> Void
-        ) async throws {
-            let audioFile = try AVAudioFile(forReading: url)
-            while audioFile.framePosition < audioFile.length {
-                try Task.checkCancellation()
-                let remainingFrames = AVAudioFrameCount(audioFile.length - audioFile.framePosition)
-                let frameCount = min(audioReadFrameCapacity, remainingFrames)
-                guard let buffer = AVAudioPCMBuffer(
-                    pcmFormat: audioFile.processingFormat,
-                    frameCapacity: frameCount
-                ) else {
-                    throw RealtimeHistoryAudioPostProcessorError.audioFileUnreadable
-                }
-                try audioFile.read(into: buffer, frameCount: frameCount)
-                guard buffer.frameLength > 0 else { break }
-                try await body(buffer)
+                try await CohereTranscribeService.shared.transcribeAudioFile(
+                    at: url,
+                    language: language,
+                    transcriptMode: .clean,
+                    includeWordTimestamps: false
+                ).text
             }
         }
     #endif

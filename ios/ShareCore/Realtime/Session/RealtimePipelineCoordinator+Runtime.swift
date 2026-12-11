@@ -61,9 +61,7 @@
             }
             try await node.start(
                 locale: sourceLanguage == .auto
-                    ? Locale(
-                        identifier: model == .nemotronMultilingual2240 || model == .confuciusR2T2 ? "und" : "en-US"
-                    )
+                    ? Locale(identifier: model == .cohereTranscribe2Nano ? "und" : "en-US")
                     : Locale(identifier: sourceLanguage.rawValue),
                 sessionID: sessionID,
                 timelineBaseOffset: isRunning ? audioFanout.currentAudioOffset : 0

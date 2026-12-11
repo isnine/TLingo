@@ -6,7 +6,6 @@ public enum RecognitionModelRuntime: String, Equatable, Sendable {
     case coreML
     case fluidAudio
     case mossOffline
-    case mlxStreaming
     case onnx
     case geminiTranscribeLive
 }
@@ -29,13 +28,7 @@ public struct RecognitionModelDirectDownload: Equatable, Sendable {
 }
 
 public enum RecognitionFluidAudioModel: String, Equatable, Sendable {
-    case parakeetEOU320
-    case parakeetEOU1280
-    case nemotronStreaming560
-    case nemotronStreaming1120
-    case nemotronStreaming2240
-    case nemotronMultilingual2240
-    case parakeetUnified1120
+    case cohereTranscribe2Nano
 }
 
 public enum RecognitionModelDownloadSource: Equatable, Sendable {
@@ -98,6 +91,10 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
         self.license = license
     }
 
+    public var isOfflineOnly: Bool {
+        runtime == .mossOffline
+    }
+
     public var isAvailableOnCurrentPlatform: Bool {
         supportedPlatforms.contains(.current)
     }
@@ -107,14 +104,6 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
     }
 
     public var languageSummary: String {
-        if id == Self.nemotronMultilingual2240.id {
-            return String(
-                localized: "About 40 languages: English, Chinese, Japanese, Korean, French, Spanish, and more"
-            )
-        }
-        if id == Self.confuciusR2T2.id {
-            return String(localized: "Chinese and English")
-        }
         if supportedLanguageIDs.isEmpty {
             return String(localized: "System languages")
         }
@@ -128,30 +117,17 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
         switch id {
         case Self.appleSpeech.id:
             return String(localized: "Use for system-default recognition.")
-        case Self.parakeetEOU320.id:
-            return String(localized: "Use for low-latency English captions.")
-        case Self.parakeetEOU1280.id:
-            return String(localized: "Use for higher-accuracy English captions with natural EOU boundaries.")
-        case Self.parakeetUnified.id:
-            return String(localized: "Use for accurate English captions with punctuation.")
-        case Self.nemotronStreaming560.id:
-            return String(localized: "Use for lower-latency English streaming recognition.")
-        case Self.nemotronStreaming1120.id:
-            return String(localized: "Use for higher-accuracy English streaming recognition.")
-        case Self.nemotronStreaming2240.id:
-            return String(localized: "Use for highest-accuracy English streaming recognition.")
-        case Self.nemotronMultilingual2240.id:
-            return String(localized: "Use for multilingual streaming recognition.")
-        case Self.confuciusR2T2.id:
-            return String(localized: "Use for low-latency Chinese and English streaming recognition.")
+        case Self.cohereTranscribe2Nano.id:
+            return String(
+                localized: "Use for accurate on-device captions, voice input, and history improvement across 14 languages."
+            )
         default:
             return subtitle
         }
     }
 
-    /// Parakeet Unified is the only model Apple hosts as an asset pack, so it downloads fastest.
     public var isRecommended: Bool {
-        id == Self.parakeetUnified.id
+        id == Self.cohereTranscribe2Nano.id
     }
 
     public var limitsText: String {
@@ -201,7 +177,7 @@ public struct RecognitionModelDescriptor: Identifiable, Equatable, Sendable {
 
 public extension RecognitionModelRuntime {
     var isLocalStreamingRuntime: Bool {
-        self == .fluidAudio || self == .mlxStreaming
+        self == .fluidAudio
     }
 
     /// Runs outside TLingo's memory (system speech service or a cloud API), so memory pressure doesn't block it.
@@ -217,7 +193,7 @@ public extension RecognitionModelRuntime {
             return "Core ML"
         case .fluidAudio:
             return "FluidAudio"
-        case .mossOffline, .mlxStreaming:
+        case .mossOffline:
             return "MLX"
         case .onnx:
             return "ONNX"
@@ -287,123 +263,18 @@ public extension RecognitionModelDescriptor {
         license: nil
     )
 
-    static let parakeetEOU320 = RecognitionModelDescriptor(
-        id: "parakeet-eou-320ms",
-        title: "Parakeet EOU 320ms",
-        subtitle: "Low-latency English streaming ASR powered by FluidAudio.",
+    static let cohereTranscribe2Nano = RecognitionModelDescriptor(
+        id: "cohere-transcribe-2.0-nano",
+        title: "Cohere Transcribe 2 Nano",
+        subtitle: "Accurate on-device multilingual ASR for 14 languages, powered by FluidAudio.",
         runtime: .fluidAudio,
         supportedPlatforms: [.iOS, .macOS],
-        supportedLanguageIDs: ["en"],
+        supportedLanguageIDs: ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar", "ja", "zh", "vi", "ko"],
         sampleRate: 16000,
-        sizeDisplayName: "428.4 MiB",
-        isExperimental: true,
+        sizeDisplayName: "558.2 MiB",
+        isExperimental: false,
         requiresAppleSilicon: true,
-        download: .fluidAudio(.parakeetEOU320),
-        license: "CC-BY-4.0"
-    )
-
-    static let parakeetEOU1280 = RecognitionModelDescriptor(
-        id: "parakeet-eou-1280ms",
-        title: "Parakeet EOU 1280ms",
-        subtitle: "Higher-accuracy English streaming ASR with EOU boundaries.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.macOS],
-        supportedLanguageIDs: ["en"],
-        sampleRate: 16000,
-        sizeDisplayName: "419.2 MiB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.parakeetEOU1280),
-        license: "CC-BY-4.0"
-    )
-
-    static let parakeetUnified = RecognitionModelDescriptor(
-        id: "parakeet-unified-en-1120ms",
-        title: "Parakeet Unified",
-        subtitle: "Accurate English streaming ASR with punctuation, powered by FluidAudio.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.iOS, .macOS],
-        supportedLanguageIDs: ["en"],
-        sampleRate: 16000,
-        sizeDisplayName: RecognitionAssetPack.parakeetUnified.sizeDisplayName,
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.parakeetUnified1120),
-        license: "CC-BY-4.0"
-    )
-
-    static let nemotronStreaming560 = RecognitionModelDescriptor(
-        id: "nemotron-streaming-560ms",
-        title: "Nemotron Streaming 560ms",
-        subtitle: "Lower-latency English streaming ASR powered by FluidAudio.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.macOS],
-        supportedLanguageIDs: ["en"],
-        sampleRate: 16000,
-        sizeDisplayName: "668.2 MiB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.nemotronStreaming560),
-        license: nil
-    )
-
-    static let nemotronStreaming1120 = RecognitionModelDescriptor(
-        id: "nemotron-streaming-1120ms",
-        title: "Nemotron Streaming 1120ms",
-        subtitle: "Higher-accuracy English streaming ASR powered by FluidAudio.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.iOS, .macOS],
-        supportedLanguageIDs: ["en"],
-        sampleRate: 16000,
-        sizeDisplayName: "668.2 MiB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.nemotronStreaming1120),
-        license: nil
-    )
-
-    static let nemotronStreaming2240 = RecognitionModelDescriptor(
-        id: "nemotron-streaming-2240ms",
-        title: "Nemotron Streaming 2240ms",
-        subtitle: "Highest-accuracy English streaming ASR powered by FluidAudio.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.macOS],
-        supportedLanguageIDs: ["en"],
-        sampleRate: 16000,
-        sizeDisplayName: "598.4 MiB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.nemotronStreaming2240),
-        license: nil
-    )
-
-    static let nemotronMultilingual2240 = RecognitionModelDescriptor(
-        id: "nemotron-multilingual-2240ms",
-        title: "Nemotron 3.5 Multilingual 2240ms",
-        subtitle: "Multilingual streaming ASR with language hints and automatic detection.",
-        runtime: .fluidAudio,
-        supportedPlatforms: [.iOS, .macOS],
-        supportedLanguageIDs: [],
-        sampleRate: 16000,
-        sizeDisplayName: "634.0 MiB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .fluidAudio(.nemotronMultilingual2240),
-        license: nil
-    )
-
-    static let confuciusR2T2 = RecognitionModelDescriptor(
-        id: "confucius4-r2t2-8bit",
-        title: "Confucius4 R2T2",
-        subtitle: "Append-only streaming ASR optimized for Chinese and English, powered by MLX.",
-        runtime: .mlxStreaming,
-        supportedPlatforms: [.macOS],
-        supportedLanguageIDs: [],
-        sampleRate: 16000,
-        sizeDisplayName: "2.46 GB",
-        isExperimental: true,
-        requiresAppleSilicon: true,
-        download: .huggingFace(repoID: "mlx-community/Confucius4-R2T2-8bit"),
-        license: "NetEase Youdao Model Use License"
+        download: .fluidAudio(.cohereTranscribe2Nano),
+        license: "Apache-2.0"
     )
 }

@@ -3,6 +3,9 @@
 //  TLingo
 //
 
+#if arch(arm64) && canImport(FluidAudio)
+    import FluidAudio
+#endif
 import AVFoundation
 import os
 import ShareCore
@@ -14,6 +17,7 @@ func primaryRealtimeCaptionSource(for session: RealtimeHistorySession) -> Realti
 }
 
 let mossRealtimeHistoryModelID = "moss-transcribe-diarize"
+let cohereRealtimeHistoryModelID = RecognitionModelDescriptor.cohereTranscribe2Nano.id
 
 // MARK: - Realtime Detail
 
@@ -47,8 +51,16 @@ struct RealtimeHistoryDetailContent: View {
         @State private var pendingReconstructionSource: RealtimeHistoryAudioSource?
         @State private var showMOSSDownloadConfirmation = false
     #endif
-    #if os(macOS)
+    #if arch(arm64) && canImport(FluidAudio)
+        @State private var cohereProgress: RealtimeHistoryCohereProgress?
+        @State private var cohereTask: Task<Void, Never>?
+        @State private var pendingCohereSource: RealtimeHistoryAudioSource?
+        @State private var showCohereDownloadConfirmation = false
+    #endif
+    #if os(macOS) || (os(iOS) && arch(arm64))
         @State private var reconstructionMessage: String?
+    #endif
+    #if os(macOS)
         @State private var isSpeakerEditorPresented = false
         @State private var speakerNameDrafts: [String: String] = [:]
         @State private var speakerEditorTrackID: UUID?
@@ -82,11 +94,14 @@ struct RealtimeHistoryDetailContent: View {
                     #if !os(macOS)
                         sessionHeader
                     #endif
-                    #if os(macOS)
+                    #if os(macOS) || (os(iOS) && arch(arm64))
                         reconstructionError
                     #endif
                     #if os(macOS) && arch(arm64)
                         mossUpgradeBanner
+                    #endif
+                    #if arch(arm64) && canImport(FluidAudio)
+                        cohereUpgradeBanner
                     #endif
                     captionContent
                 }
@@ -153,6 +168,21 @@ struct RealtimeHistoryDetailContent: View {
             Text("MOSS Diarization requires a \(RealtimeHistoryMOSSReconstructor.modelSizeDisplayName) download.")
         }
         #endif
+        #if arch(arm64) && canImport(FluidAudio)
+        .alert("Download Cohere 2 Nano?", isPresented: $showCohereDownloadConfirmation) {
+            Button("Download") {
+                guard let source = pendingCohereSource else { return }
+                startCohereReconstruction(source: source)
+            }
+            Button("Cancel", role: .cancel) {
+                pendingCohereSource = nil
+            }
+        } message: {
+            Text(
+                "Cohere Transcribe 2 Nano requires a \(RealtimeHistoryCohereReconstructor.modelSizeDisplayName) download."
+            )
+        }
+        #endif
         #if os(macOS)
         .sheet(isPresented: $isSpeakerEditorPresented) {
             speakerEditor
@@ -174,6 +204,10 @@ struct RealtimeHistoryDetailContent: View {
                 reconstructionTask?.cancel()
                 reconstructionTask = nil
             #endif
+            #if arch(arm64) && canImport(FluidAudio)
+                cohereTask?.cancel()
+                cohereTask = nil
+            #endif
         }
         #if os(macOS) && arch(arm64)
         .task(id: currentSession.requestID) {
@@ -182,6 +216,16 @@ struct RealtimeHistoryDetailContent: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { break }
                 reconstructionProgress = await RealtimeHistoryMOSSReconstructor.shared.progress(for: currentSession.requestID)
+            }
+        }
+        #endif
+        #if arch(arm64) && canImport(FluidAudio)
+        .task(id: "cohere-\(currentSession.requestID)") {
+            cohereProgress = await RealtimeHistoryCohereReconstructor.shared.progress(for: currentSession.requestID)
+            while !Task.isCancelled, cohereProgress != nil {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { break }
+                cohereProgress = await RealtimeHistoryCohereReconstructor.shared.progress(for: currentSession.requestID)
             }
         }
         #endif
@@ -287,6 +331,18 @@ struct RealtimeHistoryDetailContent: View {
                         Button(action: requestMOSSReconstruction) {
                             Label(hasBuiltCaptions ? "Rebuild" : "Build Caption", systemImage: "text.magnifyingglass")
                         }
+                        .disabled(isAnyReconstructionActive)
+                        #if canImport(FluidAudio)
+                            if isCohereLanguageSupported {
+                                Button(action: requestCohereReconstruction) {
+                                    Label(
+                                        hasBuiltCohereCaptions ? "Rebuild with Cohere 2 Nano" : "Improve with Cohere 2 Nano",
+                                        systemImage: "waveform.badge.magnifyingglass"
+                                    )
+                                }
+                                .disabled(isAnyReconstructionActive)
+                            }
+                        #endif
                     }
                 #endif
 
@@ -399,13 +455,171 @@ struct RealtimeHistoryDetailContent: View {
         scrollTargetSegmentID = selectedTrack?.activeSegmentID(at: time) ?? selectedTrack?.closestSegmentID(to: time)
     }
 
-    #if os(macOS)
+    #if os(macOS) || (os(iOS) && arch(arm64))
         @ViewBuilder
         private var reconstructionError: some View {
             if let reconstructionMessage {
                 Text(reconstructionMessage)
                     .font(.system(size: 12))
                     .foregroundStyle(colors.textSecondary)
+            }
+        }
+    #endif
+
+    #if arch(arm64) && canImport(FluidAudio)
+        private var isAnyReconstructionActive: Bool {
+            #if os(macOS)
+                return reconstructionProgress != nil || cohereProgress != nil
+            #else
+                return cohereProgress != nil
+            #endif
+        }
+
+        private var hasBuiltCohereCaptions: Bool {
+            currentSession.tracks.contains {
+                $0.audioSource == visibleCaptionSource &&
+                    $0.recognitionModelID == cohereRealtimeHistoryModelID
+            }
+        }
+
+        private var isCohereLanguageSupported: Bool {
+            guard let sourceLanguage = SourceLanguageOption.realtimeOption(englishName: currentSession.sourceLanguage)
+            else {
+                return false
+            }
+            return RecognitionModelDescriptor.cohereTranscribe2Nano.supports(sourceLanguage: sourceLanguage)
+        }
+
+        @ViewBuilder
+        private var cohereUpgradeBanner: some View {
+            if let cohereProgress {
+                HStack(spacing: 6) {
+                    cohereProgressView(cohereProgress)
+                    Text(cohereProgressTitle(cohereProgress))
+                        .font(.system(size: 12))
+                        .foregroundStyle(colors.textSecondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(colors.chipSecondaryBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .help(cohereProgressTitle(cohereProgress))
+                .accessibilityLabel(cohereProgressTitle(cohereProgress))
+            } else {
+                #if os(iOS)
+                    if !hasBuiltCohereCaptions, hasPlayableAudioForVisibleSource, isCohereLanguageSupported {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Improve with Cohere 2 Nano")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(colors.textPrimary)
+                                Text("Re-transcribe locally with higher multilingual accuracy.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(colors.textSecondary)
+                            }
+
+                            Spacer(minLength: 16)
+
+                            Button(action: requestCohereReconstruction) {
+                                Label("Improve", systemImage: "text.magnifyingglass")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 28)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.white)
+                            .background(colors.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .padding(12)
+                        .background(colors.chipSecondaryBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                #endif
+            }
+        }
+
+        @ViewBuilder
+        private func cohereProgressView(_ progress: RealtimeHistoryCohereProgress) -> some View {
+            switch progress {
+            case let .downloading(fraction):
+                ProgressView(value: fraction)
+                    .frame(width: 72)
+            case .loadingModel, .preparingAudio, .transcribing:
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .frame(width: 72)
+            case let .translating(completed, total, _):
+                ProgressView(value: Double(completed), total: Double(max(total, 1)))
+                    .frame(width: 72)
+            }
+        }
+
+        private func cohereProgressTitle(_ progress: RealtimeHistoryCohereProgress) -> String {
+            switch progress {
+            case let .downloading(fraction):
+                return String(localized: "Downloading \(Int((fraction * 100).rounded()))%")
+            case .loadingModel:
+                return String(localized: "Loading model")
+            case .preparingAudio:
+                return String(localized: "Preparing audio")
+            case .transcribing:
+                return String(localized: "Recognizing speech")
+            case let .translating(completed, total, _):
+                return String(localized: "Translating \(completed) of \(total)")
+            }
+        }
+
+        private func requestCohereReconstruction() {
+            guard !isAnyReconstructionActive else { return }
+            reconstructionMessage = nil
+            let source = visibleCaptionSource
+            Task { @MainActor in
+                if await RecognitionModelStore.shared.isModelCached(.cohereTranscribe2Nano) {
+                    startCohereReconstruction(source: source)
+                } else {
+                    pendingCohereSource = source
+                    showCohereDownloadConfirmation = true
+                }
+            }
+        }
+
+        private func startCohereReconstruction(source: RealtimeHistoryAudioSource) {
+            pendingCohereSource = nil
+            cohereProgress = .loadingModel
+            reconstructionMessage = nil
+            cohereTask = Task { @MainActor in
+                defer {
+                    cohereProgress = nil
+                    cohereTask = nil
+                }
+                do {
+                    let track = try await RealtimeHistoryCohereReconstructor.shared.reconstruct(
+                        session: currentSession,
+                        source: source
+                    ) { progress in
+                        cohereProgress = progress
+                    }
+                    try Task.checkCancellation()
+                    currentSession = try TranslationHistoryService.shared.saveRealtimeTrack(
+                        requestID: currentSession.requestID,
+                        track: track
+                    )
+                    visibleCaptionSource = source
+                    selectedTrackID = currentSession.tracks.first {
+                        $0.audioSource == source &&
+                            $0.recognitionModelID == cohereRealtimeHistoryModelID
+                    }?.id
+                    trackDisplayMode = .single
+                } catch is CancellationError {
+                    return
+                } catch {
+                    historyDetailLogger.error(
+                        "Cohere reconstruction failed: \(String(describing: error), privacy: .public)"
+                    )
+                    reconstructionMessage = error.localizedDescription
+                }
             }
         }
     #endif
@@ -514,7 +728,7 @@ struct RealtimeHistoryDetailContent: View {
         }
 
         private func requestMOSSReconstruction() {
-            guard reconstructionProgress == nil else { return }
+            guard !isAnyReconstructionActive else { return }
             reconstructionMessage = nil
             let source = visibleCaptionSource
             Task { @MainActor in
@@ -819,6 +1033,7 @@ struct RealtimeHistoryDetailContent: View {
             ($0.audioSource ?? session.primaryAudioSource) == source
         }
         return tracks.first(where: { $0.recognitionModelID == mossRealtimeHistoryModelID })?.id
+            ?? tracks.first(where: { $0.recognitionModelID == cohereRealtimeHistoryModelID })?.id
             ?? tracks.first(where: { $0.id == session.primaryTrackID })?.id
             ?? tracks.first?.id
     }
@@ -831,7 +1046,13 @@ struct RealtimeHistoryDetailContent: View {
         if track.recognitionModelID == mossRealtimeHistoryModelID {
             return String(localized: "MOSS Optimized")
         }
-        let realtimeTracks = displayTracks.filter { $0.recognitionModelID != mossRealtimeHistoryModelID }
+        if track.recognitionModelID == cohereRealtimeHistoryModelID {
+            return String(localized: "Cohere 2 Nano")
+        }
+        let realtimeTracks = displayTracks.filter {
+            $0.recognitionModelID != mossRealtimeHistoryModelID &&
+                $0.recognitionModelID != cohereRealtimeHistoryModelID
+        }
         if realtimeTracks.count > 1 {
             return String(localized: "Realtime Draft · \(track.recognitionModelDisplayName)")
         }
@@ -839,7 +1060,9 @@ struct RealtimeHistoryDetailContent: View {
     }
 
     private func versionIcon(for track: RealtimeHistoryTrack) -> String {
-        track.recognitionModelID == mossRealtimeHistoryModelID ? "sparkles" : "waveform"
+        let isOptimized = track.recognitionModelID == mossRealtimeHistoryModelID ||
+            track.recognitionModelID == cohereRealtimeHistoryModelID
+        return isOptimized ? "sparkles" : "waveform"
     }
 
     private func hasCopyableText(for track: RealtimeHistoryTrack) -> Bool {

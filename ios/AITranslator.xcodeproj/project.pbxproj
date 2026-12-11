@@ -1820,8 +1820,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/FluidInference/FluidAudio.git";
 			requirement = {
-				kind = exactVersion;
-				version = 0.17.7;
+				kind = revision;
+				revision = 21da845be254c736aa7f02e68e0b5e129f8deb6f;
 			};
 		};
 		A10000010000000000000003 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {

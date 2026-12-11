@@ -125,6 +125,20 @@ struct RealtimeIncrementalTranslationStateTests {
         #expect(requests.map(\.translationText) == ["First.", "Second?"])
     }
 
+    @Test("Holds the last unconfirmed sentence until text follows it")
+    func holdsLastUnconfirmedSentenceUntilTextFollows() throws {
+        var state = RealtimeIncrementalTranslationState()
+        state.updateSources(committedText: "", pendingText: "You hear a lot of consonants.")
+        #expect(state.finalRequests().isEmpty)
+        #expect(state.pendingSourceText == "You hear a lot of consonants.")
+
+        state.updateSources(committedText: "", pendingText: "You hear a lot of consonants followed by vowels.")
+        #expect(state.sourceSegments.isEmpty)
+
+        state.updateSources(committedText: "You hear a lot of consonants followed by vowels.", pendingText: "")
+        #expect(state.finalRequests().map(\.translationText) == ["You hear a lot of consonants followed by vowels."])
+    }
+
     @Test("Keeps sentence pair order after translating completed partial sentences")
     func keepsSentencePairOrderAfterTranslatingCompletedPartialSentences() throws {
         var state = RealtimeIncrementalTranslationState()
@@ -164,14 +178,14 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "This is the Sec sauce."
+            pendingText: "This is the Sec sauce. Next"
         )
         let oldRequests = state.finalRequests()
         let oldRequest = try #require(oldRequests.first)
         state.applyFinal("旧翻译", for: oldRequest)
         state.updateSources(
             committedText: "",
-            pendingText: "This is the secret sauce."
+            pendingText: "This is the secret sauce. Next"
         )
         let correctedRequests = state.finalRequests()
         #expect(state.sentencePairs == [
@@ -185,7 +199,7 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "Today I'm going to talk about the big things in the US."
+            pendingText: "Today I'm going to talk about the big things in the US. Next"
         )
         let requests = state.finalRequests()
         let request = try #require(requests.first)
@@ -193,7 +207,7 @@ struct RealtimeIncrementalTranslationStateTests {
         #expect(applied)
         state.updateSources(
             committedText: "",
-            pendingText: "Today, I'm going to talk about the big things in the US."
+            pendingText: "Today, I'm going to talk about the big things in the US. Next"
         )
         let followUpRequests = state.finalRequests()
         #expect(state.sentencePairs.count == 1)
@@ -206,7 +220,7 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "People like to joke about how big things are."
+            pendingText: "People like to joke about how big things are. Next"
         )
         let requests = state.finalRequests()
         let request = try #require(requests.first)

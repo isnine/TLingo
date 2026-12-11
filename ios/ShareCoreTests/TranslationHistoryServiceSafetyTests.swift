@@ -178,7 +178,8 @@ struct TranslationHistoryServiceSafetyTests {
             updatedTrack.segments[0].sourceText = "Updated"
             let updated = try service.saveRealtimeTrack(requestID: requestID, track: updatedTrack)
 
-            let mossTracks = updated.tracks.filter { $0.recognitionModelID == "moss-transcribe-diarize" }
+            let isMossTrack: (RealtimeHistoryTrack) -> Bool = { $0.recognitionModelID == "moss-transcribe-diarize" }
+            let mossTracks = updated.tracks.filter(isMossTrack)
             #expect(mossTracks.count == 1)
             #expect(mossTracks.first?.id == savedTrackID)
             #expect(mossTracks.first?.segments.first?.sourceText == "Updated")

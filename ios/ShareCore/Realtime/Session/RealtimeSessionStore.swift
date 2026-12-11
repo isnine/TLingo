@@ -114,6 +114,7 @@ public final class RealtimeSessionStore: ObservableObject {
     }
 
     public internal(set) var audioSampleCount = 0
+    @Published public internal(set) var latency = RealtimeLatency()
     public let inputLevel = RealtimeInputLevel()
     #if os(macOS)
         @Published public internal(set) var laneConfigurations: [RealtimeLaneConfiguration] = []
@@ -365,9 +366,7 @@ public final class RealtimeSessionStore: ObservableObject {
         }
 
         public var hasMOSSLane: Bool {
-            laneConfigurations.contains {
-                $0.recognitionModelID == RecognitionModelDescriptor.mossTranscribeDiarize.id
-            }
+            laneConfigurations.contains { $0.recognitionModel.isOfflineOnly }
         }
 
         public var canPauseCurrentSession: Bool {
@@ -414,7 +413,7 @@ public final class RealtimeSessionStore: ObservableObject {
                     }
                     model = descriptor
                 }
-                if model.runtime == .mossOffline {
+                if model.isOfflineOnly {
                     guard RecognitionModelStore.isRuntimeSupported(model) else {
                         return .unsupportedRecognitionModel(model.title)
                     }
@@ -448,7 +447,7 @@ public final class RealtimeSessionStore: ObservableObject {
             physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
         ) -> Bool {
             guard physicalMemory < 24 * 1024 * 1024 * 1024 else { return false }
-            return configurations.contains { $0.recognitionModel.runtime == .mossOffline } &&
+            return configurations.contains { $0.recognitionModel.isOfflineOnly } &&
                 configurations.contains { $0.recognitionModel.runtime.isLocalStreamingRuntime }
         }
 
@@ -499,10 +498,9 @@ public final class RealtimeSessionStore: ObservableObject {
                 throw RealtimePipelineError.duplicateLane
             }
             if !translationProvider.streamsSpeechTranslation {
-                guard model.runtime != .mossOffline || hasImportedAudio else {
-                    throw RealtimeRecognizerError.unsupportedModel(model.id)
-                }
-                guard model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else {
+                guard !model.isOfflineOnly || hasImportedAudio,
+                      model.supports(sourceLanguage: preferences.realtimeSourceLanguage)
+                else {
                     throw RealtimeRecognizerError.unsupportedModel(model.id)
                 }
                 guard await RecognitionModelStore.shared.isModelCached(model) else {
@@ -556,7 +554,7 @@ public final class RealtimeSessionStore: ObservableObject {
             primaryLaneID = id
             realtimePipelineCoordinator.setPrimaryLaneID(id)
             if let configuration = primaryLaneConfiguration {
-                if configuration.recognitionModel.runtime != .mossOffline {
+                if !configuration.recognitionModel.isOfflineOnly {
                     preferences.setRealtimeRecognitionModelID(configuration.recognitionModelID)
                 }
                 preferences.setRealtimeTranslationProvider(configuration.translationProvider)
@@ -577,7 +575,7 @@ public final class RealtimeSessionStore: ObservableObject {
             }
             let model = RecognitionModelStore.selectableDescriptor(forModelID: recognitionModelID)
             guard translationProvider.streamsSpeechTranslation ||
-                (model.runtime != .mossOffline || hasImportedAudio) &&
+                (!model.isOfflineOnly || hasImportedAudio) &&
                 model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else { return }
             let combinationKey = RealtimeLaneConfiguration(recognitionModelID: model.id, translationProvider: translationProvider)
                 .combinationKey
@@ -586,18 +584,18 @@ public final class RealtimeSessionStore: ObservableObject {
             }
             guard !duplicate else { return }
             let previousModelID = laneConfigurations[index].recognitionModelID
-            if model.runtime == .mossOffline,
+            if model.isOfflineOnly,
                previousModelID != model.id
             {
                 preMOSSRecognitionModelIDs[id] = previousModelID
-            } else if model.runtime != .mossOffline {
+            } else if !model.isOfflineOnly {
                 preMOSSRecognitionModelIDs[id] = nil
             }
             laneConfigurations[index].recognitionModelID = model.id
             laneConfigurations[index].translationProvider = translationProvider
             laneSnapshots[index] = RealtimeLaneSnapshot(configuration: laneConfigurations[index])
             if id == primaryLaneID {
-                if model.runtime != .mossOffline {
+                if !model.isOfflineOnly {
                     preferences.setRealtimeRecognitionModelID(model.id)
                 }
                 preferences.setRealtimeTranslationProvider(translationProvider)
@@ -612,7 +610,7 @@ public final class RealtimeSessionStore: ObservableObject {
 
         func persistLaneConfiguration() {
             let persistentConfigurations = laneConfigurations.map { configuration in
-                guard configuration.recognitionModel.runtime == .mossOffline else {
+                guard configuration.recognitionModel.isOfflineOnly else {
                     return configuration
                 }
                 var restored = configuration
@@ -631,7 +629,7 @@ public final class RealtimeSessionStore: ObservableObject {
         func restorePreMOSSRecognitionModels() {
             guard !preMOSSRecognitionModelIDs.isEmpty else { return }
             for index in laneConfigurations.indices {
-                guard laneConfigurations[index].recognitionModel.runtime == .mossOffline else { continue }
+                guard laneConfigurations[index].recognitionModel.isOfflineOnly else { continue }
                 laneConfigurations[index].recognitionModelID =
                     preMOSSRecognitionModelIDs[laneConfigurations[index].id] ??
                     RecognitionModelDescriptor.appleSpeech.id
@@ -968,7 +966,7 @@ public final class RealtimeSessionStore: ObservableObject {
             else {
                 return
             }
-            await RealtimeFluidAudioEngineCache.shared.prewarm(model)
+            await CohereTranscribeService.shared.prewarm()
         #endif
     }
 
@@ -1065,6 +1063,7 @@ public final class RealtimeSessionStore: ObservableObject {
         captionClearAnchor = .empty
         transcriptAccumulator.reset()
         translationState.reset()
+        latency = RealtimeLatency()
         #if os(iOS)
             resetGeminiLiveTranscript()
         #endif

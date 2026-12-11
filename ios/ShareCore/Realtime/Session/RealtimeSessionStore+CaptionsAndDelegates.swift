@@ -493,6 +493,11 @@ extension RealtimeSessionStore {
         switch result.response {
         case let .success(text):
             let applied = translationState.applyFinalTranslationSuccess(result, request: request)
+            #if os(iOS)
+                if applied {
+                    latency.noteTranslation(of: request)
+                }
+            #endif
             let segmentCount = translationState.sourceSegments.count
             let pairCount = translationState.sentencePairs.count
             let isStillDisplayed = translationState.sentencePairs.contains { $0.original == request.translationText }

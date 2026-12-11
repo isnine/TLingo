@@ -44,7 +44,7 @@
             let baseline = footprintMiB()
             let initial = try await run(modelID: modelID, seconds: seconds, allowsDownload: allowsDownload)
             let restart = try await run(modelID: modelID, seconds: seconds, allowsDownload: false)
-            await RealtimeFluidAudioEngineCache.shared.purge(reason: "benchmark")
+            await CohereTranscribeService.shared.purge(reason: "benchmark")
             try await Task.sleep(for: .seconds(2))
             return LifecycleReport(
                 footprintBeforeLoadMiB: baseline, initial: initial, restart: restart,
