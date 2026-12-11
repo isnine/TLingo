@@ -170,31 +170,64 @@ struct CohereTranscribeHelpersTests {
             #expect(tailSamples.count == 20 * CoherePseudoStreamingBuffer.frameSampleCount)
         }
 
-        @Test("Keeps drafts pending across revisions until boundary commit")
-        func keepsDraftsPendingUntilCommit() throws {
+        @Test("LocalAgreement commits agreed prefix early only when trailing speech follows")
+        func localAgreementCommitsEarlyWithTrailingSpeech() throws {
             var state = RealtimeStreamingTranscriptState()
-            let firstUpdated = state.updatePendingDraft("Hello everyone here. How are?", audioOffset: 1.5)
-            #expect(firstUpdated)
-            let draftID = try #require(state.pendingSegment?.id)
-            #expect(state.stableSegments.isEmpty)
-            #expect(state.pendingText == "Hello everyone here. How are?")
 
-            let secondUpdated = state.updatePendingDraft("Hello, everyone here. How are you doing?", audioOffset: 2.5)
-            #expect(secondUpdated)
+            // Single draft with synthetic period must stay pending.
+            let draft1 = state.updateLocalAgreementDraft("Hello everyone here. How are you doing today?", audioOffset: 1.5)
+            #expect(draft1)
             #expect(state.stableSegments.isEmpty)
-            #expect(state.pendingSegment?.id == draftID)
-            #expect(state.pendingText == "Hello, everyone here. How are you doing?")
+            let pendingID = try #require(state.pendingSegment?.id)
 
-            let committed = state.commit(
-                "Hello, everyone here. How are you doing?",
-                boundaryReason: .pause,
-                audioOffset: 3.0
+            // Revised first sentence resets agreement without early commit.
+            let draft2 = state.updateLocalAgreementDraft("Hello, everyone else. Next sentence is starting now", audioOffset: 2.5)
+            #expect(draft2)
+            #expect(state.stableSegments.isEmpty)
+
+            // Second consecutive draft agreeing on sentence 1 with >=3 trailing words commits sentence 1 early!
+            let draft3 = state.updateLocalAgreementDraft(
+                "Hello, everyone else. Next sentence is starting now today",
+                audioOffset: 3.5
             )
-            #expect(committed)
+            #expect(draft3)
+            #expect(state.stableSegments.map(\.text) == ["Hello, everyone else."])
+            #expect(state.stableSegments.first?.id == pendingID)
+            #expect(state.pendingText == "Next sentence is starting now today")
+
+            // Final pause commit strips already-committed prefix (even with punctuation drift) without duplicating.
+            let finalCommit = state.commit(
+                "Hello everyone else. Next sentence is starting now today.",
+                boundaryReason: .pause,
+                audioOffset: 4.0
+            )
+            #expect(finalCommit)
             state.beginEngineGeneration()
-            #expect(state.stableSegments.map(\.text) == ["Hello, everyone here.", "How are you doing?"])
-            #expect(state.stableSegments.first?.id == draftID)
+            #expect(state.stableSegments.map(\.text) == ["Hello, everyone else.", "Next sentence is starting now today."])
             #expect(state.pendingText.isEmpty)
+        }
+
+        @Test("Re-transcribed wording never repeats committed sentences", arguments: [
+            "But here is the problem. When you build with Xcode 27.1, your app must support liquid glass.",
+            "But here is the problem. When you build with Xcode 27, your app must support Liquid Glass.",
+        ])
+        func rewordedWindowDoesNotRepeatCommittedSentences(final: String) {
+            let sentences = [
+                "But here is the problem.",
+                "When you build with Xcode 27.1, your app must support Liquid Glass.",
+            ]
+            let draft = sentences.joined(separator: " ") + " So every screen needs work"
+            var state = RealtimeStreamingTranscriptState()
+            state.updateLocalAgreementDraft(draft, audioOffset: 5)
+            state.updateLocalAgreementDraft(draft + " today", audioOffset: 6.5)
+            #expect(state.stableSegments.map(\.text) == sentences)
+
+            var withTail = state
+            withTail.commit(final + " So every screen needs work.", boundaryReason: .pause, audioOffset: 8)
+            #expect(withTail.stableSegments.map(\.text) == sentences + ["So every screen needs work."])
+
+            state.commit(final, boundaryReason: .pause, audioOffset: 8)
+            #expect(state.stableSegments.map(\.text) == sentences)
         }
 
         @Test("Handles re-transcribed punctuation drift without duplicating committed sentences")

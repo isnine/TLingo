@@ -124,6 +124,7 @@
         struct Lane: Encodable {
             let recognitionModelID: String
             var visibleWords: [DebugEvalWords] = []
+            var stableWords: [DebugEvalWords] = []
             var pairs: [DebugEvalPair] = []
         }
 
@@ -144,6 +145,10 @@
                     .split(whereSeparator: \.isWhitespace).count
                 if lanes[index].visibleWords.last?.count != words {
                     lanes[index].visibleWords.append(.init(time: time, count: words))
+                }
+                let stableWords = snapshot.sourceText.split(whereSeparator: \.isWhitespace).count
+                if lanes[index].stableWords.last?.count != stableWords {
+                    lanes[index].stableWords.append(.init(time: time, count: stableWords))
                 }
                 for pair in snapshot.sentencePairs {
                     let hasTranslation = !pair.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

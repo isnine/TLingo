@@ -23,431 +23,6 @@
         let pendingChunkCount: Int
     }
 
-    struct RealtimeStreamingTranscriptState {
-        // Pauses are the primary boundary; these word-count fallbacks only cover continuous speech.
-        private static let minimumBoundaryWordCount = 20
-        private static let weakBoundaryWordCount = 40
-        private static let maximumBoundaryWordCount = 56
-        private static let clauseTerminators: Set<Character> = [",", ";", ":", "，", "；", "：", "、"]
-        // "I", "but", and "so" appear mid-sentence too often ("but I honestly") to be strong starts.
-        private static let likelySentenceStarters: Set<String> = [
-            "we", "he", "she", "they", "it", "there", "this",
-            "what", "why", "how", "when", "meanwhile", "anyway",
-        ]
-        private static let weakSentenceStarters: Set<String> = [
-            "and", "because", "but", "so", "however", "therefore",
-        ]
-        private static let precedingConnectors: Set<String> = [
-            "and", "or", "but", "so", "that", "because", "when", "if", "while", "as", "although", "though",
-            "which", "who", "where", "what", "how", "like", "than", "then", "um", "uh",
-            "the", "a", "an", "to", "of", "in", "on", "at", "for", "with", "about", "from", "into", "by",
-            "is", "was", "are", "were", "be", "do", "did", "does", "know", "think", "guess", "mean", "said", "see",
-        ]
-
-        private(set) var stableSegments: [RealtimeRecognitionSegment] = []
-        private(set) var stableText = ""
-        private(set) var flatStableText = ""
-        private(set) var pendingSegment: RealtimeRecognitionSegment?
-        private var currentSegmentStartOffset: TimeInterval = 0
-        private var committedRawPrefix = ""
-        private var committedNormalizedPrefix = ""
-        private var committedInGeneration: [String] = []
-        private var lastRawPartialText = ""
-        private var lastNormalizedTail = ""
-
-        var pendingText: String {
-            pendingSegment?.text ?? ""
-        }
-
-        @discardableResult
-        mutating func updatePartial(_ text: String, audioOffset: TimeInterval) -> Bool {
-            guard text != lastRawPartialText else { return false }
-
-            let uncommittedText: String
-            let usedFastPrefixPath: Bool
-            if let rawTail = Self.uncommittedRawTail(from: text, committedRawPrefix: committedRawPrefix) {
-                let normalizedTail = Self.normalized(rawTail)
-                guard !committedRawPrefix.isEmpty || !normalizedTail.isEmpty else { return false }
-                if normalizedTail == lastNormalizedTail {
-                    lastRawPartialText = text
-                    return false
-                }
-                uncommittedText = normalizedTail
-                usedFastPrefixPath = true
-            } else {
-                let normalized = Self.normalized(text)
-                guard !normalized.isEmpty else { return false }
-                let tail = Self.uncommittedNormalizedTail(
-                    from: normalized,
-                    committedNormalizedPrefix: committedNormalizedPrefix,
-                    committedInGeneration: committedInGeneration
-                )
-                if tail == lastNormalizedTail {
-                    lastRawPartialText = text
-                    return false
-                }
-                uncommittedText = tail
-                usedFastPrefixPath = false
-            }
-
-            lastRawPartialText = text
-            let split = RealtimeTranscriptSegmenter.completedSegmentsAndPending(from: uncommittedText)
-            let previousPendingID = pendingSegment?.id
-            let previousPendingText = pendingSegment?.text ?? ""
-            var completedSegments = split.segments.map {
-                ($0, RealtimeRecognitionBoundaryReason.punctuation)
-            }
-            var pendingWords = split.pending.split(whereSeparator: \.isWhitespace)
-            while let boundaryIndex = Self.fallbackBoundaryIndex(in: pendingWords) {
-                completedSegments.append((
-                    pendingWords.prefix(boundaryIndex).joined(separator: " "),
-                    .lengthFallback
-                ))
-                pendingWords.removeFirst(boundaryIndex)
-            }
-            let pendingText = pendingWords.joined(separator: " ")
-            lastNormalizedTail = pendingText
-            let segmentDuration = completedSegments.isEmpty
-                ? 0
-                : max(0, audioOffset - currentSegmentStartOffset) / Double(completedSegments.count)
-
-            for (index, completedSegment) in completedSegments.enumerated() {
-                let startOffset = currentSegmentStartOffset + segmentDuration * Double(index)
-                let endOffset = currentSegmentStartOffset + segmentDuration * Double(index + 1)
-                let segment = RealtimeRecognitionSegment(
-                    id: index == 0 ? previousPendingID ?? UUID() : UUID(),
-                    text: completedSegment.0,
-                    startOffset: startOffset,
-                    endOffset: endOffset,
-                    boundaryReason: completedSegment.1
-                )
-                appendStableSegment(segment)
-                committedInGeneration.append(segment.text)
-                if committedNormalizedPrefix.isEmpty {
-                    committedNormalizedPrefix = segment.text
-                } else {
-                    committedNormalizedPrefix += " " + segment.text
-                }
-            }
-            if !completedSegments.isEmpty {
-                currentSegmentStartOffset = audioOffset
-                committedRawPrefix = Self.committedRawPrefix(
-                    in: text,
-                    excludingTrailingNonWhitespaceFrom: pendingText
-                )
-                RealtimeLog.log(
-                    "fluid",
-                    """
-                    segment commit +\(completedSegments.count) at=\(String(format: "%.1fs", audioOffset)) \
-                    reasons=\(completedSegments.map(\.1.rawValue)) committedSegs=\(committedInGeneration.count) \
-                    fast=\(usedFastPrefixPath) new=\(RealtimeLog.segments(completedSegments.map(\.0), tail: 4)) \
-                    pending=\(RealtimeLog.text(pendingText))
-                    """
-                )
-            }
-
-            pendingSegment = pendingText.isEmpty ? nil : RealtimeRecognitionSegment(
-                id: completedSegments.isEmpty ? previousPendingID ?? UUID() : UUID(),
-                text: pendingText,
-                startOffset: currentSegmentStartOffset,
-                endOffset: audioOffset,
-                boundaryReason: .stableWindow
-            )
-            return !completedSegments.isEmpty || previousPendingText != pendingText
-        }
-
-        /// Replaces only the unfinished pending caption during pseudo-streaming drafts, without
-        /// committing incomplete sentences that a later re-transcription may revise.
-        @discardableResult
-        mutating func updatePendingDraft(_ text: String, audioOffset: TimeInterval) -> Bool {
-            let normalized = Self.normalized(text)
-            guard !normalized.isEmpty, normalized != pendingText else { return false }
-            pendingSegment = RealtimeRecognitionSegment(
-                id: pendingSegment?.id ?? UUID(),
-                alreadyNormalizedText: normalized,
-                startOffset: pendingSegment?.startOffset ?? currentSegmentStartOffset,
-                endOffset: max(currentSegmentStartOffset, audioOffset),
-                speakerID: pendingSegment?.speakerID,
-                boundaryReason: .stableWindow
-            )
-            return true
-        }
-
-        func makeSnapshot(
-            audioOffset: TimeInterval? = nil,
-            tokenTimings: [RealtimeRecognitionTokenTiming] = [],
-            isTerminal: Bool = false
-        ) -> RealtimeRecognitionSnapshot {
-            RealtimeRecognitionSnapshot(
-                precomputedStableText: stableText,
-                precomputedFlatStableText: flatStableText,
-                stableSegments: stableSegments,
-                pendingSegment: pendingSegment,
-                tokenTimings: tokenTimings,
-                audioOffset: audioOffset,
-                isTerminal: isTerminal
-            )
-        }
-
-        @discardableResult
-        mutating func commit(
-            _ text: String? = nil,
-            boundaryReason: RealtimeRecognitionBoundaryReason,
-            audioOffset: TimeInterval
-        ) -> Bool {
-            let updated = text.map { updatePartial($0, audioOffset: audioOffset) } ?? false
-            let committed = commitPending(boundaryReason: boundaryReason, endOffset: audioOffset)
-            return updated || committed
-        }
-
-        mutating func reset() {
-            stableSegments.removeAll()
-            stableText = ""
-            flatStableText = ""
-            pendingSegment = nil
-            currentSegmentStartOffset = 0
-            beginEngineGeneration()
-        }
-
-        mutating func beginEngineGeneration() {
-            committedRawPrefix = ""
-            committedNormalizedPrefix = ""
-            committedInGeneration.removeAll()
-            lastRawPartialText = ""
-            lastNormalizedTail = ""
-        }
-
-        private mutating func appendStableSegment(_ segment: RealtimeRecognitionSegment) {
-            guard !segment.text.isEmpty else { return }
-            stableSegments.append(segment)
-            if stableText.isEmpty {
-                stableText = segment.text
-                flatStableText = segment.text
-            } else {
-                stableText += "\n\n" + segment.text
-                flatStableText += " " + segment.text
-            }
-        }
-
-        private mutating func commitPending(
-            boundaryReason: RealtimeRecognitionBoundaryReason,
-            endOffset: TimeInterval
-        ) -> Bool {
-            guard let pendingSegment else { return false }
-            RealtimeLog.log(
-                "fluid",
-                """
-                pending commit reason=\(boundaryReason.rawValue) at=\(String(format: "%.1fs", endOffset)) \
-                text=\(RealtimeLog.text(pendingSegment.text))
-                """
-            )
-            appendStableSegment(RealtimeRecognitionSegment(
-                id: pendingSegment.id,
-                alreadyNormalizedText: pendingSegment.text,
-                startOffset: pendingSegment.startOffset,
-                endOffset: endOffset,
-                speakerID: pendingSegment.speakerID,
-                boundaryReason: boundaryReason
-            ))
-            self.pendingSegment = nil
-            currentSegmentStartOffset = endOffset
-            return true
-        }
-
-        private static func normalized<S: StringProtocol>(_ text: S) -> String {
-            text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        }
-
-        private static func uncommittedRawTail(from text: String, committedRawPrefix: String) -> Substring? {
-            guard !committedRawPrefix.isEmpty else { return text[...] }
-            let prefixUTF8Count = committedRawPrefix.utf8.count
-            guard text.utf8.count >= prefixUTF8Count else { return nil }
-            let splitUTF8 = text.utf8.index(text.utf8.startIndex, offsetBy: prefixUTF8Count)
-            guard text.utf8[..<splitUTF8].elementsEqual(committedRawPrefix.utf8),
-                  let splitIndex = splitUTF8.samePosition(in: text)
-            else {
-                return nil
-            }
-            return text[splitIndex...]
-        }
-
-        private static func uncommittedNormalizedTail(
-            from normalized: String,
-            committedNormalizedPrefix: String,
-            committedInGeneration: [String]
-        ) -> String {
-            guard !committedNormalizedPrefix.isEmpty else { return normalized }
-            if normalized.hasPrefix(committedNormalizedPrefix) {
-                return String(normalized.dropFirst(committedNormalizedPrefix.count))
-                    .trimmingCharacters(in: .whitespaces)
-            }
-            for segmentText in committedInGeneration.reversed() {
-                if let range = normalized.range(of: segmentText, options: .backwards) {
-                    return String(normalized[range.upperBound...])
-                        .trimmingCharacters(in: .whitespaces)
-                }
-            }
-            if let anchorTail = punctuationInsensitiveTail(
-                from: normalized,
-                committedNormalizedPrefix: committedNormalizedPrefix,
-                committedInGeneration: committedInGeneration
-            ) {
-                return anchorTail
-            }
-            let committedWords = committedNormalizedPrefix.split(whereSeparator: \.isWhitespace)
-            let words = normalized.split(whereSeparator: \.isWhitespace)
-            if words.count > 1, committedWords.count > 1 {
-                return words.dropFirst(min(committedWords.count, words.count)).joined(separator: " ")
-            }
-            if normalized.count > committedNormalizedPrefix.count {
-                return String(normalized.dropFirst(committedNormalizedPrefix.count))
-                    .trimmingCharacters(in: .whitespaces)
-            }
-            return ""
-        }
-
-        private static func committedRawPrefix(
-            in text: String,
-            excludingTrailingNonWhitespaceFrom pendingText: String
-        ) -> String {
-            var pendingNonWhitespace = 0
-            for character in pendingText where !character.isWhitespace {
-                pendingNonWhitespace += 1
-            }
-            var splitIndex = text.endIndex
-            if pendingNonWhitespace > 0 {
-                var remaining = pendingNonWhitespace
-                while splitIndex > text.startIndex, remaining > 0 {
-                    splitIndex = text.index(before: splitIndex)
-                    if !text[splitIndex].isWhitespace {
-                        remaining -= 1
-                    }
-                }
-            }
-            while splitIndex > text.startIndex {
-                let prev = text.index(before: splitIndex)
-                guard text[prev].isWhitespace else { break }
-                splitIndex = prev
-            }
-            return String(text[..<splitIndex])
-        }
-
-        private static func fallbackBoundaryIndex(in words: [Substring]) -> Int? {
-            guard words.count > minimumBoundaryWordCount else { return nil }
-
-            // Split after a clause mark; the word following it must already exist.
-            let clauseRange = minimumBoundaryWordCount ..< min(words.count, maximumBoundaryWordCount + 1)
-            if let index = clauseRange.first(where: {
-                words[$0 - 1].last.map(clauseTerminators.contains) == true
-            }) {
-                return index
-            }
-
-            let strongRange = minimumBoundaryWordCount ..< min(words.count, weakBoundaryWordCount)
-            if let index = strongRange.first(where: { isLikelySentenceStart(words, at: $0) }) {
-                return index
-            }
-
-            if words.count > weakBoundaryWordCount {
-                let weakRange = minimumBoundaryWordCount ..< min(words.count, maximumBoundaryWordCount)
-                if let index = weakRange.first(where: {
-                    weakSentenceStarters.contains(words[$0].lowercased())
-                }) {
-                    return index
-                }
-            }
-
-            return words.count >= maximumBoundaryWordCount ? maximumBoundaryWordCount : nil
-        }
-
-        private static func isLikelySentenceStart(_ words: [Substring], at index: Int) -> Bool {
-            let word = words[index].lowercased()
-            guard likelySentenceStarters.contains(word) else { return false }
-            let previousWord = words[index - 1].lowercased()
-            return !precedingConnectors.contains(previousWord)
-        }
-    }
-
-    private extension RealtimeStreamingTranscriptState {
-        /// Matches committed text ignoring punctuation and casing drift introduced when pseudo-streaming
-        /// re-transcribes a growing window (e.g. `"Hello everyone."` -> `"Hello, everyone. Today..."`).
-        static func punctuationInsensitiveTail(
-            from normalized: String,
-            committedNormalizedPrefix: String,
-            committedInGeneration: [String]
-        ) -> String? {
-            let haystack = alphanumericElements(in: normalized)
-            guard !haystack.isEmpty else { return nil }
-
-            let fullTarget = alphanumericCharacters(in: committedNormalizedPrefix)
-            if !fullTarget.isEmpty,
-               haystack.count >= fullTarget.count,
-               zip(haystack, fullTarget).allSatisfy({ $0.char == $1 })
-            {
-                return tailSubstring(in: normalized, afterMatchEnd: haystack[fullTarget.count - 1].endIndex)
-            }
-
-            for segmentText in committedInGeneration.reversed() {
-                let target = alphanumericCharacters(in: segmentText)
-                guard target.count >= 4, haystack.count >= target.count else { continue }
-                for start in stride(from: haystack.count - target.count, through: 0, by: -1) {
-                    var matched = true
-                    for offset in 0 ..< target.count where haystack[start + offset].char != target[offset] {
-                        matched = false
-                        break
-                    }
-                    if matched {
-                        return tailSubstring(
-                            in: normalized,
-                            afterMatchEnd: haystack[start + target.count - 1].endIndex
-                        )
-                    }
-                }
-            }
-            return nil
-        }
-
-        static func alphanumericCharacters(in text: String) -> [Character] {
-            text.lowercased().filter { character in
-                character.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
-            }
-        }
-
-        static func alphanumericElements(
-            in text: String
-        ) -> [(endIndex: String.Index, char: Character)] {
-            var elements: [(endIndex: String.Index, char: Character)] = []
-            var index = text.startIndex
-            while index < text.endIndex {
-                let nextIndex = text.index(after: index)
-                let character = text[index]
-                if character.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) }) {
-                    for lowerChar in character.lowercased() {
-                        elements.append((endIndex: nextIndex, char: lowerChar))
-                    }
-                }
-                index = nextIndex
-            }
-            return elements
-        }
-
-        static func tailSubstring(in text: String, afterMatchEnd endIndex: String.Index) -> String {
-            let trailingPunctuation: Set<Character> = [
-                ".", ",", "!", "?", ";", ":", "。", "，", "！", "？", "、", "…", "\"", "'", "”", "’", ")", "]",
-            ]
-            var cursor = endIndex
-            while cursor < text.endIndex {
-                let character = text[cursor]
-                if character.isWhitespace || trailingPunctuation.contains(character) {
-                    cursor = text.index(after: cursor)
-                } else {
-                    break
-                }
-            }
-            return String(text[cursor...])
-        }
-    }
-
     final class RealtimeFluidAudioRecognizer: @unchecked Sendable, RealtimeRecognizer {
         private struct StopResources {
             let processingTask: Task<Void, Never>?
@@ -668,27 +243,32 @@
                                 language: resources.cohereLanguage,
                                 convertsToTraditionalChinese: resources.convertsToTraditionalChinese
                             )
-                            stateLock.withLock {
-                                _ = transcriptState.commit(text, boundaryReason: reason, audioOffset: endOffset)
-                                transcriptState.beginEngineGeneration()
+                            let committed = stateLock.withLock {
+                                commitWindowTextLocked(
+                                    text,
+                                    reason: reason,
+                                    audioOffset: endOffset
+                                )
                             }
-                            publishCurrentSnapshot(sessionID: resources.sessionID)
+                            if committed {
+                                publishCurrentSnapshot(sessionID: resources.sessionID)
+                            }
                         }
                     }
 
                     let finalAction = stateLock.withLock { pseudoStreamingBuffer.finish() }
                     if case let .commit(samples, endOffset, reason) = finalAction {
-                        let finalText = try await transcribeWindow(
+                        let text = try await transcribeWindow(
                             samples: samples,
                             models: models,
                             language: resources.cohereLanguage,
                             convertsToTraditionalChinese: resources.convertsToTraditionalChinese
                         )
-                        finalTextLength = finalText.count
+                        finalTextLength = text.count
                         _ = stateLock.withLock {
-                            transcriptState.commit(
-                                finalText,
-                                boundaryReason: reason,
+                            commitWindowTextLocked(
+                                text,
+                                reason: reason,
                                 audioOffset: endOffset
                             )
                         }
@@ -812,13 +392,11 @@
                         )
                         let changed = stateLock.withLock {
                             guard sessionID == activeSessionID else { return false }
-                            let committed = transcriptState.commit(
+                            return commitWindowTextLocked(
                                 text,
-                                boundaryReason: reason,
+                                reason: reason,
                                 audioOffset: endOffset
                             )
-                            transcriptState.beginEngineGeneration()
-                            return committed
                         }
                         if changed {
                             RealtimeLog.log(
@@ -845,7 +423,7 @@
                         let changed = stateLock.withLock {
                             guard sessionID == activeSessionID else { return false }
                             partialCallbackCount += 1
-                            return transcriptState.updatePendingDraft(text, audioOffset: endOffset)
+                            return transcriptState.updateLocalAgreementDraft(text, audioOffset: endOffset)
                         }
                         if changed {
                             publishCurrentSnapshot(sessionID: sessionID)
@@ -856,6 +434,18 @@
                     }
                 }
             }
+        }
+
+        /// Commits a window boundary and starts the next window's transcript.
+        /// Must be called with `stateLock` held.
+        func commitWindowTextLocked(
+            _ text: String,
+            reason: RealtimeRecognitionBoundaryReason,
+            audioOffset: TimeInterval
+        ) -> Bool {
+            let committed = transcriptState.commit(text, boundaryReason: reason, audioOffset: audioOffset)
+            transcriptState.beginEngineGeneration()
+            return committed
         }
 
         /// Feeds queued audio in 100 ms frames into `pseudoStreamingBuffer` until a commit boundary
