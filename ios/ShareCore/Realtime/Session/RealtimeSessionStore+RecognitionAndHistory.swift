@@ -1245,6 +1245,8 @@ extension RealtimeSessionStore {
         #if os(iOS)
             case .iphoneAudio:
                 return .iphoneAudio
+            case .appleWatch:
+                return .microphone
         #endif
         }
     }
@@ -1318,7 +1320,7 @@ extension RealtimeSessionStore {
         case .microphone:
             return .microphone
         #if os(iOS)
-            case .iphoneAudio:
+            case .iphoneAudio, .appleWatch:
                 return .microphone
         #endif
         }

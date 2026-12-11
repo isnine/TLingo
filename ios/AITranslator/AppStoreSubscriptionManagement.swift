@@ -64,6 +64,7 @@ enum TrialReminderNotification {
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
             UNUserNotificationCenter.current().delegate = self
+            WatchRealtimeBridge.shared.activate()
             return true
         }
 

@@ -802,6 +802,18 @@ extension RealtimeSessionStore: RealtimeMicrophoneAudioCaptureDelegate {
         }
     }
 
+    #if os(iOS)
+        /// Feeds audio recorded on the watch into the running session.
+        public nonisolated func appendAppleWatchAudio(_ pcmBuffer: AVAudioPCMBuffer) {
+            activeRecognizer.append(pcmBuffer)
+            audioHistoryRecorder.enqueue(pcmBuffer) { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.autosaveRealtimeHistoryIfNeeded()
+                }
+            }
+        }
+    #endif
+
     nonisolated func realtimeMicrophoneAudioCapture(
         _ capture: RealtimeMicrophoneAudioCapture,
         didReceiveAudioSampleCount count: Int,

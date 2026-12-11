@@ -1,0 +1,336 @@
+import AVFoundation
+import Observation
+import os
+import WatchConnectivity
+
+private let logger = Logger(subsystem: "com.zanderwang.AITranslator.watchkitapp", category: "Realtime")
+
+@MainActor
+@Observable
+final class WatchRealtimeSession: NSObject {
+    private typealias Chunk = (sequence: Int, audio: Data)
+
+    private static let maximumBufferedChunks = 50
+    private static let maximumInFlight = 3
+
+    private(set) var phase = WatchRealtimeReply.Phase.idle
+    private(set) var pairs: [WatchRealtimeReply.Pair] = []
+    private(set) var pendingSource = ""
+    private(set) var pendingTranslation = ""
+    private(set) var isReconnecting = false
+    private(set) var errorMessage: String?
+    private(set) var languages = UserDefaults.standard.string(forKey: "languages") ?? ""
+
+    @ObservationIgnored private let recorder = WatchAudioRecorder()
+    @ObservationIgnored private var sessionID: UUID?
+    @ObservationIgnored private var isAccepted = false
+    @ObservationIgnored private var nextSequence = 0
+    @ObservationIgnored private var outbox: [Chunk] = []
+    @ObservationIgnored private var inFlight = 0
+    /// Bumped by every user command, so replies to earlier requests cannot undo it.
+    @ObservationIgnored private var commandEpoch = 0
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+
+    var isActive: Bool {
+        phase != .idle
+    }
+
+    override init() {
+        super.init()
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let value = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
+            guard AVAudioSession.InterruptionType(rawValue: value) == .began else { return }
+            MainActor.assumeIsolated { self?.pause() }
+        }
+    }
+
+    // MARK: - Commands
+
+    func start() async {
+        guard phase == .idle else { return }
+        errorMessage = nil
+        phase = .starting
+        let id = UUID()
+        sessionID = id
+        let isPermitted = await AVAudioApplication.requestRecordPermission()
+        guard sessionID == id else { return }
+        guard isPermitted else {
+            fail(String(localized: "Allow microphone access in Settings."))
+            return
+        }
+        isAccepted = false
+        isReconnecting = false
+        nextSequence = 0
+        outbox = []
+        inFlight = 0
+        pairs = []
+        pendingSource = ""
+        pendingTranslation = ""
+        commandEpoch += 1
+        guard startRecorder() else { return }
+        do {
+            let reply = try await send(.init(kind: .start, sessionID: id))
+            guard sessionID == id else { return }
+            isAccepted = true
+            apply(reply)
+            pump()
+            startPolling()
+        } catch {
+            guard sessionID == id else { return }
+            logger.error("start failed: \(error.localizedDescription, privacy: .public)")
+            fail(String(localized: "Can't reach iPhone."))
+        }
+    }
+
+    func pause() {
+        guard phase == .running || phase == .starting else { return }
+        recorder.stop()
+        phase = .paused
+        command(.pause)
+    }
+
+    func resume() {
+        guard phase == .paused, startRecorder() else { return }
+        phase = .running
+        command(.resume)
+    }
+
+    func stop() {
+        guard let id = sessionID else {
+            phase = .idle
+            return
+        }
+        let remaining = isAccepted ? outbox : []
+        endLocally()
+        Task {
+            var remaining = remaining
+            while !remaining.isEmpty {
+                let batch = Self.takeBatch(from: &remaining)
+                _ = try? await send(Self.audioRequest(batch, sessionID: id, knownPairCount: 0))
+            }
+            for _ in 0 ..< 5 {
+                if (try? await send(.init(kind: .stop, sessionID: id))) != nil {
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    func refresh() async {
+        guard let reply = try? await send(.init(kind: .status)), phase == .idle else { return }
+        updateLanguages(reply)
+    }
+
+    private func command(_ kind: WatchRealtimeRequest.Kind) {
+        commandEpoch += 1
+        let epoch = commandEpoch
+        let id = sessionID
+        Task {
+            while sessionID == id, commandEpoch == epoch {
+                if let reply = try? await send(.init(kind: kind, sessionID: id, knownPairCount: pairs.count)) {
+                    if commandEpoch == epoch {
+                        apply(reply)
+                    }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    // MARK: - Audio
+
+    private func startRecorder() -> Bool {
+        let id = sessionID
+        do {
+            try recorder.start { [weak self] chunk in
+                DispatchQueue.main.async {
+                    guard let self, self.sessionID == id else { return }
+                    self.enqueue(chunk)
+                }
+            }
+            return true
+        } catch {
+            logger.error("recorder failed: \(error.localizedDescription, privacy: .public)")
+            if isAccepted {
+                errorMessage = error.localizedDescription
+            } else {
+                fail(error.localizedDescription)
+            }
+            return false
+        }
+    }
+
+    private func enqueue(_ chunk: Data) {
+        outbox.append((nextSequence, chunk))
+        nextSequence += 1
+        if outbox.count > Self.maximumBufferedChunks {
+            outbox.removeFirst()
+        }
+        pump()
+    }
+
+    private func pump() {
+        while isAccepted, !isReconnecting, inFlight < Self.maximumInFlight, !outbox.isEmpty {
+            let batch = Self.takeBatch(from: &outbox)
+            inFlight += 1
+            Task { await deliver(batch) }
+        }
+    }
+
+    /// Consecutive chunks from the front of `outbox`.
+    private static func takeBatch(from outbox: inout [Chunk]) -> [Chunk] {
+        var batch: [Chunk] = []
+        while let next = outbox.first, batch.count < WatchRealtimeAudio.maximumChunksPerMessage,
+              batch.last.map({ $0.sequence + 1 == next.sequence }) ?? true
+        {
+            batch.append(outbox.removeFirst())
+        }
+        return batch
+    }
+
+    private static func audioRequest(_ batch: [Chunk], sessionID: UUID?, knownPairCount: Int) -> WatchRealtimeRequest {
+        WatchRealtimeRequest(
+            kind: .audio,
+            sessionID: sessionID,
+            sequence: batch[0].sequence,
+            audio: batch.reduce(into: Data()) { $0.append($1.audio) },
+            knownPairCount: knownPairCount
+        )
+    }
+
+    private func deliver(_ batch: [Chunk]) async {
+        let id = sessionID
+        let epoch = commandEpoch
+        do {
+            let reply = try await send(Self.audioRequest(batch, sessionID: id, knownPairCount: pairs.count))
+            guard sessionID == id else { return }
+            inFlight -= 1
+            isReconnecting = false
+            apply(reply, keepsPhase: epoch != commandEpoch)
+            pump()
+        } catch {
+            guard sessionID == id else { return }
+            inFlight -= 1
+            outbox = (outbox + batch).sorted { $0.sequence < $1.sequence }
+            isReconnecting = true
+            guard retryTask == nil else { return }
+            logger.error("audio send failed: \(error.localizedDescription, privacy: .public)")
+            retryTask = Task {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                retryTask = nil
+                guard sessionID == id, !outbox.isEmpty else { return }
+                inFlight += 1
+                await deliver(Self.takeBatch(from: &outbox))
+            }
+        }
+    }
+
+    /// Captions normally arrive with audio replies; this covers a paused session.
+    private func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                guard phase == .paused else { continue }
+                let epoch = commandEpoch
+                if let reply = try? await send(.init(
+                    kind: .status,
+                    sessionID: sessionID,
+                    knownPairCount: pairs.count
+                )), epoch == commandEpoch {
+                    apply(reply)
+                }
+            }
+        }
+    }
+
+    // MARK: - Replies
+
+    private func apply(_ reply: WatchRealtimeReply, keepsPhase: Bool = false) {
+        updateLanguages(reply)
+        guard let sessionID else { return }
+        guard reply.sessionID == sessionID else {
+            endLocally()
+            errorMessage = reply.errorMessage
+            return
+        }
+        if reply.phase != .starting {
+            if reply.pairOffset <= pairs.count {
+                pairs = Array(pairs.prefix(reply.pairOffset)) + reply.pairs
+            } else {
+                pairs = reply.pairs
+            }
+            pendingSource = reply.pendingSource
+            pendingTranslation = reply.pendingTranslation
+        }
+        guard !keepsPhase else { return }
+        switch (phase, reply.phase) {
+        case (.running, .paused), (.starting, .paused):
+            recorder.stop()
+            phase = .paused
+        case (.paused, .running):
+            if startRecorder() {
+                phase = .running
+            }
+        case (.starting, .running):
+            phase = .running
+        default:
+            break
+        }
+    }
+
+    private func updateLanguages(_ reply: WatchRealtimeReply) {
+        languages = "\(reply.sourceLanguage) → \(reply.targetLanguage)"
+        UserDefaults.standard.set(languages, forKey: "languages")
+    }
+
+    private func fail(_ message: String) {
+        endLocally()
+        errorMessage = message
+    }
+
+    private func endLocally() {
+        recorder.stop()
+        pollTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
+        commandEpoch += 1
+        sessionID = nil
+        isAccepted = false
+        isReconnecting = false
+        phase = .idle
+    }
+
+    private nonisolated func send(_ request: WatchRealtimeRequest) async throws -> WatchRealtimeReply {
+        let data = try request.encoded()
+        let replyData = try await withCheckedThrowingContinuation { continuation in
+            WCSession.default.sendMessageData(data) {
+                continuation.resume(returning: $0)
+            } errorHandler: {
+                continuation.resume(throwing: $0)
+            }
+        }
+        return try WatchRealtimeReply(data: replyData)
+    }
+}
+
+extension WatchRealtimeSession: WCSessionDelegate {
+    nonisolated func session(
+        _: WCSession,
+        activationDidCompleteWith _: WCSessionActivationState,
+        error _: Error?
+    ) {
+        Task { @MainActor in await refresh() }
+    }
+}

@@ -940,7 +940,7 @@
             switch store.inputSource {
             case .iphoneAudio:
                 "Captures sound playing on your iPhone. Great for videos and podcasts."
-            case .microphone:
+            case .microphone, .appleWatch:
                 "Captures audio from your microphone. Great for travel."
             }
         }

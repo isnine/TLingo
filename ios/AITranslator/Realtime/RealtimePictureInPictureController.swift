@@ -27,10 +27,7 @@
         private var pictureInPictureController: AVPictureInPictureController?
         private var cancellables: Set<AnyCancellable> = []
         private let isPlaybackPaused = Atomic<Bool>(true)
-        /// iPhone Audio is captured by the broadcast extension, so the host plays nothing and would be suspended
-        /// in the background, freezing the captions it polls. A silent, mixable engine keeps it running.
-        private var backgroundKeepAliveEngine: AVAudioEngine?
-        private var keepAliveCancellables: Set<AnyCancellable> = []
+        private let backgroundKeepAlive = BackgroundAudioKeepAlive()
         private var pixelBufferPool: CVPixelBufferPool?
         private var pixelBufferPoolSize: (width: Int, height: Int) = (0, 0)
 
@@ -87,7 +84,7 @@
                         isAvailable && !isPaused
                     // Independent of the PiP setting: the host must keep polling (and recognizing relayed
                     // audio) for captions, History and the Live Activity.
-                    setBackgroundKeepAliveActive(isRunning && inputSource == .iphoneAudio)
+                    backgroundKeepAlive.setActive(isRunning && inputSource == .iphoneAudio)
                     // Pausing from the PiP window keeps it open.
                     if !isAvailable {
                         stopPictureInPicture()
@@ -120,79 +117,6 @@
         private func stopPictureInPicture() {
             guard let pictureInPictureController, pictureInPictureController.isPictureInPictureActive else { return }
             pictureInPictureController.stopPictureInPicture()
-        }
-
-        private func setBackgroundKeepAliveActive(_ isActive: Bool) {
-            if isActive {
-                guard backgroundKeepAliveEngine == nil else { return }
-                startBackgroundKeepAlive()
-                observeKeepAliveInterruptions()
-            } else {
-                keepAliveCancellables.removeAll()
-                guard let engine = backgroundKeepAliveEngine else { return }
-                engine.stop()
-                backgroundKeepAliveEngine = nil
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            }
-        }
-
-        private func startBackgroundKeepAlive() {
-            do {
-                let audioSession = AVAudioSession.sharedInstance()
-                // Mixing keeps the audio the broadcast is capturing playing.
-                try audioSession.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-                try audioSession.setActive(true)
-                let engine = backgroundKeepAliveEngine ?? AVAudioEngine()
-                _ = engine.mainMixerNode
-                try engine.start()
-                backgroundKeepAliveEngine = engine
-            } catch {
-                logger.error("PiP keep-alive failed to start: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-
-        /// A call or a non-mixable app stops the silent engine, and the host would then be suspended
-        /// and hand recognition to the extension. Restart it whenever the system lets audio run again.
-        private func observeKeepAliveInterruptions() {
-            guard keepAliveCancellables.isEmpty else { return }
-            let center = NotificationCenter.default
-            keepAliveCancellables = [
-                center.publisher(for: AVAudioSession.interruptionNotification)
-                    .receive(on: DispatchQueue.main)
-                    .sink { [weak self] notification in
-                        let typeValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
-                        guard AVAudioSession.InterruptionType(rawValue: typeValue) == .ended else { return }
-                        MainActor.assumeIsolated {
-                            self?.restartBackgroundKeepAliveIfNeeded(reason: "interruptionEnded")
-                        }
-                    },
-                center.publisher(for: .AVAudioEngineConfigurationChange)
-                    .receive(on: DispatchQueue.main)
-                    .sink { [weak self] notification in
-                        MainActor.assumeIsolated {
-                            guard let self,
-                                  notification.object as? AVAudioEngine === self.backgroundKeepAliveEngine else { return }
-                            self.restartBackgroundKeepAliveIfNeeded(reason: "configurationChange")
-                        }
-                    },
-                center.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
-                    .receive(on: DispatchQueue.main)
-                    .sink { [weak self] _ in
-                        MainActor.assumeIsolated {
-                            guard let self, self.backgroundKeepAliveEngine != nil else { return }
-                            // The reset invalidated the engine; build a new one.
-                            self.backgroundKeepAliveEngine = AVAudioEngine()
-                            logger.info("PiP keep-alive restarting reason=mediaServicesReset")
-                            self.startBackgroundKeepAlive()
-                        }
-                    },
-            ]
-        }
-
-        private func restartBackgroundKeepAliveIfNeeded(reason: String) {
-            guard let engine = backgroundKeepAliveEngine, !engine.isRunning else { return }
-            logger.info("PiP keep-alive restarting reason=\(reason, privacy: .public)")
-            startBackgroundKeepAlive()
         }
 
         private func renderCurrent(force: Bool) {
@@ -302,7 +226,7 @@
         private static func emptyPlaceholderText(isRunning: Bool, inputSource: RealtimeAudioInputSource) -> String {
             guard isRunning else { return RealtimeCaptionDisplay.emptyPlaceholderText(isRunning: false) }
             return switch inputSource {
-            case .microphone: String(localized: "Waiting for someone to speak...")
+            case .microphone, .appleWatch: String(localized: "Waiting for someone to speak...")
             case .iphoneAudio: String(localized: "Waiting for audio to play...")
             }
         }

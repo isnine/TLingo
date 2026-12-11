@@ -7,8 +7,10 @@ public enum RealtimeAudioInputSource: String, CaseIterable, Identifiable {
     case microphone
     #if os(iOS)
         case iphoneAudio
+        case appleWatch
     #endif
 
+    /// Sources the user can pick; `appleWatch` sessions only start from the watch.
     public static var allCases: [RealtimeAudioInputSource] {
         #if os(macOS)
             return [.macAudio, .microphone]
@@ -38,6 +40,8 @@ public enum RealtimeAudioInputSource: String, CaseIterable, Identifiable {
         #if os(iOS)
             case .iphoneAudio:
                 return String(localized: "iPhone Audio")
+            case .appleWatch:
+                return String(localized: "Apple Watch")
         #endif
         }
     }
@@ -53,6 +57,8 @@ public enum RealtimeAudioInputSource: String, CaseIterable, Identifiable {
         #if os(iOS)
             case .iphoneAudio:
                 return "iphone.radiowaves.left.and.right"
+            case .appleWatch:
+                return "applewatch"
         #endif
         }
     }

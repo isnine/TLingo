@@ -772,7 +772,7 @@ public final class RealtimeSessionStore: ObservableObject {
         startFailureAlert = nil
 
         #if os(iOS)
-            let capturesBeforeRecognition = inputSource == .microphone
+            let capturesBeforeRecognition = inputSource == .microphone || inputSource == .appleWatch
         #endif
         do {
             #if os(macOS)
@@ -784,6 +784,8 @@ public final class RealtimeSessionStore: ObservableObject {
                     activeRecognizer.beginStartupBuffering()
                     startRealtimeHistorySessionIfNeeded()
                     statusText = String(localized: "Starting \(inputSource.title)...")
+                }
+                if inputSource == .microphone {
                     try await microphoneAudioCapture.start(
                         sampleRate: Self.startupCaptureSampleRate,
                         allowsPlayback: playsGeminiLiveSpeech
@@ -825,6 +827,8 @@ public final class RealtimeSessionStore: ObservableObject {
                             allowsPlayback: playsGeminiLiveSpeech
                         )
                     }
+                case .appleWatch:
+                    break
                 case .iphoneAudio:
                     throw RealtimeIPhoneAudioPreflightFailure.appleTranslateUnavailable
                 }
