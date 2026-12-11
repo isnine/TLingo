@@ -299,10 +299,10 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
     }
 
     /// POSTs `body` to the Worker's token endpoint at `path` and returns the 200 response body.
-    static func requestToken(path: String, body: Data) async throws -> Data {
+    static func requestToken(path: String, body: Data, timeout: TimeInterval = 15) async throws -> Data {
         var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent(String(path.dropFirst())))
         request.httpMethod = "POST"
-        request.timeoutInterval = 15
+        request.timeoutInterval = timeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         CloudAuthHelper.applyAuth(to: &request, path: path)

@@ -18,6 +18,7 @@ func primaryRealtimeCaptionSource(for session: RealtimeHistorySession) -> Realti
 
 let mossRealtimeHistoryModelID = "moss-transcribe-diarize"
 let cohereRealtimeHistoryModelID = RecognitionModelDescriptor.cohereTranscribe2Nano.id
+let speakerRealtimeHistoryModelID = RealtimeHistorySpeakerIdentifier.modelID
 
 // MARK: - Realtime Detail
 
@@ -60,6 +61,14 @@ struct RealtimeHistoryDetailContent: View {
     #if os(macOS) || (os(iOS) && arch(arm64))
         @State private var reconstructionMessage: String?
     #endif
+    #if os(iOS) && arch(arm64)
+        @ObservedObject private var storeManager = StoreManager.shared
+        @State private var speakerProgress: RealtimeHistorySpeakerProgress?
+        @State private var speakerTask: Task<Void, Never>?
+        @State private var isSpeakerRenamePresented = false
+        @State private var renamingSpeakerID = ""
+        @State private var speakerNameDraft = ""
+    #endif
     #if os(macOS)
         @State private var isSpeakerEditorPresented = false
         @State private var speakerNameDrafts: [String: String] = [:]
@@ -99,6 +108,9 @@ struct RealtimeHistoryDetailContent: View {
                     #endif
                     #if os(macOS) && arch(arm64)
                         mossUpgradeBanner
+                    #endif
+                    #if os(iOS) && arch(arm64)
+                        speakerBanner
                     #endif
                     #if arch(arm64) && canImport(FluidAudio)
                         cohereUpgradeBanner
@@ -189,6 +201,13 @@ struct RealtimeHistoryDetailContent: View {
                 .id(pendingSpeakerFocusID)
         }
         #endif
+        #if os(iOS) && arch(arm64)
+        .alert("Rename Speaker", isPresented: $isSpeakerRenamePresented) {
+            TextField("Name", text: $speakerNameDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save", action: saveSpeakerName)
+        }
+        #endif
         #if os(iOS)
         .navigationTitle("Realtime")
         .navigationBarTitleDisplayMode(.inline)
@@ -200,6 +219,10 @@ struct RealtimeHistoryDetailContent: View {
             }
         }
         .onDisappear {
+            #if os(iOS) && arch(arm64)
+                speakerTask?.cancel()
+                speakerTask = nil
+            #endif
             #if os(macOS) && arch(arm64)
                 reconstructionTask?.cancel()
                 reconstructionTask = nil
@@ -471,7 +494,7 @@ struct RealtimeHistoryDetailContent: View {
             #if os(macOS)
                 return reconstructionProgress != nil || cohereProgress != nil
             #else
-                return cohereProgress != nil
+                return cohereProgress != nil || speakerProgress != nil
             #endif
         }
 
@@ -620,6 +643,106 @@ struct RealtimeHistoryDetailContent: View {
                     )
                     reconstructionMessage = error.localizedDescription
                 }
+            }
+        }
+    #endif
+
+    #if os(iOS) && arch(arm64)
+        private var hasIdentifiedSpeakers: Bool {
+            currentSession.tracks.contains {
+                $0.audioSource == visibleCaptionSource &&
+                    $0.recognitionModelID == speakerRealtimeHistoryModelID
+            }
+        }
+
+        @ViewBuilder
+        private var speakerBanner: some View {
+            if let speakerProgress {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(speakerProgressTitle(speakerProgress))
+                        .font(.system(size: 13))
+                        .foregroundStyle(colors.textSecondary)
+                }
+            } else if storeManager.isPremium, hasPlayableAudioForVisibleSource, !hasIdentifiedSpeakers {
+                Button(action: identifySpeakers) {
+                    Label("Identify Speakers with Gemini", systemImage: "person.2.wave.2")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .tint(colors.accent)
+                .disabled(isAnyReconstructionActive)
+            }
+        }
+
+        private func speakerProgressTitle(_ progress: RealtimeHistorySpeakerProgress) -> String {
+            switch progress {
+            case .preparingAudio:
+                return String(localized: "Preparing audio")
+            case .identifying:
+                return String(localized: "Identifying speakers")
+            case let .translating(completed, total):
+                return String(localized: "Translating \(completed) of \(total)")
+            }
+        }
+
+        private func identifySpeakers() {
+            let source = visibleCaptionSource
+            speakerProgress = .preparingAudio
+            reconstructionMessage = nil
+            speakerTask = Task { @MainActor in
+                defer {
+                    speakerProgress = nil
+                    speakerTask = nil
+                }
+                do {
+                    let track = try await RealtimeHistorySpeakerIdentifier.identify(
+                        session: currentSession,
+                        source: source
+                    ) { progress in
+                        speakerProgress = progress
+                    }
+                    try Task.checkCancellation()
+                    currentSession = try TranslationHistoryService.shared.saveRealtimeTrack(
+                        requestID: currentSession.requestID,
+                        track: track
+                    )
+                    visibleCaptionSource = source
+                    selectedTrackID = currentSession.tracks.first {
+                        $0.audioSource == source &&
+                            $0.recognitionModelID == speakerRealtimeHistoryModelID
+                    }?.id
+                    trackDisplayMode = .single
+                } catch is CancellationError {
+                    return
+                } catch {
+                    historyDetailLogger.error(
+                        "Speaker identification failed: \(String(describing: error), privacy: .public)"
+                    )
+                    reconstructionMessage = error.localizedDescription
+                }
+            }
+        }
+
+        private func presentSpeakerRename(for speakerID: String) {
+            renamingSpeakerID = speakerID
+            speakerNameDraft = currentSession.speakerNames[speakerID] ?? ""
+            isSpeakerRenamePresented = true
+        }
+
+        private func saveSpeakerName() {
+            var names = currentSession.speakerNames
+            names[renamingSpeakerID] = speakerNameDraft
+            do {
+                currentSession = try TranslationHistoryService.shared.updateRealtimeSpeakerNames(
+                    requestID: currentSession.requestID,
+                    names: names
+                )
+            } catch {
+                reconstructionMessage = error.localizedDescription
             }
         }
     #endif
@@ -1032,7 +1155,8 @@ struct RealtimeHistoryDetailContent: View {
         let tracks = session.tracks.filter {
             ($0.audioSource ?? session.primaryAudioSource) == source
         }
-        return tracks.first(where: { $0.recognitionModelID == mossRealtimeHistoryModelID })?.id
+        return tracks.first(where: { $0.recognitionModelID == speakerRealtimeHistoryModelID })?.id
+            ?? tracks.first(where: { $0.recognitionModelID == mossRealtimeHistoryModelID })?.id
             ?? tracks.first(where: { $0.recognitionModelID == cohereRealtimeHistoryModelID })?.id
             ?? tracks.first(where: { $0.id == session.primaryTrackID })?.id
             ?? tracks.first?.id
@@ -1043,6 +1167,9 @@ struct RealtimeHistoryDetailContent: View {
     }
 
     private func versionTitle(for track: RealtimeHistoryTrack) -> String {
+        if track.recognitionModelID == speakerRealtimeHistoryModelID {
+            return String(localized: "Speakers")
+        }
         if track.recognitionModelID == mossRealtimeHistoryModelID {
             return String(localized: "MOSS Optimized")
         }
@@ -1050,7 +1177,8 @@ struct RealtimeHistoryDetailContent: View {
             return String(localized: "Cohere 2 Nano")
         }
         let realtimeTracks = displayTracks.filter {
-            $0.recognitionModelID != mossRealtimeHistoryModelID &&
+            $0.recognitionModelID != speakerRealtimeHistoryModelID &&
+                $0.recognitionModelID != mossRealtimeHistoryModelID &&
                 $0.recognitionModelID != cohereRealtimeHistoryModelID
         }
         if realtimeTracks.count > 1 {
@@ -1060,6 +1188,9 @@ struct RealtimeHistoryDetailContent: View {
     }
 
     private func versionIcon(for track: RealtimeHistoryTrack) -> String {
+        if track.recognitionModelID == speakerRealtimeHistoryModelID {
+            return "person.2"
+        }
         let isOptimized = track.recognitionModelID == mossRealtimeHistoryModelID ||
             track.recognitionModelID == cohereRealtimeHistoryModelID
         return isOptimized ? "sparkles" : "waveform"
@@ -1114,6 +1245,10 @@ struct RealtimeHistoryDetailContent: View {
         #if os(macOS)
             let onRenameSpeaker = segment.speakerID.map { speakerID in
                 { presentSpeakerEditor(for: speakerID, track: track) }
+            }
+        #elseif arch(arm64)
+            let onRenameSpeaker = segment.speakerID.map { speakerID in
+                { presentSpeakerRename(for: speakerID) }
             }
         #else
             let onRenameSpeaker: (() -> Void)? = nil
@@ -1194,7 +1329,13 @@ struct RealtimeHistoryDetailContent: View {
         dominant: [String]?
     ) -> [String: String] {
         let orderedSpeakerIDs: [String]
-        if let dominant {
+        if track.recognitionModelID == speakerRealtimeHistoryModelID {
+            orderedSpeakerIDs = track.segments.compactMap(\.speakerID).reduce(into: []) { ids, id in
+                if !ids.contains(id) {
+                    ids.append(id)
+                }
+            }
+        } else if let dominant {
             orderedSpeakerIDs = dominant
         } else {
             guard track.recognitionModelID == mossRealtimeHistoryModelID else { return [:] }
@@ -1222,7 +1363,7 @@ struct RealtimeHistoryDetailContent: View {
             letters = String(UnicodeScalar(65 + index % 26)!) + letters
             index = index / 26 - 1
         } while index >= 0
-        return "Person \(letters)"
+        return String(localized: "Person \(letters)")
     }
 
     #if os(macOS)
@@ -1415,6 +1556,22 @@ private struct RealtimeTranscriptRow: View {
     }
 
     var body: some View {
+        #if os(iOS)
+            if isBubble {
+                VStack(alignment: alignment == .trailing ? .trailing : .leading, spacing: 4) {
+                    timestampButton
+                    rowContent
+                }
+                .padding(alignment == .trailing ? .leading : .trailing, 32)
+            } else {
+                sideLabeledRow
+            }
+        #else
+            sideLabeledRow
+        #endif
+    }
+
+    private var sideLabeledRow: some View {
         HStack(alignment: .top, spacing: isBubble ? 12 : 6) {
             if alignment == .trailing {
                 Spacer(minLength: 120)
@@ -1422,50 +1579,7 @@ private struct RealtimeTranscriptRow: View {
                 timestampButton
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                sourceText
-                if hasTranslation {
-                    HistoryMarkdownText(
-                        text: segment.translatedText,
-                        font: .system(size: 15, weight: .medium),
-                        foregroundColor: colors.textPrimary
-                    )
-                }
-                if let annotation {
-                    Rectangle()
-                        .fill(colors.divider.opacity(0.7))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 1)
-                        .padding(.vertical, 5)
-                    HistoryMarkdownText(
-                        text: annotation,
-                        font: .system(size: 12),
-                        foregroundColor: colors.textSecondary,
-                        emphasizesStructure: true
-                    )
-                }
-            }
-            .padding(.horizontal, isBubble ? 14 : 10)
-            .padding(.vertical, isBubble ? 13 : 8)
-            .frame(maxWidth: isBubble ? 760 : .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(rowFill)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                // The active row's words are seek links; a row tap would override their time.
-                guard !isActive else { return }
-                onSeek?(segment.offset)
-            }
-            .onHover { isHovered = $0 }
-            .environment(\.openURL, OpenURLAction { url in
-                guard url.scheme == Self.seekScheme, let time = TimeInterval(url.host() ?? "") else {
-                    return .systemAction
-                }
-                onSeek?(time)
-                return .handled
-            })
+            rowContent
 
             if alignment == .leading {
                 Spacer(minLength: 0)
@@ -1473,6 +1587,53 @@ private struct RealtimeTranscriptRow: View {
                 timestampButton
             }
         }
+    }
+
+    private var rowContent: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            sourceText
+            if hasTranslation {
+                HistoryMarkdownText(
+                    text: segment.translatedText,
+                    font: .system(size: 15, weight: .medium),
+                    foregroundColor: colors.textPrimary
+                )
+            }
+            if let annotation {
+                Rectangle()
+                    .fill(colors.divider.opacity(0.7))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 1)
+                    .padding(.vertical, 5)
+                HistoryMarkdownText(
+                    text: annotation,
+                    font: .system(size: 12),
+                    foregroundColor: colors.textSecondary,
+                    emphasizesStructure: true
+                )
+            }
+        }
+        .padding(.horizontal, isBubble ? 14 : 10)
+        .padding(.vertical, isBubble ? 13 : 8)
+        .frame(maxWidth: isBubble ? 760 : .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(rowFill)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // The active row's words are seek links; a row tap would override their time.
+            guard !isActive else { return }
+            onSeek?(segment.offset)
+        }
+        .onHover { isHovered = $0 }
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == Self.seekScheme, let time = TimeInterval(url.host() ?? "") else {
+                return .systemAction
+            }
+            onSeek?(time)
+            return .handled
+        })
     }
 
     private var rowFill: Color {
@@ -1533,11 +1694,26 @@ private struct RealtimeTranscriptRow: View {
             .monospacedDigit()
             .foregroundStyle(isActive ? colors.accent : colors.textSecondary.opacity(isBubble ? 1 : 0.8))
             .frame(
-                width: isBubble ? 82 : 42,
+                width: sideLabelWidth,
                 alignment: alignment == .trailing ? .leading : .trailing
             )
-            .padding(.top, isBubble ? 15 : 10)
+            .padding(.top, isBubble ? bubbleLabelTopPadding : 10)
     }
+
+    #if os(iOS)
+        /// Bubbles are labeled above instead of beside, leaving them the narrow screen's width.
+        private var sideLabelWidth: CGFloat? {
+            isBubble ? nil : 42
+        }
+
+        private let bubbleLabelTopPadding: CGFloat = 0
+    #else
+        private var sideLabelWidth: CGFloat? {
+            isBubble ? 82 : 42
+        }
+
+        private let bubbleLabelTopPadding: CGFloat = 15
+    #endif
 
     private var sideLabel: String {
         guard let speakerID else { return segment.offsetLabel }
