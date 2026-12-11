@@ -20,6 +20,8 @@ final class WatchRealtimeSession: NSObject {
     private(set) var isReconnecting = false
     private(set) var errorMessage: String?
     private(set) var languages = UserDefaults.standard.string(forKey: "languages") ?? ""
+    private(set) var modelTitle = UserDefaults.standard.string(forKey: "modelTitle") ?? ""
+    private(set) var models: WatchRealtimeModels?
 
     @ObservationIgnored private let recorder = WatchAudioRecorder()
     @ObservationIgnored private var sessionID: UUID?
@@ -29,6 +31,7 @@ final class WatchRealtimeSession: NSObject {
     @ObservationIgnored private var inFlight = 0
     /// Bumped by every user command, so replies to earlier requests cannot undo it.
     @ObservationIgnored private var commandEpoch = 0
+    @ObservationIgnored private var selectionEpoch = 0
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
 
@@ -125,8 +128,34 @@ final class WatchRealtimeSession: NSObject {
     }
 
     func refresh() async {
+        let epoch = selectionEpoch
         guard let reply = try? await send(.init(kind: .status)), phase == .idle else { return }
-        updateLanguages(reply)
+        updateSettings(reply)
+        if epoch == selectionEpoch {
+            models = reply.models
+        }
+    }
+
+    func selectModel(recognitionID: String? = nil, translationID: String? = nil) async {
+        errorMessage = nil
+        selectionEpoch += 1
+        let epoch = selectionEpoch
+        if let recognitionID {
+            models?.recognitionID = recognitionID
+        }
+        if let translationID {
+            models?.translationID = translationID
+        }
+        let request = WatchRealtimeRequest(kind: .selectModel, recognitionID: recognitionID, translationID: translationID)
+        guard let reply = try? await send(request) else {
+            if epoch == selectionEpoch {
+                await refresh()
+            }
+            return
+        }
+        guard epoch == selectionEpoch, phase == .idle else { return }
+        updateSettings(reply)
+        models = reply.models
     }
 
     private func command(_ kind: WatchRealtimeRequest.Kind) {
@@ -258,7 +287,7 @@ final class WatchRealtimeSession: NSObject {
     // MARK: - Replies
 
     private func apply(_ reply: WatchRealtimeReply, keepsPhase: Bool = false) {
-        updateLanguages(reply)
+        updateSettings(reply)
         guard let sessionID else { return }
         guard reply.sessionID == sessionID else {
             endLocally()
@@ -290,9 +319,11 @@ final class WatchRealtimeSession: NSObject {
         }
     }
 
-    private func updateLanguages(_ reply: WatchRealtimeReply) {
+    private func updateSettings(_ reply: WatchRealtimeReply) {
         languages = "\(reply.sourceLanguage) → \(reply.targetLanguage)"
+        modelTitle = reply.modelTitle
         UserDefaults.standard.set(languages, forKey: "languages")
+        UserDefaults.standard.set(modelTitle, forKey: "modelTitle")
     }
 
     private func fail(_ message: String) {

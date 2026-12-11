@@ -31,6 +31,7 @@
         private var lastRequestAt = Date()
         private var watchdog: Task<Void, Never>?
         private var runningObserver: AnyCancellable?
+        private var statusTask: Task<Void, Never>?
 
         func activate() {
             guard WCSession.isSupported() else { return }
@@ -59,10 +60,58 @@
                 }
             case .stop where request.sessionID == sessionID:
                 stopSession()
+            case .selectModel:
+                selectModel(request)
             case .audio, .pause, .resume, .stop:
                 break
             }
             return reply(knownPairCount: request.knownPairCount)
+        }
+
+        private func selectModel(_ request: WatchRealtimeRequest) {
+            guard !isStartingSession, !store.isStarting, !store.isRunning, !store.isStopping else { return }
+            if let id = request.translationID, let provider = RealtimeTranslationProvider(rawValue: id) {
+                preferences.setRealtimeTranslationProvider(provider)
+            }
+            if let id = request.recognitionID {
+                preferences.setRealtimeRecognitionModelID(id)
+            }
+            store.languageSelectionDidChange()
+        }
+
+        private func models() async -> WatchRealtimeModels {
+            let source = RealtimeAudioInputSource.appleWatch
+            let provider = preferences.realtimeTranslationProvider
+            let isPremium = StoreManager.shared.isPremium
+            var models = WatchRealtimeModels(
+                recognitionID: recognitionModel.id,
+                translationID: provider.rawValue,
+                recognition: [],
+                translation: source.supportedTranslationProviders
+                    .filter { isPremium || !$0.requiresPremium }
+                    .map { .init(id: $0.rawValue, title: $0.title) }
+            )
+            guard !provider.streamsSpeechTranslation else { return models }
+            var candidates = source.supportedRecognitionModels.filter(RecognitionModelStore.isSelectable)
+            if isPremium, RealtimeGeminiTranscribeStatus.latest?.enabled == true {
+                candidates.append(.geminiTranscribeLive)
+            }
+            for model in candidates where model.supports(sourceLanguage: preferences.realtimeSourceLanguage) {
+                if await RecognitionModelStore.shared.isModelCached(model) {
+                    models.recognition.append(.init(id: model.id, title: model.title))
+                }
+            }
+            if RealtimeGeminiTranscribeStatus.latest == nil, statusTask == nil {
+                statusTask = Task {
+                    _ = await RealtimeGeminiTranscribeStatus.refresh()
+                    statusTask = nil
+                }
+            }
+            return models
+        }
+
+        private var recognitionModel: RecognitionModelDescriptor {
+            RecognitionModelStore.selectableDescriptor(forModelID: preferences.realtimeRecognitionModelID)
         }
 
         private func startSession(_ id: UUID) {
@@ -208,6 +257,8 @@
             reply.sessionID = sessionID
             reply.sourceLanguage = preferences.realtimeSourceLanguage.primaryLabel
             reply.targetLanguage = preferences.realtimeTargetLanguage.nativeName
+            let provider = preferences.realtimeTranslationProvider
+            reply.modelTitle = provider.streamsSpeechTranslation ? provider.title : recognitionModel.title
             guard sessionID != nil else {
                 let failure = reportsStoreFailure ? store.startFailureAlert?.message : nil
                 reply.errorMessage = errorMessage ?? failure?.components(separatedBy: "\n\n").first
@@ -218,7 +269,7 @@
                 return reply
             }
             reply.phase = store.isPaused ? .paused : .running
-            guard preferences.realtimeTranslationProvider.performsTranslation else {
+            guard provider.performsTranslation else {
                 reply.pendingSource = store.captionLines.suffix(8).map(\.text).joined(separator: " ")
                 return reply
             }
@@ -258,7 +309,11 @@
             Task { @MainActor in
                 do {
                     let request = try WatchRealtimeRequest(data: messageData)
-                    try replyHandler(handle(request).encoded())
+                    var reply = handle(request)
+                    if request.sessionID == nil {
+                        reply.models = await models()
+                    }
+                    try replyHandler(reply.encoded())
                 } catch {
                     logger.error("message failed: \(error.localizedDescription, privacy: .public)")
                     replyHandler(Data())

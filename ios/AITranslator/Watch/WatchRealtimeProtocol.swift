@@ -3,7 +3,7 @@ import Foundation
 /// Messages between the watch app and the iPhone app, compiled into both targets.
 nonisolated struct WatchRealtimeRequest: Codable, Sendable {
     nonisolated enum Kind: String, Codable, Sendable {
-        case status, start, audio, pause, resume, stop
+        case status, start, audio, pause, resume, stop, selectModel
     }
 
     var kind: Kind
@@ -11,13 +11,25 @@ nonisolated struct WatchRealtimeRequest: Codable, Sendable {
     var sequence = 0
     var audio = Data()
     var knownPairCount = 0
+    var recognitionID: String?
+    var translationID: String?
 
-    init(kind: Kind, sessionID: UUID? = nil, sequence: Int = 0, audio: Data = Data(), knownPairCount: Int = 0) {
+    init(
+        kind: Kind,
+        sessionID: UUID? = nil,
+        sequence: Int = 0,
+        audio: Data = Data(),
+        knownPairCount: Int = 0,
+        recognitionID: String? = nil,
+        translationID: String? = nil
+    ) {
         self.kind = kind
         self.sessionID = sessionID
         self.sequence = sequence
         self.audio = audio
         self.knownPairCount = knownPairCount
+        self.recognitionID = recognitionID
+        self.translationID = translationID
     }
 
     init(data: Data) throws {
@@ -49,6 +61,9 @@ nonisolated struct WatchRealtimeReply: Codable, Sendable {
     var pendingSource = ""
     var pendingTranslation = ""
     var errorMessage: String?
+    var modelTitle = ""
+    /// Sent only outside a session.
+    var models: WatchRealtimeModels?
 
     init() {}
 
@@ -59,6 +74,20 @@ nonisolated struct WatchRealtimeReply: Codable, Sendable {
     func encoded() throws -> Data {
         try WatchRealtimeCoding.encode(self)
     }
+}
+
+/// The models the iPhone can use right now.
+nonisolated struct WatchRealtimeModels: Codable, Equatable, Sendable {
+    nonisolated struct Option: Codable, Equatable, Identifiable, Sendable {
+        var id: String
+        var title: String
+    }
+
+    var recognitionID: String
+    var translationID: String
+    /// Empty when the translation model also recognizes speech.
+    var recognition: [Option]
+    var translation: [Option]
 }
 
 /// 16 kHz mono Int16, sent in 200 ms chunks.
