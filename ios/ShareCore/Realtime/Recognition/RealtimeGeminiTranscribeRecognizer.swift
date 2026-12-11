@@ -94,7 +94,7 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
             {
                 components.queryItems = [URLQueryItem(name: "key", value: key)]
                 if let url = components.url {
-                    let model = "models/gemini-3.5-transcribe-live"
+                    let model = "models/gemini-transcribe-live-1"
                     return Connection(
                         url: url,
                         model: model,

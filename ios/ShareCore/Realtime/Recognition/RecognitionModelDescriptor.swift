@@ -276,7 +276,7 @@ public extension RecognitionModelDescriptor {
 
     static let geminiTranscribeLive = RecognitionModelDescriptor(
         id: "gemini-3.5-transcribe-live",
-        title: "Gemini 3.5 Transcribe Live",
+        title: "Gemini Transcribe Live 1",
         subtitle: "Cloud streaming speech recognition for 85+ languages.",
         runtime: .geminiTranscribeLive,
         supportedPlatforms: [.iOS, .macOS],
