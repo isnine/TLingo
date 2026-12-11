@@ -33,6 +33,7 @@
                 guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
                 return arguments[index + 1]
             }
+            UIApplication.shared.isIdleTimerDisabled = true
             let url = URL.documentsDirectory.appendingPathComponent("debug-device-performance.json")
             try? FileManager.default.removeItem(at: url)
             let scenario = value(after: "-TLingoDebugDevicePerf") ?? ""
@@ -54,6 +55,13 @@
                 case "history-audio":
                     let bucketCount = min(4096, max(1, value(after: "-TLingoDebugWaveformBuckets").flatMap(Int.init) ?? 256))
                     report.historyAudio = try await Self.runHistoryAudio(bucketCount: bucketCount)
+                case "diarize":
+                    #if arch(arm64) && canImport(FluidAudio)
+                        let seconds = value(after: "-TLingoDebugAudioSeconds").flatMap(Int.init) ?? 300
+                        report.offlineDiarizer = try await Task.detached {
+                            try await DeviceRealtimeBenchmark.runOfflineDiarizer(seconds: seconds)
+                        }.value
+                    #endif
                 case "realtime", "realtime-lifecycle":
                     #if arch(arm64) && canImport(FluidAudio)
                         let model = value(after: "-TLingoDebugRealtimeModel")
@@ -82,7 +90,7 @@
                         throw DevicePerformanceError("FluidAudio is unavailable on this build.")
                     #endif
                 default:
-                    throw DevicePerformanceError("Choose ocr, history, history-audio, realtime, or realtime-lifecycle.")
+                    throw DevicePerformanceError("Choose ocr, history, history-audio, diarize, realtime, or realtime-lifecycle.")
                 }
                 summary = interrupted ? "Interrupted · discard this run" : "Complete · JSON report saved"
             } catch {
@@ -115,6 +123,7 @@
             var historyAudio: HistoryAudioReport?
             #if arch(arm64) && canImport(FluidAudio)
                 var realtime: DeviceRealtimeBenchmark.Report?
+                var offlineDiarizer: DeviceRealtimeBenchmark.OfflineDiarizerReport?
                 var realtimeLifecycle: DeviceRealtimeBenchmark.LifecycleReport?
             #endif
         }

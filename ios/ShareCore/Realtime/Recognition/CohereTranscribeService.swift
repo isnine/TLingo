@@ -340,11 +340,7 @@ public enum CohereTranscribeHelpers {
             loadingStartedAt = startedAt
             let task = Task<CoherePipeline.LoadedModels, Error> {
                 try Task.checkCancellation()
-                let rootDirectory = await RecognitionModelStore.shared.cachedModelURL(for: .cohereTranscribe2Nano)
-                let modelDirectory = rootDirectory.appendingPathComponent(
-                    Repo.cohereTranscribe2NanoCoreml.folderName,
-                    isDirectory: true
-                )
+                let modelDirectory = await RecognitionModelStore.shared.cohereModelDirectory()
                 return try await CoherePipeline.loadModels(
                     encoderDir: modelDirectory,
                     decoderDir: modelDirectory,

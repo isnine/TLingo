@@ -65,6 +65,7 @@ struct RealtimeHistoryDetailContent: View {
         @ObservedObject private var storeManager = StoreManager.shared
         @State private var speakerProgress: RealtimeHistorySpeakerProgress?
         @State private var speakerTask: Task<Void, Never>?
+        @State private var isSpeakerPaywallPresented = false
         @State private var isSpeakerRenamePresented = false
         @State private var renamingSpeakerID = ""
         @State private var speakerNameDraft = ""
@@ -202,6 +203,9 @@ struct RealtimeHistoryDetailContent: View {
         }
         #endif
         #if os(iOS) && arch(arm64)
+        .sheet(isPresented: $isSpeakerPaywallPresented) {
+            PaywallView(context: .featureLocked(.premiumModels))
+        }
         .alert("Rename Speaker", isPresented: $isSpeakerRenamePresented) {
             TextField("Name", text: $speakerNameDraft)
             Button("Cancel", role: .cancel) {}
@@ -300,6 +304,29 @@ struct RealtimeHistoryDetailContent: View {
                     )
                 }
             }
+
+            #if os(iOS) && arch(arm64)
+                if hasPlayableAudioForVisibleSource, hasSeparatedSpeakers != hasIdentifiedSpeakers {
+                    Section("Identify Speakers") {
+                        speakerMethods
+                    }
+                    .disabled(isAnyReconstructionActive)
+                }
+                if trackDisplayMode == .single, let selectedTrack {
+                    let speakers = TrackSpeakers(selectedTrack)
+                    if speakers.ids.count > 1 {
+                        Section("Speaker Names") {
+                            ForEach(speakers.ids, id: \.self) { speakerID in
+                                Button {
+                                    presentSpeakerRename(for: speakerID)
+                                } label: {
+                                    Label(speakerName(for: speakerID, speakers: speakers) ?? speakerID, systemImage: "pencil")
+                                }
+                            }
+                        }
+                    }
+                }
+            #endif
 
             if displayTracks.count > 1 {
                 Divider()
@@ -648,6 +675,10 @@ struct RealtimeHistoryDetailContent: View {
     #endif
 
     #if os(iOS) && arch(arm64)
+        private var hasSeparatedSpeakers: Bool {
+            currentSession.speakerTimelines.contains { $0.source == visibleCaptionSource }
+        }
+
         private var hasIdentifiedSpeakers: Bool {
             currentSession.tracks.contains {
                 $0.audioSource == visibleCaptionSource &&
@@ -665,9 +696,11 @@ struct RealtimeHistoryDetailContent: View {
                         .font(.system(size: 13))
                         .foregroundStyle(colors.textSecondary)
                 }
-            } else if storeManager.isPremium, hasPlayableAudioForVisibleSource, !hasIdentifiedSpeakers {
-                Button(action: identifySpeakers) {
-                    Label("Identify Speakers with Gemini", systemImage: "person.2.wave.2")
+            } else if hasPlayableAudioForVisibleSource, !hasSeparatedSpeakers, !hasIdentifiedSpeakers {
+                Menu {
+                    speakerMethods
+                } label: {
+                    Label("Identify Speakers", systemImage: "person.2.wave.2")
                         .font(.system(size: 14, weight: .semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -675,6 +708,22 @@ struct RealtimeHistoryDetailContent: View {
                 .controlSize(.large)
                 .tint(colors.accent)
                 .disabled(isAnyReconstructionActive)
+            }
+        }
+
+        @ViewBuilder
+        private var speakerMethods: some View {
+            if !hasSeparatedSpeakers {
+                Button("On-Device Model", systemImage: "iphone", action: separateSpeakers)
+            }
+            if !hasIdentifiedSpeakers {
+                Button("Gemini", systemImage: "cloud") {
+                    if storeManager.isPremium {
+                        identifySpeakers()
+                    } else {
+                        isSpeakerPaywallPresented = true
+                    }
+                }
             }
         }
 
@@ -686,6 +735,39 @@ struct RealtimeHistoryDetailContent: View {
                 return String(localized: "Identifying speakers")
             case let .translating(completed, total):
                 return String(localized: "Translating \(completed) of \(total)")
+            }
+        }
+
+        private func separateSpeakers() {
+            let source = visibleCaptionSource
+            speakerProgress = .identifying
+            reconstructionMessage = nil
+            speakerTask = Task { @MainActor in
+                defer {
+                    speakerProgress = nil
+                    speakerTask = nil
+                }
+                do {
+                    let session = try await RealtimeHistorySpeakerSeparator.separate(currentSession)
+                    try Task.checkCancellation()
+                    currentSession = session
+                    if speakerTurns(for: source).isEmpty {
+                        reconstructionMessage = RealtimeHistorySpeakerIdentifierError.speechNotRecognized.localizedDescription
+                        return
+                    }
+                    visibleCaptionSource = source
+                    if selectedTrack?.recognitionModelID == speakerRealtimeHistoryModelID {
+                        selectedTrackID = displayTracks.first { $0.recognitionModelID != speakerRealtimeHistoryModelID }?.id
+                    }
+                    trackDisplayMode = .single
+                } catch is CancellationError {
+                    return
+                } catch {
+                    historyDetailLogger.error(
+                        "Speaker separation failed: \(String(describing: error), privacy: .public)"
+                    )
+                    reconstructionMessage = error.localizedDescription
+                }
             }
         }
 
@@ -957,6 +1039,7 @@ struct RealtimeHistoryDetailContent: View {
                         speakerID: segment.speakerID,
                         speakerName: speakerName(for: segment, track: previewTrack, speakers: speakers),
                         alignment: transcriptAlignment(for: segment, track: previewTrack, speakers: speakers),
+                        isTwoSided: speakers.dominant != nil,
                         annotation: nil
                     )
                 }
@@ -990,6 +1073,16 @@ struct RealtimeHistoryDetailContent: View {
                 // Resolved once per playback tick instead of once per row.
                 let activeSegmentID = selectedTrack.activeSegmentID(at: playbackTime)
                 let speakers = TrackSpeakers(selectedTrack)
+                #if os(iOS)
+                    if speakers.ids.count == 1 {
+                        Label("One Speaker", systemImage: "person")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(colors.textSecondary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 26)
+                            .background(colors.chipSecondaryBackground, in: .capsule)
+                    }
+                #endif
                 ForEach(selectedTrack.segments) { segment in
                     transcriptRow(
                         segment,
@@ -1076,6 +1169,15 @@ struct RealtimeHistoryDetailContent: View {
     }
 
     private var displayTracks: [RealtimeHistoryTrack] {
+        let turns = speakerTurns(for: visibleCaptionSource)
+        return unlabeledTracks.map { $0.labelingSpeakers(with: turns) }
+    }
+
+    private func speakerTurns(for source: RealtimeHistoryAudioSource) -> [RealtimeHistorySpeakerTurn] {
+        currentSession.speakerTimelines.first { $0.source == source }?.turns ?? []
+    }
+
+    private var unlabeledTracks: [RealtimeHistoryTrack] {
         let storedTracks = currentSession.tracks.filter {
             ($0.audioSource ?? primaryCaptionSource) == visibleCaptionSource
         }
@@ -1246,10 +1348,6 @@ struct RealtimeHistoryDetailContent: View {
             let onRenameSpeaker = segment.speakerID.map { speakerID in
                 { presentSpeakerEditor(for: speakerID, track: track) }
             }
-        #elseif arch(arm64)
-            let onRenameSpeaker = segment.speakerID.map { speakerID in
-                { presentSpeakerRename(for: speakerID) }
-            }
         #else
             let onRenameSpeaker: (() -> Void)? = nil
         #endif
@@ -1259,6 +1357,7 @@ struct RealtimeHistoryDetailContent: View {
             speakerID: segment.speakerID,
             speakerName: speakerName(for: segment, track: track, speakers: speakers),
             alignment: transcriptAlignment(for: segment, track: track, speakers: speakers),
+            isTwoSided: speakers.dominant != nil,
             isActive: isActive,
             spokenWords: spokenWords,
             // Only the active row reads the clock; the rest stay unchanged between ticks.
@@ -1301,40 +1400,59 @@ struct RealtimeHistoryDetailContent: View {
         speakers: TrackSpeakers
     ) -> String? {
         guard let rawSpeakerID = segment.speakerID else { return nil }
-        if let name = currentSession.speakerNames[rawSpeakerID] {
-            return name
-        }
         let groupedSpeakerID = track.conversationSpeakerID(for: rawSpeakerID)
-        if let name = currentSession.speakerNames[groupedSpeakerID] {
-            return name
-        }
-        return speakers.defaultNames[groupedSpeakerID]
+        #if os(iOS)
+            // Sides already tell two people apart, so only a name the user gave adds anything.
+            if speakers.ids.count == 1 {
+                return nil
+            }
+            if speakers.dominant?.contains(groupedSpeakerID) == true {
+                return currentSession.speakerNames[groupedSpeakerID]
+            }
+        #endif
+        return currentSession.speakerNames[rawSpeakerID] ?? speakerName(for: groupedSpeakerID, speakers: speakers)
+    }
+
+    private func speakerName(for speakerID: String, speakers: TrackSpeakers) -> String? {
+        currentSession.speakerNames[speakerID] ?? speakers.defaultNames[speakerID]
     }
 
     /// Speaker grouping is O(segments), so it is resolved once per track per render
     /// rather than once per row on every playback tick.
     struct TrackSpeakers {
+        /// In order of first appearance.
+        let ids: [String]
+        /// The second one's lines are aligned to the trailing edge.
         let dominant: [String]?
         let defaultNames: [String: String]
 
         init(_ track: RealtimeHistoryTrack) {
-            let dominant = track.dominantConversationSpeakerIDs
+            let ids = track.segments.compactMap(\.speakerID).map(track.conversationSpeakerID(for:))
+                .reduce(into: [String]()) { ids, id in
+                    if !ids.contains(id) {
+                        ids.append(id)
+                    }
+                }
+            self.ids = ids
+            #if os(iOS)
+                let dominant = track.dominantConversationSpeakerIDs(minimumShare: 0.9).map { ids.filter($0.contains) }
+            #else
+                let dominant = track.dominantConversationSpeakerIDs
+            #endif
             self.dominant = dominant
-            defaultNames = RealtimeHistoryDetailContent.defaultSpeakerNames(for: track, dominant: dominant)
+            defaultNames = RealtimeHistoryDetailContent.defaultSpeakerNames(for: track, ids: ids, dominant: dominant)
         }
     }
 
     private static func defaultSpeakerNames(
         for track: RealtimeHistoryTrack,
+        ids: [String],
         dominant: [String]?
     ) -> [String: String] {
         let orderedSpeakerIDs: [String]
-        if track.recognitionModelID == speakerRealtimeHistoryModelID {
-            orderedSpeakerIDs = track.segments.compactMap(\.speakerID).reduce(into: []) { ids, id in
-                if !ids.contains(id) {
-                    ids.append(id)
-                }
-            }
+        // Speakers found on this device are numbered from L1.
+        if track.recognitionModelID == speakerRealtimeHistoryModelID || ids.allSatisfy({ $0.hasPrefix("L") }) {
+            orderedSpeakerIDs = ids
         } else if let dominant {
             orderedSpeakerIDs = dominant
         } else {
@@ -1506,6 +1624,7 @@ private struct RealtimeTranscriptRow: View {
     let speakerID: String?
     let speakerName: String?
     let alignment: Alignment
+    let isTwoSided: Bool
     let isActive: Bool
     let spokenWords: RealtimeHistorySpokenWords?
     let playbackTime: TimeInterval
@@ -1524,6 +1643,7 @@ private struct RealtimeTranscriptRow: View {
         speakerID: String? = nil,
         speakerName: String? = nil,
         alignment: Alignment = .leading,
+        isTwoSided: Bool = false,
         isActive: Bool = false,
         spokenWords: RealtimeHistorySpokenWords? = nil,
         playbackTime: TimeInterval = 0,
@@ -1536,6 +1656,7 @@ private struct RealtimeTranscriptRow: View {
         self.speakerID = speakerID
         self.speakerName = speakerName
         self.alignment = alignment
+        self.isTwoSided = isTwoSided
         self.isActive = isActive
         self.spokenWords = spokenWords
         self.playbackTime = playbackTime
@@ -1546,9 +1667,13 @@ private struct RealtimeTranscriptRow: View {
 
     @ThemeColors private var colors: AppColorPalette
 
-    /// Diarized conversations keep chat bubbles; plain transcripts read as a timestamped list.
+    /// Diarized conversations keep chat bubbles on the Mac; everything else reads as a timestamped list.
     private var isBubble: Bool {
-        speakerID != nil
+        #if os(iOS)
+            false
+        #else
+            speakerID != nil
+        #endif
     }
 
     private var hasTranslation: Bool {
@@ -1556,25 +1681,9 @@ private struct RealtimeTranscriptRow: View {
     }
 
     var body: some View {
-        #if os(iOS)
-            if isBubble {
-                VStack(alignment: alignment == .trailing ? .trailing : .leading, spacing: 4) {
-                    timestampButton
-                    rowContent
-                }
-                .padding(alignment == .trailing ? .leading : .trailing, 32)
-            } else {
-                sideLabeledRow
-            }
-        #else
-            sideLabeledRow
-        #endif
-    }
-
-    private var sideLabeledRow: some View {
         HStack(alignment: .top, spacing: isBubble ? 12 : 6) {
             if alignment == .trailing {
-                Spacer(minLength: 120)
+                Spacer(minLength: isBubble ? 120 : 0)
             } else {
                 timestampButton
             }
@@ -1587,12 +1696,36 @@ private struct RealtimeTranscriptRow: View {
                 timestampButton
             }
         }
+        // Keeps each side's text clear of the other side's timestamp column.
+        .padding(alignment == .trailing ? .leading : .trailing, isTwoSided && !isBubble ? 42 : 0)
+    }
+
+    private var isTextTrailing: Bool {
+        alignment == .trailing && !isBubble
+    }
+
+    private func textAlignment(for text: String) -> TextAlignment {
+        isTextTrailing != BidiText.isRTLText(text) ? .trailing : .leading
     }
 
     private var rowContent: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: isTextTrailing ? .trailing : .leading, spacing: 5) {
+            if !isBubble, let speakerName {
+                Text(speakerName)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isActive ? colors.accent : colors.textSecondary)
+            }
             sourceText
-            if hasTranslation {
+            if hasTranslation, isTextTrailing {
+                // The Markdown view always fills its width from the leading edge.
+                Text(segment.translatedText)
+                    .font(.system(size: 15))
+                    .foregroundStyle(colors.textPrimary)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(textAlignment(for: segment.translatedText))
+                    .contentDirectionAware(segment.translatedText)
+            } else if hasTranslation {
                 HistoryMarkdownText(
                     text: segment.translatedText,
                     font: .system(size: 15, weight: .medium),
@@ -1615,7 +1748,7 @@ private struct RealtimeTranscriptRow: View {
         }
         .padding(.horizontal, isBubble ? 14 : 10)
         .padding(.vertical, isBubble ? 13 : 8)
-        .frame(maxWidth: isBubble ? 760 : .infinity, alignment: .leading)
+        .frame(maxWidth: isBubble ? 760 : .infinity, alignment: isTextTrailing ? .trailing : .leading)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(rowFill)
@@ -1650,6 +1783,7 @@ private struct RealtimeTranscriptRow: View {
             .foregroundStyle(hasTranslation && !isActive ? colors.textSecondary : colors.textPrimary)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(textAlignment(for: segment.sourceText))
             .contentDirectionAware(segment.sourceText)
     }
 
@@ -1694,29 +1828,14 @@ private struct RealtimeTranscriptRow: View {
             .monospacedDigit()
             .foregroundStyle(isActive ? colors.accent : colors.textSecondary.opacity(isBubble ? 1 : 0.8))
             .frame(
-                width: sideLabelWidth,
+                width: isBubble ? 82 : 42,
                 alignment: alignment == .trailing ? .leading : .trailing
             )
-            .padding(.top, isBubble ? bubbleLabelTopPadding : 10)
+            .padding(.top, isBubble ? 15 : 10)
     }
 
-    #if os(iOS)
-        /// Bubbles are labeled above instead of beside, leaving them the narrow screen's width.
-        private var sideLabelWidth: CGFloat? {
-            isBubble ? nil : 42
-        }
-
-        private let bubbleLabelTopPadding: CGFloat = 0
-    #else
-        private var sideLabelWidth: CGFloat? {
-            isBubble ? 82 : 42
-        }
-
-        private let bubbleLabelTopPadding: CGFloat = 15
-    #endif
-
     private var sideLabel: String {
-        guard let speakerID else { return segment.offsetLabel }
+        guard isBubble, let speakerID else { return segment.offsetLabel }
         if let speakerName {
             return speakerName
         }

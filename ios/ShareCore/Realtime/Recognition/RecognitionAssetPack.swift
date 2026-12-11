@@ -8,24 +8,35 @@ public struct RecognitionAssetPack: Sendable, Equatable {
     public let id: String
     /// Relative directory inside the shared asset-pack namespace that holds the model files.
     public let directory: String
-    public let sizeDisplayName: String
 
-    /// Parakeet Unified 0.6B with the [70, 7, 7] (1120 ms) streaming encoder. iOS ships the fp16
-    /// encoder because the int8 one cannot build an execution plan on A16 (FluidAudio #828).
-    public static let parakeetUnified: RecognitionAssetPack = {
-        #if os(macOS)
-            RecognitionAssetPack(id: "ParakeetUnifiedEN-macOS", directory: "ParakeetUnifiedEN", sizeDisplayName: "580.6 MiB")
-        #else
-            RecognitionAssetPack(id: "ParakeetUnifiedEN-iOS", directory: "ParakeetUnifiedEN", sizeDisplayName: "1.11 GiB")
-        #endif
-    }()
+    /// The FluidAudio q8 files, laid out as `Repo.cohereTranscribe2NanoCoreml.folderName`.
+    public static let cohereTranscribe2Nano = RecognitionAssetPack(
+        id: "CohereTranscribe2Nano",
+        directory: "cohere-transcribe-2.0-nano/q8"
+    )
+
+    /// The offline diarizer files, laid out as `Repo.diarizer.folderName`.
+    public static let speakerDiarization = RecognitionAssetPack(
+        id: "SpeakerDiarization",
+        directory: "speaker-diarization"
+    )
+
+    /// `AssetPackManager` traps in a process without a team ID, such as a bare unit-test runner.
+    private static var isHosted: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "BAUsesAppleHosting") as? Bool == true
+    }
 
     public var isAvailableLocally: Bool {
+        guard Self.isHosted else { return false }
         if #available(iOS 26.4, macOS 26.4, *) {
             return AssetPackManager.shared.assetPackIsAvailableLocally(withID: id)
         }
         guard let url = try? directoryURL() else { return false }
         return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    public var localDirectoryURL: URL? {
+        isAvailableLocally ? try? directoryURL() : nil
     }
 
     public func directoryURL() throws -> URL {
@@ -36,6 +47,7 @@ public struct RecognitionAssetPack: Sendable, Equatable {
     public func ensureLocalAvailability(
         progress: @escaping @Sendable (_ fraction: Double, _ bytes: Int64, _ totalBytes: Int64) -> Void
     ) async throws {
+        guard Self.isHosted else { throw CocoaError(.featureUnsupported) }
         let manager = AssetPackManager.shared
         let assetPack = try await manager.assetPack(withID: id)
         let activeProgress = ActiveProgress()

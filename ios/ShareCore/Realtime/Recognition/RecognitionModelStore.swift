@@ -185,8 +185,11 @@ public actor RecognitionModelStore {
 
     /// Where a model with more than one download source comes from: the copy on disk, or Apple
     /// hosting before it is downloaded. `nil` for models with a single source.
-    public func downloadSource(for _: RecognitionModelDescriptor) -> RecognitionModelDownloadSource? {
-        nil
+    public func downloadSource(for model: RecognitionModelDescriptor) -> RecognitionModelDownloadSource? {
+        guard case let .fluidAudio(fluidAudioModel) = model.download else { return nil }
+        let isDownloadedFromHuggingFace = !RecognitionAssetPack.cohereTranscribe2Nano.isAvailableLocally
+            && isFluidAudioModelCached(fluidAudioModel, at: cachedModelURL(for: model))
+        return isDownloadedFromHuggingFace ? .huggingFace : .apple
     }
 
     public func isModelCached(_ model: RecognitionModelDescriptor) -> Bool {
@@ -284,6 +287,9 @@ public actor RecognitionModelStore {
     }
 
     public func deleteModel(_ model: RecognitionModelDescriptor) async throws {
+        if model.download == .fluidAudio(.cohereTranscribe2Nano), RecognitionAssetPack.cohereTranscribe2Nano.isAvailableLocally {
+            try await RecognitionAssetPack.cohereTranscribe2Nano.remove()
+        }
         let url = cachedModelURL(for: model)
         guard fileManager.fileExists(atPath: url.path) else { return }
         try fileManager.removeItem(at: url)
@@ -411,6 +417,9 @@ public actor RecognitionModelStore {
 
     private func isFluidAudioModelCached(_ model: RecognitionFluidAudioModel, at directory: URL) -> Bool {
         #if arch(arm64) && canImport(FluidAudio)
+            if RecognitionAssetPack.cohereTranscribe2Nano.isAvailableLocally {
+                return true
+            }
             guard !containsPartialDownload(in: directory) else { return false }
             switch model {
             case .cohereTranscribe2Nano:
@@ -473,6 +482,10 @@ public actor RecognitionModelStore {
         descriptor: RecognitionModelDescriptor
     ) async throws -> URL {
         #if arch(arm64) && canImport(FluidAudio)
+            if let url = try await downloadCohereAssetPack(descriptor: descriptor) {
+                return url
+            }
+
             // Keep an incomplete directory: FluidAudio skips finished files and resumes
             // `.partial` ones, so a retry continues instead of starting over.
             let modelDirectory = cachedModelURL(for: descriptor)
@@ -542,10 +555,65 @@ private extension RecognitionModelStore {
 }
 
 #if arch(arm64) && canImport(FluidAudio)
-    private extension RecognitionModelStore {
+    extension RecognitionModelStore {
+        /// Returns the directory that holds the speaker separation models, downloading them first if needed.
+        func prepareSpeakerSeparationModels() async throws -> URL {
+            let modelDirectory = cacheDirectory.appendingPathComponent(Repo.diarizer.folderName, isDirectory: true)
+            let isCached = ModelNames.OfflineDiarizer.requiredModels.allSatisfy {
+                fluidAudioArtifactExists(at: modelDirectory.appendingPathComponent($0))
+            }
+            if !isCached {
+                let assetPack = RecognitionAssetPack.speakerDiarization
+                do {
+                    if !assetPack.isAvailableLocally {
+                        try await assetPack.ensureLocalAvailability { _, _, _ in }
+                    }
+                    return try assetPack.directoryURL().deletingLastPathComponent()
+                } catch {
+                    guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
+                    RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
+                }
+                await selectModelRegistryIfNeeded()
+                try await ModelHub.download(
+                    .diarizer,
+                    to: cacheDirectory,
+                    variant: "offline",
+                    config: DownloadConfig(timeout: Self.downloadIdleTimeout)
+                )
+            }
+            return cacheDirectory
+        }
+
         /// Fails a stalled connection within a minute instead of FluidAudio's 30-minute default.
         static let downloadIdleTimeout: TimeInterval = 60
         static let mirrorRegistryURL = "https://hf-mirror.com"
+
+        /// Apple hosts this model as an asset pack. When Apple hosting fails (including builds run
+        /// from Xcode, which cannot reach it without `ba-serve`), return `nil` so the caller uses Hugging Face.
+        func downloadCohereAssetPack(descriptor: RecognitionModelDescriptor) async throws -> URL? {
+            let assetPack = RecognitionAssetPack.cohereTranscribe2Nano
+            do {
+                downloadStatuses[descriptor.id]?.source = .apple
+                try await assetPack.ensureLocalAvailability { [weak self] fraction, bytes, totalBytes in
+                    Task {
+                        await self?.setDownloadProgress(fraction, for: descriptor.id, bytes: bytes, totalBytes: totalBytes)
+                    }
+                }
+                return try assetPack.directoryURL()
+            } catch {
+                guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
+                RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
+                if var status = downloadStatuses[descriptor.id] {
+                    status.source = .huggingFace
+                    status.fractionCompleted = 0
+                    status.downloadedBytes = 0
+                    status.totalBytes = nil
+                    downloadStatuses[descriptor.id] = status
+                }
+                downloadMetrics[descriptor.id] = RecognitionModelDownloadMetrics()
+                return nil
+            }
+        }
 
         /// huggingface.co is unreliable from mainland China. hf-mirror.com serves the same
         /// files there and redirects to huggingface.co elsewhere, so it is safe as a fallback.
@@ -675,6 +743,15 @@ private extension RecognitionModelStore {
 #endif
 
 public extension RecognitionModelStore {
+    #if arch(arm64) && canImport(FluidAudio)
+        /// The asset pack when Apple delivered it, otherwise the Hugging Face download.
+        func cohereModelDirectory() -> URL {
+            RecognitionAssetPack.cohereTranscribe2Nano.localDirectoryURL
+                ?? cachedModelURL(for: .cohereTranscribe2Nano)
+                .appendingPathComponent(Repo.cohereTranscribe2NanoCoreml.folderName, isDirectory: true)
+        }
+    #endif
+
     static var isFluidAudioRuntimeAvailable: Bool {
         #if arch(arm64) && canImport(FluidAudio)
             return true

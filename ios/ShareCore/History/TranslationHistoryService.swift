@@ -312,6 +312,7 @@ public final class TranslationHistoryService {
         fillIfEmpty(&merged.transcriptionModels, from: current.transcriptionModels)
         merged.generatedTitle = merged.generatedTitle ?? current.generatedTitle
         fillIfEmpty(&merged.speakerNames, from: current.speakerNames)
+        fillIfEmpty(&merged.speakerTimelines, from: current.speakerTimelines)
 
         var mergedTracksByID = Dictionary(uniqueKeysWithValues: current.tracks.map { ($0.id, $0) })
         for incomingTrack in merged.tracks {
@@ -494,6 +495,15 @@ extension TranslationHistoryService {
     ) throws -> RealtimeHistorySession {
         try updateRealtimeSession(requestID: requestID) { session in
             session.speakerNames = names.filter { !$0.value.whitespaceTrimmed.isEmpty }
+        }
+    }
+
+    public func saveRealtimeSpeakerTimelines(
+        requestID: UUID,
+        timelines: [RealtimeHistorySpeakerTimeline]
+    ) throws -> RealtimeHistorySession {
+        try updateRealtimeSession(requestID: requestID) { session in
+            session.speakerTimelines = timelines
         }
     }
 

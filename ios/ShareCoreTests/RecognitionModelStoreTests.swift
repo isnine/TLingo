@@ -221,6 +221,8 @@ struct RecognitionModelStoreTests {
             try Data("{}".utf8).write(to: alignmentTokenizerURL)
 
             #expect(await store.isModelCached(model))
+            #expect(await store.cohereModelDirectory() == modelDirectory)
+            #expect(await store.downloadSource(for: model) == .huggingFace)
 
             let partialURL = alignmentTokenizerURL.appendingPathExtension("partial")
             try FileManager.default.moveItem(at: alignmentTokenizerURL, to: partialURL)

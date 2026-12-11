@@ -202,6 +202,19 @@ public struct RealtimeHistoryTrackSegment: Codable, Identifiable, Hashable, Send
     }
 }
 
+public struct RealtimeHistorySpeakerTurn: Codable, Hashable, Sendable {
+    public var speakerID: String
+    public var start: TimeInterval
+    public var end: TimeInterval
+}
+
+/// Who spoke when in one recording. No turns means the recording holds no speech.
+public struct RealtimeHistorySpeakerTimeline: Codable, Hashable, Sendable {
+    public var source: RealtimeHistoryAudioSource
+    /// In order and without overlaps.
+    public var turns: [RealtimeHistorySpeakerTurn]
+}
+
 public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var audioSource: RealtimeHistoryAudioSource?
@@ -260,7 +273,52 @@ public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
         return String(localID)
     }
 
+    /// Assigns each unlabeled segment to whoever speaks most of it.
+    public func labelingSpeakers(with turns: [RealtimeHistorySpeakerTurn]) -> RealtimeHistoryTrack {
+        guard !turns.isEmpty, segments.allSatisfy({ $0.speakerID == nil }) else { return self }
+        var track = self
+        for index in segments.indices {
+            let segment = segments[index]
+            let nextOffset = segments.indices.contains(index + 1) ? segments[index + 1].offset : .infinity
+            // Live segments record only when they start, so they last until the next one.
+            let end = segment.duration > 0.5 ? segment.endOffset : max(segment.endOffset, nextOffset)
+            track.segments[index].speakerID = Self.speakerID(in: turns, from: segment.offset, to: end)
+        }
+        return track
+    }
+
+    private static func speakerID(
+        in turns: [RealtimeHistorySpeakerTurn],
+        from start: TimeInterval,
+        to end: TimeInterval
+    ) -> String? {
+        var low = 0
+        var high = turns.count
+        while low < high {
+            let middle = (low + high) / 2
+            if turns[middle].end <= start {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        var spoken: [String: TimeInterval] = [:]
+        for turn in turns[low...].prefix(while: { $0.start < end }) {
+            spoken[turn.speakerID, default: 0] += min(turn.end, end) - max(turn.start, start)
+        }
+        if let speaker = spoken.max(by: { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }) {
+            return speaker.key
+        }
+        guard low > 0 else { return turns.first?.speakerID }
+        guard low < turns.count else { return turns.last?.speakerID }
+        return start - turns[low - 1].end <= turns[low].start - end ? turns[low - 1].speakerID : turns[low].speakerID
+    }
+
     public var dominantConversationSpeakerIDs: [String]? {
+        dominantConversationSpeakerIDs(minimumShare: 0.5)
+    }
+
+    public func dominantConversationSpeakerIDs(minimumShare: Double) -> [String]? {
         var durationBySpeaker: [String: TimeInterval] = [:]
         for segment in segments {
             guard let speakerID = segment.speakerID else { continue }
@@ -271,7 +329,7 @@ public struct RealtimeHistoryTrack: Codable, Identifiable, Hashable, Sendable {
         }
         guard durations.count >= 2 else { return nil }
         let total = durations.reduce(0) { $0 + $1.value }
-        guard total > 0, (durations[0].value + durations[1].value) / total > 0.5 else {
+        guard total > 0, (durations[0].value + durations[1].value) / total > minimumShare else {
             return nil
         }
         return [durations[0].key, durations[1].key]
@@ -343,6 +401,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
     public var tracks: [RealtimeHistoryTrack]
     public var primaryTrackID: UUID?
     public var speakerNames: [String: String]
+    public var speakerTimelines: [RealtimeHistorySpeakerTimeline] = []
 
     public var audioRecording: RealtimeHistoryAudioRecording? {
         get { audioRecordings.first }
@@ -427,6 +486,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         case tracks
         case primaryTrackID
         case speakerNames
+        case speakerTimelines
     }
 
     public init(from decoder: Decoder) throws {
@@ -460,6 +520,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         tracks = container.decode(.tracks, default: [])
         primaryTrackID = try? container.decode(UUID.self, forKey: .primaryTrackID)
         speakerNames = container.decode(.speakerNames, default: [:])
+        speakerTimelines = container.decode(.speakerTimelines, default: [])
         if tracks.isEmpty {
             useLegacyTrack()
         } else if primaryTrackID == nil || !tracks.contains(where: { $0.id == primaryTrackID }) {
@@ -513,6 +574,7 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         try container.encode(tracks, forKey: .tracks)
         try container.encodeIfPresent(primaryTrackID, forKey: .primaryTrackID)
         try container.encode(speakerNames, forKey: .speakerNames)
+        try container.encode(speakerTimelines, forKey: .speakerTimelines)
     }
 
     public var primaryTrack: RealtimeHistoryTrack? {
