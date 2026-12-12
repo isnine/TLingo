@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.15] - 2026-12-11
+
+### Added
+
+- [iOS] Add an Apple Watch app that shows live captions, with a choice of realtime models
+- [Both] Label who is speaking in realtime history
+- [Both] Choose and reorder the actions shown in the action bar, with the rest kept under More
+
+### Improved
+
+- [iOS] Side-by-side PiP captions and a Large PiP size
+- [Both] Upgrade cloud recognition to Gemini Transcribe Live 1
+- [Both] Adopt Cohere Transcribe 2 Nano with pseudo-streaming and streamline realtime models
+- [Both] Commit agreed Cohere sentences early and stop repeating reworded captions
+- [Both] Download recognition models from an accelerated CDN and show where each download comes from
+- [Both] Redesign the action editor with highlighted placeholders that can be inserted with a tap
+- [Both] Show more of each recent translation in its one-line preview
+
+### Removed
+
+- [Both] Remove voice actions
+
 ## [5.7.14] - 2026-12-09
 
 ### Improved

@@ -1,6 +1,57 @@
 {
   "releases": [
     {
+      "version": "5.7.15",
+      "items": [
+        {
+          "kind": "added",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Add an Apple Watch app that shows live captions, with a choice of realtime models"
+        },
+        {
+          "kind": "added",
+          "text": "Label who is speaking in realtime history"
+        },
+        {
+          "kind": "added",
+          "text": "Choose and reorder the actions shown in the action bar, with the rest kept under More"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Side-by-side PiP captions and a Large PiP size"
+        },
+        {
+          "kind": "improved",
+          "text": "Upgrade cloud recognition to Gemini Transcribe Live 1"
+        },
+        {
+          "kind": "improved",
+          "text": "Adopt Cohere Transcribe 2 Nano with pseudo-streaming and streamline realtime models"
+        },
+        {
+          "kind": "improved",
+          "text": "Commit agreed Cohere sentences early and stop repeating reworded captions"
+        },
+        {
+          "kind": "improved",
+          "text": "Download recognition models from an accelerated CDN and show where each download comes from"
+        },
+        {
+          "kind": "improved",
+          "text": "Redesign the action editor with highlighted placeholders that can be inserted with a tap"
+        },
+        {
+          "kind": "improved",
+          "text": "Show more of each recent translation in its one-line preview"
+        }
+      ]
+    },
+    {
       "version": "5.7.14",
       "items": [
         {

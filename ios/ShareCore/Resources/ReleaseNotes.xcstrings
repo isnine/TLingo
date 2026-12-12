@@ -501,6 +501,131 @@
         }
       }
     },
+    "Add an Apple Watch app that shows live captions, with a choice of realtime models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة تطبيق Apple Watch يعرض الترجمة النصية المباشرة مع خيار اختيار نماذج الوقت الفعلي"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en Apple Watch-app med liveundertekster og valg af realtidsmodeller"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch-App für Live-Untertitel mit Auswahl an Echtzeitmodellen hinzugefügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an Apple Watch app that shows live captions, with a choice of realtime models"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una app para Apple Watch con subtítulos en vivo y selección de modelos en tiempo real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout d’une app Apple Watch affichant les sous-titres en direct, avec choix de modèles en temps réel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan aplikasi Apple Watch yang menampilkan teks langsung dengan pilihan model waktu nyata"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un’app per Apple Watch con sottotitoli in tempo reale e scelta dei modelli in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイムモデルの選択に対応し、ライブキャプションを表示するApple Watchアプリを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 모델을 선택하고 라이브 자막을 표시하는 Apple Watch 앱 추가"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambah apl Apple Watch yang memaparkan kapsyen langsung dengan pilihan model masa nyata"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til en Apple Watch-app med direkteteksting og valg av sanntidsmodeller"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een Apple Watch-app toe met live ondertiteling en keuze uit realtimemodellen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj aplikację na Apple Watch wyświetlającą napisy na żywo z możliwością wyboru modeli czasu rzeczywistego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione um app para Apple Watch com legendas ao vivo e escolha de modelos em tempo real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till en Apple Watch-app med direkttextning och val av realtidsmodeller"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı model seçeneğiyle canlı altyazı gösteren Apple Watch uygulaması eklendi"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增可顯示即時字幕的 Apple Watch App，並可選擇即時模型"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增支持显示实时字幕的 Apple Watch App，并可选择实时模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增可顯示即時字幕的 Apple Watch App，並可選擇即時模型"
+          }
+        }
+      }
+    },
     "Added a centered Quick Panel on macOS with a configurable shortcut, inline actions, and results that hand off to the main window." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1751,6 +1876,131 @@
         }
       }
     },
+    "Adopt Cohere Transcribe 2 Nano with pseudo-streaming and streamline realtime models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعتماد Cohere Transcribe 2 Nano مع البث شبه المباشر وتبسيط نماذج الوقت الفعلي"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag Cohere Transcribe 2 Nano i brug med pseudostreaming og strømlin realtidsmodellerne"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 Nano mit Pseudo-Streaming eingeführt und Echtzeitmodelle verschlankt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopt Cohere Transcribe 2 Nano with pseudo-streaming and streamline realtime models"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopta Cohere Transcribe 2 Nano con pseudostreaming y simplifica los modelos en tiempo real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adoption de Cohere Transcribe 2 Nano avec pseudo-streaming et simplification des modèles en temps réel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan Cohere Transcribe 2 Nano dengan pseudo-streaming dan sederhanakan model waktu nyata"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adotta Cohere Transcribe 2 Nano con pseudo-streaming e semplifica i modelli in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擬似ストリーミング対応のCohere Transcribe 2 Nanoを採用し、リアルタイムモデルを整理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유사 스트리밍을 지원하는 Cohere Transcribe 2 Nano를 도입하고 실시간 모델을 간소화"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guna Cohere Transcribe 2 Nano dengan penstriman pseudo dan permudahkan model masa nyata"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta i bruk Cohere Transcribe 2 Nano med pseudostrømming og forenkle sanntidsmodellene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik Cohere Transcribe 2 Nano met pseudostreaming en stroomlijn realtimemodellen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wdróż Cohere Transcribe 2 Nano z pseudostreamingiem i uprość modele czasu rzeczywistego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adote o Cohere Transcribe 2 Nano com pseudostreaming e simplifique os modelos em tempo real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inför Cohere Transcribe 2 Nano med pseudoströmning och förenkla realtidsmodellerna"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sözde akışlı Cohere Transcribe 2 Nano’ya geçildi ve gerçek zamanlı modeller sadeleştirildi"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用支援偽串流的 Cohere Transcribe 2 Nano，並精簡即時模型"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采用支持伪流式的 Cohere Transcribe 2 Nano，并精简实时模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "採用支援偽串流的 Cohere Transcribe 2 Nano，並精簡即時模型"
+          }
+        }
+      }
+    },
     "Allowed more Apple Speech languages and repaired Apple Translate download routing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2376,6 +2626,131 @@
         }
       }
     },
+    "Choose and reorder the actions shown in the action bar, with the rest kept under More" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيار الإجراءات المعروضة في شريط الإجراءات وإعادة ترتيبها، مع حفظ الباقي ضمن المزيد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg og omarranger handlingerne på handlingslinjen, mens resten ligger under Mere"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen in der Aktionsleiste auswählen und neu anordnen; der Rest bleibt unter „Mehr“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose and reorder the actions shown in the action bar, with the rest kept under More"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige y reordena las acciones de la barra de acciones; el resto queda en Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez et réorganisez les actions de la barre d’actions ; les autres restent sous Plus"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih dan urutkan ulang tindakan di bar tindakan, sedangkan sisanya disimpan di Lainnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli e riordina le azioni nella barra delle azioni, lasciando le altre in Altro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションバーに表示するアクションを選択して並べ替え、残りは「その他」に格納"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동작 막대에 표시할 동작을 선택하고 순서를 변경하며 나머지는 더 보기에 보관"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih dan susun semula tindakan yang dipaparkan pada bar tindakan, dengan selebihnya disimpan di bawah Lagi"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velg og endre rekkefølgen på handlingene i handlingslinjen, mens resten ligger under Mer"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies en herschik de acties in de actiebalk; de rest blijft onder Meer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybieraj i zmieniaj kolejność czynności na pasku czynności, a pozostałe zachowaj w menu Więcej"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha e reordene as ações exibidas na barra de ações, mantendo o restante em Mais"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj och ändra ordning på åtgärderna i åtgärdsfältet, med resten under Mer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eylem çubuğunda gösterilen eylemleri seçip yeniden sıralayın; diğerleri Daha Fazla altında kalsın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇並重新排列動作列中顯示的動作，其餘項目保留在「更多」中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择并重新排序操作栏中显示的操作，其余保留在“更多”中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇並重新排列動作列中顯示的動作，其餘項目保留在「更多」中"
+          }
+        }
+      }
+    },
     "Clarified recognition model loading status and kept untranslated sessions readable in History." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2622,6 +2997,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在系統翻譯功能表中摺疊和展開翻譯結果"
+          }
+        }
+      }
+    },
+    "Commit agreed Cohere sentences early and stop repeating reworded captions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت جمل Cohere المتفق عليها مبكرًا وإيقاف تكرار الترجمة النصية المعاد صياغتها"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fastlås godkendte Cohere-sætninger tidligere og stop gentagelse af omformulerede undertekster"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigte Cohere-Sätze früher festschreiben und wiederholte umformulierte Untertitel vermeiden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit agreed Cohere sentences early and stop repeating reworded captions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirma antes las frases acordadas de Cohere y deja de repetir subtítulos reformulados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validation anticipée des phrases Cohere confirmées et fin des répétitions de sous-titres reformulés"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetapkan kalimat Cohere yang sudah disepakati lebih awal dan hentikan pengulangan teks yang diubah susunannya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma prima le frasi Cohere consolidate e smetti di ripetere i sottotitoli riformulati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定したCohereの文を早めに確定し、言い換えられたキャプションの重複表示を防止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확정된 Cohere 문장을 조기에 반영하고 다시 표현된 자막의 반복 표시 중단"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetapkan ayat Cohere yang dipersetujui lebih awal dan hentikan pengulangan kapsyen yang diolah semula"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekreft godkjente Cohere-setninger tidligere og slutt å gjenta omformulerte undertekster"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg bevestigde Cohere-zinnen eerder vast en voorkom herhaling van geherformuleerde ondertitels"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wcześniej zatwierdzaj uzgodnione zdania Cohere i przestań powtarzać przeformułowane napisy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirme frases concordadas do Cohere mais cedo e pare de repetir legendas reformuladas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fastställ bekräftade Cohere-meningar tidigare och sluta upprepa omformulerade undertexter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onaylanan Cohere cümlelerini erken kesinleştirin ve yeniden ifade edilen altyazıların tekrarını durdurun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提早確定已達成一致的 Cohere 句子，並停止重複顯示改寫後的字幕"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前提交已确认的 Cohere 句子，停止重复显示改写后的字幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提早提交已確認的 Cohere 句子，並停止重複顯示改寫後的字幕"
           }
         }
       }
@@ -3372,6 +3872,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當來源語言與目標語言為自動時，正確偵測日文"
+          }
+        }
+      }
+    },
+    "Download recognition models from an accelerated CDN and show where each download comes from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل نماذج التعرف من شبكة CDN مسرّعة وعرض مصدر كل تنزيل"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download genkendelsesmodeller fra et accelereret CDN og vis, hvor hvert download kommer fra"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkennungsmodelle über ein beschleunigtes CDN laden und die Quelle jedes Downloads anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download recognition models from an accelerated CDN and show where each download comes from"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga modelos de reconocimiento desde una CDN acelerada y muestra el origen de cada descarga"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement des modèles de reconnaissance depuis un CDN accéléré avec affichage de la source de chaque téléchargement"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unduh model pengenalan dari CDN yang dipercepat dan tampilkan asal setiap unduhan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica i modelli di riconoscimento da una CDN accelerata e mostra l’origine di ogni download"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高速化されたCDNから認識モデルをダウンロードし、各ダウンロード元を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가속화된 CDN에서 인식 모델을 다운로드하고 각 다운로드 출처 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muat turun model pengecaman daripada CDN yang dipercepat dan paparkan sumber setiap muat turun"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last ned gjenkjenningsmodeller fra et akselerert CDN og vis hvor hver nedlasting kommer fra"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download herkenningsmodellen via een versneld CDN en toon de bron van elke download"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobieraj modele rozpoznawania z przyspieszonego CDN i pokazuj źródło każdego pobrania"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixe modelos de reconhecimento de uma CDN acelerada e mostre a origem de cada download"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämta igenkänningsmodeller från ett accelererat CDN och visa var varje hämtning kommer ifrån"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanıma modellerini hızlandırılmış CDN’den indirin ve her indirmenin kaynağını gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過加速 CDN 下載辨識模型，並顯示每個下載項目的來源"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过加速 CDN 下载识别模型，并显示每个下载的来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過加速 CDN 下載辨識模型，並顯示每個下載項目的來源"
           }
         }
       }
@@ -6747,6 +7372,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓即時功能在背景繼續運行，同步畫中畫暫停狀態，並提升長時間工作階段的效能。"
+          }
+        }
+      }
+    },
+    "Label who is speaking in realtime history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد المتحدث في سجل الوقت الفعلي"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angiv, hvem der taler i realtidshistorikken"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprecher im Echtzeitverlauf kennzeichnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label who is speaking in realtime history"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiqueta quién habla en el historial en tiempo real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identification des intervenants dans l’historique en temps réel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beri label siapa yang berbicara di riwayat waktu nyata"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indica chi sta parlando nella cronologia in tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイム履歴に話者ラベルを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 기록에 화자 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labelkan siapa yang sedang bercakap dalam sejarah masa nyata"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merk hvem som snakker i sanntidsloggen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label wie er spreekt in de realtimegeschiedenis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznaczaj, kto mówi w historii w czasie rzeczywistym"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifique quem está falando no histórico em tempo real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Märk vem som talar i realtidshistoriken"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı geçmişte kimin konuştuğunu etiketleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在即時記錄中標註說話者"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在实时历史记录中标注说话人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在即時歷史記錄中標註說話者"
           }
         }
       }
@@ -11001,6 +11751,131 @@
         }
       }
     },
+    "Redesign the action editor with highlighted placeholders that can be inserted with a tap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تصميم محرر الإجراءات مع عناصر نائبة مميزة يمكن إدراجها بنقرة واحدة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nydesignet handlingseditor med fremhævede pladsholdere, der kan indsættes med ét tryk"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionseditor mit hervorgehobenen Platzhaltern neu gestaltet, die per Tippen eingefügt werden können"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesign the action editor with highlighted placeholders that can be inserted with a tap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña el editor de acciones con marcadores de posición destacados que se insertan con un toque"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refonte de l’éditeur d’actions avec des paramètres fictifs mis en évidence, insérables d’un simple toucher"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desain ulang editor tindakan dengan placeholder yang disorot dan dapat disisipkan dengan sekali ketuk"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta l’editor delle azioni con segnaposto evidenziati da inserire con un tocco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションエディタを刷新し、タップで挿入できる強調表示のプレースホルダに対応"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭 한 번으로 삽입할 수 있는 강조된 위치 표시자가 포함된 동작 편집기 개편"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reka semula editor tindakan dengan pemegang tempat yang diserlahkan dan boleh dimasukkan dengan sekali ketik"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nydesignet handlingsredigering med uthevede plassholdere som kan settes inn med ett trykk"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vernieuwde actie-editor met gemarkeerde tijdelijke aanduidingen die je met één tik invoegt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeprojektuj edytor czynności z wyróżnionymi symbolami zastępczymi, które można wstawić jednym stuknięciem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesenhe o editor de ações com marcadores destacados que podem ser inseridos com um toque"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör om åtgärdsredigeraren med markerade platshållare som kan infogas med ett tryck"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tek dokunuşla eklenebilen vurgulanmış yer tutucularla eylem düzenleyiciyi yenileyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新設計動作編輯器，加入醒目的預留位置，輕點即可插入"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新设计操作编辑器，采用高亮占位符，轻点即可插入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新設計動作編輯器，加入醒目的預留位置，輕點即可插入"
+          }
+        }
+      }
+    },
     "Refine compact result action chips" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14501,6 +15376,131 @@
         }
       }
     },
+    "Show more of each recent translation in its one-line preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض المزيد من كل ترجمة حديثة في معاينتها ذات السطر الواحد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mere af hver nylig oversættelse i forhåndsvisningen på én linje"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr von jeder aktuellen Übersetzung in der einzeiligen Vorschau anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more of each recent translation in its one-line preview"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra más texto de cada traducción reciente en su vista previa de una línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichage plus complet de chaque traduction récente dans son aperçu sur une ligne"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan lebih banyak isi setiap terjemahan terbaru dalam pratinjau satu baris"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra più testo per ogni traduzione recente nell’anteprima su una riga"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近の翻訳の1行プレビューでより多くの内容を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최근 번역의 한 줄 미리 보기에서 더 많은 내용 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paparkan lebih banyak kandungan setiap terjemahan terkini dalam pratonton satu baris"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mer av hver nylig oversettelse i forhåndsvisningen på én linje"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon meer van elke recente vertaling in de voorvertoning op één regel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj więcej treści każdego ostatniego tłumaczenia w jednowierszowym podglądzie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostre mais de cada tradução recente na pré-visualização de uma linha"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa mer av varje senaste översättning i förhandsvisningen på en rad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her son çevirinin tek satırlık önizlemesinde daha fazla içerik gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在單行預覽中顯示更多近期翻譯內容"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在单行预览中显示更多最近翻译的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在單行預覽中顯示更多近期翻譯內容"
+          }
+        }
+      }
+    },
     "Show onboarding for Pro installs" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15372,6 +16372,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在模型選擇器中顯示實際會執行的模型，並保留進階選擇以備後用"
+          }
+        }
+      }
+    },
+    "Side-by-side PiP captions and a Large PiP size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترجمة نصية متجاورة في صورة داخل صورة وحجم كبير لصورة داخل صورة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PiP-undertekster side om side og en stor PiP-størrelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PiP-Untertitel nebeneinander und eine große PiP-Größe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side-by-side PiP captions and a Large PiP size"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos PiP en paralelo y tamaño PiP grande"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres PiP côte à côte et taille PiP Grande"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teks PiP berdampingan dan ukuran PiP Besar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottotitoli PiP affiancati e formato PiP Grande"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並列表示のPiPキャプションと「大」サイズのPiP"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나란히 표시되는 PiP 자막 및 큰 PiP 크기"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapsyen PiP bersebelahan dan saiz PiP Besar"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PiP-undertekster side om side og en stor PiP-størrelse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PiP-ondertiteling naast elkaar en een groot PiP-formaat"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy PiP obok siebie i duży rozmiar PiP"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legendas PiP lado a lado e tamanho PiP Grande"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PiP-undertexter sida vid sida och en stor PiP-storlek"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yan yana PiP altyazıları ve Büyük PiP boyutu"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並排顯示畫中畫字幕及「大」尺寸畫中畫"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "并排显示画中画字幕和“大”尺寸画中画"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並排顯示子母畫面字幕與「大」尺寸子母畫面"
           }
         }
       }
@@ -17747,6 +18872,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新了即時翻譯供應商選項。"
+          }
+        }
+      }
+    },
+    "Upgrade cloud recognition to Gemini Transcribe Live 1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترقية التعرف السحابي إلى Gemini Transcribe Live 1"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opgrader skygenkendelse til Gemini Transcribe Live 1"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud-Erkennung auf Gemini Transcribe Live 1 aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade cloud recognition to Gemini Transcribe Live 1"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza el reconocimiento en la nube a Gemini Transcribe Live 1"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à niveau de la reconnaissance dans le cloud vers Gemini Transcribe Live 1"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tingkatkan pengenalan cloud ke Gemini Transcribe Live 1"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna il riconoscimento su cloud a Gemini Transcribe Live 1"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラウド認識をGemini Transcribe Live 1にアップグレード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클라우드 인식을 Gemini Transcribe Live 1로 업그레이드"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naik taraf pengecaman awan kepada Gemini Transcribe Live 1"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppgrader skygjenkjenning til Gemini Transcribe Live 1"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade cloudherkenning naar Gemini Transcribe Live 1"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uaktualnij rozpoznawanie w chmurze do Gemini Transcribe Live 1"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize o reconhecimento na nuvem para Gemini Transcribe Live 1"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppgradera molnigenkänning till Gemini Transcribe Live 1"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulut tanımayı Gemini Transcribe Live 1’e yükseltin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將雲端辨識升級至 Gemini Transcribe Live 1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将云端识别升级至 Gemini Transcribe Live 1"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將雲端辨識升級至 Gemini Transcribe Live 1"
           }
         }
       }
