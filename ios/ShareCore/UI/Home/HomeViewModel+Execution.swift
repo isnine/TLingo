@@ -767,10 +767,13 @@ extension HomeViewModel {
 
     func evaluateTranslationResultsIfReady(for context: RequestContext) {
         guard activeRequestContext?.generation == context.generation,
+              premiumAccess() || Self.isSnapshotMode,
               context.action.category == .translation,
               !context.isWordLookup,
-              let candidates = collectEvaluationCandidates()
+              let collected = collectEvaluationCandidates()
         else { return }
+        let candidates = collected.candidates
+        let hasPendingRuns = collected.hasPendingRuns
 
         let sourceText = context.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let targetLanguage = context.languages.targetLanguageDescriptor
@@ -786,20 +789,27 @@ extension HomeViewModel {
         let sourceDescriptor = context.languages.sourceLanguageDescriptor
         let sourceLanguage = sourceDescriptor.isEmpty ? nil : sourceDescriptor
         let evaluator = translationEvaluator
+        let debounceDuration = hasPendingRuns ? evaluationDebounceDuration : .zero
 
         evaluationTask?.cancel()
         evaluationTask = Task { @MainActor [weak self] in
             do {
+                if debounceDuration > .zero {
+                    try await Task.sleep(for: debounceDuration)
+                }
                 let response = try await evaluator(sourceText, sourceLanguage, targetLanguage, candidates)
                 self?.applyEvaluationResponse(response, for: context, signature: signature, candidates: candidates)
+            } catch is CancellationError {
+                return
             } catch {
                 logger.error("Translation evaluation failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
 
-    private func collectEvaluationCandidates() -> [TranslationEvaluationCandidate]? {
+    private func collectEvaluationCandidates() -> (candidates: [TranslationEvaluationCandidate], hasPendingRuns: Bool)? {
         var candidates: [TranslationEvaluationCandidate] = []
+        var hasPendingRuns = false
         for run in modelRuns {
             switch run.status {
             case let .success(result):
@@ -810,11 +820,11 @@ extension HomeViewModel {
             case .failure:
                 break
             case .idle, .running, .streaming, .streamingSentencePairs:
-                return nil
+                hasPendingRuns = true
             }
         }
         guard candidates.count >= 2, Set(candidates.map(\.text)).count >= 2 else { return nil }
-        return candidates
+        return (candidates, hasPendingRuns)
     }
 
     private func applyEvaluationResponse(

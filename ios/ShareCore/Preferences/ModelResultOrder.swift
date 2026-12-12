@@ -5,6 +5,10 @@ public enum ModelResultOrder: String, CaseIterable, Sendable {
     case firstCompletedFirst
     case modelList
 
+    public var requiresPremium: Bool {
+        self == .bestResultFirst
+    }
+
     public var title: String {
         switch self {
         case .bestResultFirst:

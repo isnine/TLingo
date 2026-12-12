@@ -2982,7 +2982,8 @@
             "value" : "提前 %lld 天"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "%lld languages" : {
       "localizations" : {
@@ -4722,7 +4723,8 @@
             "value" : "提前 1 天"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "1. Select a sentence" : {
       "extractionState" : "stale",
@@ -77719,7 +77721,8 @@
             "value" : "通知已關閉。請在系統設定中允許 TLingo 傳送通知，再選擇提醒時間。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "No response" : {
       "localizations" : {
@@ -141486,19 +141489,19 @@
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅轉寫"
+            "value" : "不需要翻譯"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅转写"
+            "value" : "不需要翻译"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅轉寫"
+            "value" : "不需要翻譯"
           }
         }
       }
@@ -146486,7 +146489,8 @@
             "value" : "試用提醒"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Try" : {
       "extractionState" : "stale",
@@ -158185,7 +158189,8 @@
             "value" : "我們將在 %@ 發送提醒通知。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Welcome Back" : {
       "localizations" : {
@@ -159553,7 +159558,8 @@
             "value" : "要在試用結束前提醒你嗎？"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Words and selected text" : {
       "localizations" : {
@@ -161667,7 +161673,8 @@
             "value" : "TLingo 免費試用即將結束"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Your data is encrypted in transit. Processing is subject to each provider's privacy policy." : {
       "localizations" : {
@@ -162040,7 +162047,8 @@
             "value" : "你的免費試用將在 %lld 天後結束。輕點可隨時管理或取消訂閱。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Your free trial ends tomorrow. Open TLingo to manage your subscription." : {
       "extractionState" : "stale",
@@ -162289,7 +162297,8 @@
             "value" : "你的免費試用將於明天結束。輕點可隨時管理或取消訂閱。"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Your free trial: %@" : {
       "extractionState" : "stale",
@@ -167996,6 +168005,378 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PRO"
+          }
+        }
+      }
+    },
+    "About Best Result First" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حول أفضل نتيجة أولاً"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om Bedste resultat først"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über „Bestes Ergebnis zuerst“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About Best Result First"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de Mejor resultado primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de Meilleur résultat en premier"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentang Hasil Terbaik Lebih Dulu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info su Miglior risultato per primo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「最良の結果を先頭に」について"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최상의 결과 우선 정보"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perihal Hasil Terbaik Dahulu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om Beste resultat først"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over Beste resultaat eerst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informacje o Najlepszy wynik najpierw"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre Melhor resultado primeiro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om Bästa resultat först"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önce En İyi Sonuç Hakkında"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於「最佳結果優先」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于“最佳结果优先”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於「最佳結果優先」"
+          }
+        }
+      }
+    },
+    "Once two or more translations arrive, AI compares them and moves the best one to the top, updating as more results finish." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بمجرد وصول ترجمتين أو أكثر، يقارن الذكاء الاصطناعي بينها وينقل الأفضل إلى الأعلى، مع التحديث كلما اكتملت نتائج إضافية."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når to eller flere oversættelser er klar, sammenligner AI dem og flytter den bedste øverst, og opdaterer i takt med at flere resultater bliver færdige."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald zwei oder mehr Übersetzungen vorliegen, vergleicht die KI sie, setzt die beste ganz nach oben und aktualisiert die Reihenfolge, sobald weitere Ergebnisse fertig sind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once two or more translations arrive, AI compares them and moves the best one to the top, updating as more results finish."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cuanto llegan dos o más traducciones, la IA las compara y mueve la mejor arriba, actualizándose a medida que terminan más resultados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dès que deux traductions ou plus arrivent, l’IA les compare et place la meilleure en haut, en actualisant au fur et à mesure que d’autres résultats se terminent."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dua atau lebih terjemahan masuk, AI membandingkannya dan memindahkan yang terbaik ke atas, serta memperbarui saat hasil lainnya selesai."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando arrivano due o più traduzioni, l’IA le confronta e sposta la migliore in alto, aggiornando man mano che altri risultati vengono completati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2つ以上の翻訳が届くと、AIがそれらを比較して最良のものを先頭に移動し、さらに結果が完了するたびに更新します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두 개 이상의 번역이 도착하면 AI가 이를 비교해 가장 좋은 결과를 맨 위로 이동하며, 추가 결과가 완료될 때마다 업데이트합니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sebaik sahaja dua atau lebih terjemahan tiba, AI membandingkannya dan mengalihkan yang terbaik ke atas, serta mengemas kini apabila lebih banyak hasil selesai."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så snart to eller flere oversettelser er klare, sammenligner KI dem og flytter den beste øverst, og oppdaterer etter hvert som flere resultater blir ferdige."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zodra er twee of meer vertalingen binnenkomen, vergelijkt AI ze en zet de beste bovenaan, waarbij dit wordt bijgewerkt naarmate meer resultaten klaar zijn."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy pojawią się co najmniej dwa tłumaczenia, AI porównuje je i przenosi najlepsze na górę, aktualizując kolejność w miarę pojawiania się kolejnych wyników."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assim que duas ou mais traduções chegam, a IA as compara e move a melhor para o topo, atualizando conforme mais resultados ficam prontos."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så snart två eller flera översättningar kommer in jämför AI dem och flyttar den bästa överst, och uppdaterar allt eftersom fler resultat blir klara."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İki veya daha fazla çeviri geldiğinde yapay zeka bunları karşılaştırır, en iyisini en üste taşır ve diğer sonuçlar tamamlandıkça günceller."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當收到兩個或以上翻譯結果時，AI 會進行比較並將最佳結果移至頂部，並隨着更多結果完成而更新。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当收到两个或以上翻译结果时，AI 会进行比较并将最佳结果移至顶部，并随着更多结果完成而更新。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當收到兩個或以上翻譯結果時，AI 會進行比較並將最佳結果移至頂部，並隨著更多結果完成而更新。"
+          }
+        }
+      }
+    },
+    "TLingo PRO" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TLingo PRO"
           }
         }
       }

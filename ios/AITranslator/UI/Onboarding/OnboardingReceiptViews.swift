@@ -131,6 +131,7 @@
 
     struct ProBenefits: View {
         var experiencedModels: [String] = []
+        var unlocked = false
         @State private var features: [OnboardingFeature] = []
 
         private var featureIDs: [String] {
@@ -155,8 +156,16 @@
                     if let (title, symbol) = proFeatureLabel(id) {
                         let tried = id == "premium_models" && !experiencedModels.isEmpty
                         let names = features.first { $0.id == id }?.models ?? []
-                        ProFeatureRow(symbol: symbol, title: title, models: tried ? experiencedModels : names)
-                            .accessibilityElement(children: .combine)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            ProFeatureRow(symbol: symbol, title: title, models: tried ? experiencedModels : names)
+                            if unlocked {
+                                Spacer(minLength: 0)
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(OnboardingPaperPalette.success)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -333,6 +342,7 @@
     /// Rotated outline label that slaps onto the receipt when something lands.
     struct ReceiptStamp: View {
         let title: LocalizedStringKey
+        var delay: Duration = .milliseconds(420)
 
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var landed = false
@@ -369,7 +379,7 @@
                 .task(id: reduceMotion) {
                     pressing = false
                     guard !reduceMotion, !landed,
-                          (try? await Task.sleep(for: .milliseconds(420))) != nil else { return }
+                          (try? await Task.sleep(for: delay)) != nil else { return }
                     withAnimation(.easeIn(duration: 0.28)) { pressing = true }
                     guard (try? await Task.sleep(for: .milliseconds(280))) != nil else { return }
                     landed = true
@@ -389,6 +399,31 @@
                 .shadow(color: .black.opacity(0.18), radius: 3, y: 4)
                 .shadow(color: Color(rgb: 0x582509).opacity(0.24), radius: 13, y: 12)
                 .accessibilityHidden(true)
+        }
+    }
+
+    struct SubscriptionFeed: ViewModifier {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var progress = 0.0
+
+        func body(content: Content) -> some View {
+            let feed = reduceMotion ? 1 : progress
+            content
+                .visualEffect { paper, geometry in
+                    paper.offset(y: geometry.size.height * (1 - feed))
+                }
+                .padding(.horizontal, 32)
+                .padding(.top, 24)
+                .clipped()
+                .padding(.horizontal, -32)
+                .padding(.top, -24)
+                .task(id: reduceMotion) {
+                    guard !reduceMotion, progress < 1 else { return }
+                    for stop in [0.24, 0.64, 1.0] {
+                        guard (try? await Task.sleep(for: .milliseconds(260))) != nil else { return }
+                        withAnimation(.easeInOut(duration: 0.21)) { progress = stop }
+                    }
+                }
         }
     }
 

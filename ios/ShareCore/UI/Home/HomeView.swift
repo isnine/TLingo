@@ -53,6 +53,7 @@ public struct HomeView: View {
     @State var showSatisfactionToast = false
     @State var showModelSelectionSheet = false
     @State var showAIModelRequiredAlert = false
+    @State var showBestResultInfoAlert = false
     @State var feedbackDraft: FeedbackMailDraft?
     @State var pendingPremiumPresentation = false
     @State var bottomComposerActionChipsHeight: CGFloat = 0
@@ -590,6 +591,11 @@ public struct HomeView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Microsoft Translate and Apple Translate can only translate. Select an AI model to use this action.")
+            }
+            .alert("Best Result First", isPresented: $showBestResultInfoAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Once two or more translations arrive, AI compares them and moves the best one to the top, updating as more results finish.")
             }
             .inspector(isPresented: conversationInspectorBinding) {
                 if let session = activeConversationSession {

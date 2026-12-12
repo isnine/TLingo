@@ -31,6 +31,10 @@
         },
         {
           "kind": "improved",
+          "text": "Start ranking Best Result First as soon as two translations arrive, with an explanation in Result Options"
+        },
+        {
+          "kind": "improved",
           "platforms": [
             "ios"
           ],

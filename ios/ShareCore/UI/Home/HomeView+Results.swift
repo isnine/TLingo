@@ -428,7 +428,7 @@ extension HomeView {
                     Image(systemName: "slider.horizontal.3")
                     #if os(iOS)
                         if showsResultOrder {
-                            Text(preferences.modelResultOrder.title)
+                            Text(effectiveModelResultOrder.title)
                         } else {
                             Text("Result Options")
                         }
@@ -445,7 +445,7 @@ extension HomeView {
             .fixedSize()
             .accessibilityIdentifier("home_result_order")
             #if os(macOS)
-                .accessibilityValue(preferences.modelResultOrder.title)
+                .accessibilityValue(effectiveModelResultOrder.title)
             #endif
         }
         .padding(.top, 4)

@@ -90,6 +90,85 @@ struct TranslationEvaluationServiceTests {
     }
 
     @MainActor
+    @Test("HomeViewModel evaluates incrementally at 2, 3, and 4 results")
+    func homeViewModelEvaluatesIncrementally() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let models = (1 ... 4).map { ModelConfig(id: "model-\($0)", displayName: "Model \($0)") }
+        let viewModel = harness.makeViewModel(models: models, isPro: true)
+        viewModel.evaluationDebounceDuration = .milliseconds(20)
+
+        let counts = EvaluationCandidateCountLog()
+        viewModel.translationEvaluator = { _, _, _, candidates in
+            counts.record(candidates.count)
+            let best = candidates.last?.id
+            return TranslationEvaluationResponse(
+                recommendedId: best,
+                confidence: 0.9,
+                results: candidates.map { candidate in
+                    TranslationCandidateEvaluation(
+                        id: candidate.id,
+                        score: candidate.id == best ? 0.95 : 0.7,
+                        accuracy: 0.9,
+                        naturalness: 0.9,
+                        choiceProbability: candidate.id == best ? 0.8 : 0.2,
+                        defectProbability: 0.01,
+                        isDefective: false
+                    )
+                }
+            )
+        }
+
+        let seeded = try harness.seedPendingRuns(on: viewModel, models: models)
+        let (context, tokens) = (seeded.context, seeded.tokens)
+
+        viewModel.apply(models[0], "结果一", duration: 0.1, context: context, token: tokens[0])
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(counts.values.isEmpty)
+
+        viewModel.apply(models[1], "结果二", duration: 0.2, context: context, token: tokens[1])
+        for _ in 0 ..< 50 where counts.values.count < 1 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(counts.values == [2])
+
+        viewModel.apply(models[2], "结果三", duration: 0.3, context: context, token: tokens[2])
+        for _ in 0 ..< 50 where counts.values.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(counts.values == [2, 3])
+
+        viewModel.apply(models[3], "结果四", duration: 0.4, context: context, token: tokens[3])
+        for _ in 0 ..< 50 where counts.values.count < 3 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(counts.values == [2, 3, 4])
+        #expect(viewModel.displayedModelRuns.first?.id == models[3].id)
+    }
+
+    @MainActor
+    @Test("HomeViewModel skips evaluation and falls back from bestResultFirst without Pro")
+    func homeViewModelGatesEvaluationAndOrderForNonPro() async throws {
+        let harness = try EvaluationViewModelHarness()
+        defer { harness.cleanup() }
+        let setup = harness.makeViewModel(isPro: false)
+        let (viewModel, modelA, modelB) = (setup.viewModel, setup.modelA, setup.modelB)
+        #expect(viewModel.effectiveModelResultOrder == .firstCompletedFirst)
+
+        let counter = EvaluationCallCounter()
+        viewModel.translationEvaluator = { _, _, _, candidates in
+            counter.increment()
+            return TranslationEvaluationResponse(recommendedId: candidates.first?.id, confidence: 0.9, results: [])
+        }
+
+        let seeded = try harness.seedPendingRun(on: viewModel, models: [modelA, modelB])
+        viewModel.apply(modelA, "结果一", duration: 0.2, context: seeded.context, token: seeded.tokenA)
+        viewModel.apply(modelB, "结果二", duration: 0.3, context: seeded.context, token: seeded.tokenB)
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(counter.calls == 0)
+    }
+
+    @MainActor
     @Test("HomeViewModel resets stale evaluations on retry and ignores evaluator errors silently")
     func homeViewModelResetsOnRetryAndHandlesErrorsSilently() async throws {
         let harness = try EvaluationViewModelHarness()
@@ -130,8 +209,8 @@ struct TranslationEvaluationServiceTests {
     }
 
     @MainActor
-    @Test("Ranking waits for all models and sends only the first twelve candidates")
-    func boundedCandidatesWaitForCompletion() async throws {
+    @Test("Ranking debounces burst completions and sends only the first twelve candidates")
+    func boundedCandidatesDebounceBurstCompletions() async throws {
         let harness = try EvaluationViewModelHarness()
         defer { harness.cleanup() }
         let viewModel = harness.makeViewModel().viewModel
@@ -152,7 +231,7 @@ struct TranslationEvaluationServiceTests {
             viewModel.requestGenerationTracker.retry(runID: model.id, token: token)
             viewModel.apply(model, model.displayName, duration: 1, context: context, token: token)
             if index == 11 {
-                #expect(viewModel.evaluationTask == nil)
+                #expect(counter.calls == 0)
             }
         }
         await viewModel.evaluationTask?.value
@@ -237,19 +316,58 @@ private struct EvaluationViewModelHarness {
         let modelB: ModelConfig
     }
 
-    func makeViewModel() -> ViewModelSetup {
+    func makeViewModel(isPro: Bool = true) -> ViewModelSetup {
         let modelA = ModelConfig(id: "model-a", displayName: "Model A")
         let modelB = ModelConfig(id: "model-b", displayName: "Model B")
-        preferences.setEnabledModelIDs([modelA.id, modelB.id])
-        let viewModel = HomeViewModel(
+        let viewModel = makeViewModel(models: [modelA, modelB], isPro: isPro)
+        return ViewModelSetup(viewModel: viewModel, modelA: modelA, modelB: modelB)
+    }
+
+    func makeViewModel(models: [ModelConfig], isPro: Bool = true) -> HomeViewModel {
+        preferences.setEnabledModelIDs(Set(models.map(\.id)))
+        return HomeViewModel(
             configurationStore: AppConfigurationStore(snapshot: true, preferences: preferences),
             llmService: LLMService(urlSession: session),
             preferences: preferences,
             supportsAppleTranslate: false,
-            initialModels: [modelA, modelB],
-            premiumAccess: { false }
+            initialModels: models,
+            premiumAccess: { isPro }
         )
-        return ViewModelSetup(viewModel: viewModel, modelA: modelA, modelB: modelB)
+    }
+
+    struct SeededRuns {
+        let context: HomeViewModel.RequestContext
+        let tokens: [UUID]
+    }
+
+    func seedPendingRuns(
+        on viewModel: HomeViewModel,
+        models: [ModelConfig]
+    ) throws -> SeededRuns {
+        viewModel.inputText = "Break a leg!"
+        let action = try #require(viewModel.selectedAction)
+        let generation = UUID()
+        let tokens = models.map { _ in UUID() }
+        let context = HomeViewModel.RequestContext(
+            generation: generation,
+            historyRequestID: generation,
+            text: "Break a leg!",
+            images: [],
+            action: action,
+            languages: .init(target: .simplifiedChinese, sourceCode: "en"),
+            showsDiff: false,
+            refreshEntitlement: false,
+            cachedIsPremium: true
+        )
+        viewModel.activeRequestContext = context
+        viewModel.requestGenerationTracker.begin(
+            generation: generation,
+            runTokens: Dictionary(uniqueKeysWithValues: zip(models.map(\.id), tokens))
+        )
+        viewModel.modelRuns = models.map {
+            HomeViewModel.ModelRunViewState(model: $0, status: .running(start: Date()))
+        }
+        return SeededRuns(context: context, tokens: tokens)
     }
 
     func seedPendingRun(
@@ -340,6 +458,18 @@ private final class EvaluationMockURLProtocol: StubURLProtocol {
 private final class EvaluationBlockedURLProtocol: StubURLProtocol {
     override func startLoading() {
         client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+}
+
+private final class EvaluationCandidateCountLog: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: [Int]())
+
+    var values: [Int] {
+        state.withLock { $0 }
+    }
+
+    func record(_ count: Int) {
+        state.withLock { $0.append(count) }
     }
 }
 

@@ -302,12 +302,20 @@ public final class HomeViewModel: ObservableObject {
     public var displayedModelRuns: [ModelRunViewState] {
         Self.sortModelRuns(
             modelRuns,
-            order: preferences.modelResultOrder,
+            order: effectiveModelResultOrder,
             catalog: ModelListSections.resultOrder(
                 cloudModels: models, order: preferences.modelListOrder, isPro: Entitlement.shared.isPro
             ),
             isWordLookup: isWordLookupFallback
         )
+    }
+
+    public var effectiveModelResultOrder: ModelResultOrder {
+        let order = preferences.modelResultOrder
+        if order.requiresPremium, !premiumAccess(), !Self.isSnapshotMode {
+            return .firstCompletedFirst
+        }
+        return order
     }
 
     public static func sortModelRuns(
@@ -473,6 +481,7 @@ public final class HomeViewModel: ObservableObject {
     var lastRecordedOutcomeGeneration: UUID?
     var evaluationTask: Task<Void, Never>?
     var lastEvaluatedSignature: String?
+    var evaluationDebounceDuration: Duration = .milliseconds(250)
     var translationEvaluator: @Sendable (
         String, String?, String, [TranslationEvaluationCandidate]
     ) async throws -> TranslationEvaluationResponse = { sourceText, sourceLanguage, targetLanguage, candidates in

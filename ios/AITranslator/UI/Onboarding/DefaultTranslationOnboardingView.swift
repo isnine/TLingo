@@ -164,24 +164,27 @@
                             )
                         }
 
-                    ViewThatFits(in: .vertical) {
-                        fixedLayout(metrics: metrics)
-                        scrollingLayout(metrics: metrics)
-                    }
+                    if didUnlockPremiumInFlow {
+                        subscriptionReceipt(metrics: metrics)
+                            .transition(.opacity)
+                    } else {
+                        ViewThatFits(in: .vertical) {
+                            fixedLayout(metrics: metrics)
+                            scrollingLayout(metrics: metrics)
+                        }
 
-                    if step == .success, premiumStage == .trialOffer {
-                        trialOfferChrome
-                            .padding(.top, metrics.topPadding)
-                            .padding(.horizontal, metrics.horizontalPadding)
+                        if step == .success, premiumStage == .trialOffer {
+                            trialOfferChrome
+                                .padding(.top, metrics.topPadding)
+                                .padding(.horizontal, metrics.horizontalPadding)
+                        }
                     }
 
                     if showCelebration {
                         CelebrationOverlay(
                             colors: colors,
-                            title: didUnlockPremiumInFlow ? "Thank You for Subscribing!" : "TLingo is ready",
-                            subtitle: didUnlockPremiumInFlow
-                                ? "Premium features are now unlocked."
-                                : "Selected text translation is working.",
+                            title: "TLingo is ready",
+                            subtitle: "Selected text translation is working.",
                             toastTopInset: nil
                         )
                         .transition(.opacity)
@@ -251,7 +254,7 @@
             }
             .onChange(of: storeManager.isPremium) { _, isPremium in
                 guard isPremium, step == .success, premiumStage == .trialOffer else { return }
-                Task { await handlePremiumUnlocked() }
+                handlePremiumUnlocked()
             }
             .task(id: step == .success && premiumStage == nil) {
                 guard step == .success, premiumStage == nil else { return }
@@ -1150,11 +1153,11 @@
             #endif
             if entitlement.isPro || storeManager.isPremium {
                 defaultTranslationOnboardingLogger.info("Premium detected after onboarding purchase; advancing")
-                await handlePremiumUnlocked()
+                handlePremiumUnlocked()
             } else if shouldFinishForDebugDeviceVerification {
                 defaultTranslationOnboardingLogger
                     .warning("Debug StoreKit invalidDeviceVerification; advancing onboarding test flow")
-                await handlePremiumUnlocked()
+                handlePremiumUnlocked()
             } else if let message = storeManager.purchaseError {
                 defaultTranslationOnboardingLogger
                     .error("Onboarding purchase failed without premium after refresh: \(message, privacy: .public)")
@@ -1170,17 +1173,58 @@
             }
         }
 
-        private func handlePremiumUnlocked() async {
+        private func handlePremiumUnlocked() {
             guard !didUnlockPremiumInFlow else { return }
             defaultTranslationOnboardingLogger.info("Premium unlocked during onboarding")
-            didUnlockPremiumInFlow = true
             let catalog = ModelsService.shared.getCachedModels() ?? []
             let base = preferences.enabledModelIDs.isEmpty
                 ? ModelConfig.defaultEnabledModelIDs(cloudModels: catalog)
                 : preferences.enabledModelIDs
             preferences.setEnabledModelIDs(base.union(selectedPremiumIDs))
 
-            await celebrateThenFinish()
+            withAnimation(.easeOut(duration: 0.25)) {
+                didUnlockPremiumInFlow = true
+            }
+        }
+
+        private func subscriptionReceipt(metrics: LayoutMetrics) -> some View {
+            VStack(spacing: 0) {
+                ViewThatFits(in: .vertical) {
+                    subscriptionPage
+                    ScrollView { subscriptionPage }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                primaryButton("Start translating") { onFinished(.dismissed) }
+                    .padding(.bottom, metrics.footerBottomPadding)
+            }
+            .padding(.horizontal, metrics.horizontalPadding)
+        }
+
+        private var subscriptionPage: some View {
+            VStack(spacing: 28) {
+                VStack(spacing: -26) {
+                    ReceiptPaper(width: DTLayout.trialWidth, spacing: 14) {
+                        ReceiptHeader(number: 8) {
+                            Label("TLingo PRO", systemImage: "crown.fill")
+                                .foregroundStyle(OnboardingPaperPalette.accentDeep)
+                        }
+                        ReceiptRule()
+                        ProBenefits(experiencedModels: experiencedModels, unlocked: true)
+                        ReceiptRule()
+                        HStack {
+                            Text(Date.now, style: .date)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                            Spacer()
+                            ReceiptStamp(title: "UNLOCKED ✓", delay: .milliseconds(1050))
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .modifier(SubscriptionFeed())
+                    ReceiptPrinter()
+                }
+                pageTitle("Thank You for Subscribing!")
+            }
         }
 
         private var footerControls: some View {
@@ -1345,6 +1389,8 @@
                     step = .actions
                 case "settings":
                     step = .settings
+                case "subscribed":
+                    didUnlockPremiumInFlow = true
                 case "models":
                     step = .success
                 case "tryPremium":

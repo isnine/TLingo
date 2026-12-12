@@ -296,13 +296,35 @@ extension HomeView {
         .accessibilityIdentifier("home_model_picker")
     }
 
+    var hasProResultOrderAccess: Bool {
+        entitlement.isPro || HomeViewModel.isSnapshotMode
+    }
+
+    var effectiveModelResultOrder: ModelResultOrder {
+        let order = preferences.modelResultOrder
+        if order.requiresPremium, !hasProResultOrderAccess {
+            return .firstCompletedFirst
+        }
+        return order
+    }
+
     var resultOrderPicker: some View {
         Picker("Result Order", selection: Binding(
-            get: { preferences.modelResultOrder },
-            set: { preferences.setModelResultOrder($0) }
+            get: { effectiveModelResultOrder },
+            set: { order in
+                if order.requiresPremium, !hasProResultOrderAccess {
+                    onPremiumRequired?()
+                    return
+                }
+                preferences.setModelResultOrder(order)
+            }
         )) {
             ForEach(ModelResultOrder.allCases, id: \.self) { order in
-                Text(order.title).tag(order)
+                if order.requiresPremium {
+                    Label(order.title, systemImage: "crown.fill").tag(order)
+                } else {
+                    Text(order.title).tag(order)
+                }
             }
         }
         // Lists the options directly in the enclosing menu instead of a nested submenu.
@@ -317,7 +339,7 @@ extension HomeView {
         }
         .tint(colors.textPrimary)
         .accessibilityIdentifier("home_result_order")
-        .accessibilityValue(preferences.modelResultOrder.title)
+        .accessibilityValue(effectiveModelResultOrder.title)
     }
 
     /// Result preferences offered next to the results; they mirror the Translation settings.
@@ -325,6 +347,11 @@ extension HomeView {
     func resultOptionsMenuContent(showsResultOrder: Bool) -> some View {
         if showsResultOrder {
             resultOrderPicker
+            Button {
+                showBestResultInfoAlert = true
+            } label: {
+                Label("About Best Result First", systemImage: "info.circle")
+            }
         }
         Section {
             Toggle("Look Up Single Words", isOn: Binding(

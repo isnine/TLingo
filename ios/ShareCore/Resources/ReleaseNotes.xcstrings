@@ -17376,6 +17376,131 @@
         }
       }
     },
+    "Start ranking Best Result First as soon as two translations arrive, with an explanation in Result Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ الترتيب حسب «أفضل نتيجة أولاً» فور وصول ترجمتين، مع توضيح في «خيارات النتائج»"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begynd at rangere efter Bedste resultat først, så snart to oversættelser ankommer, med en forklaring i Resultatindstillinger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald zwei Übersetzungen eintreffen, nach „Bestes Ergebnis zuerst“ sortieren, mit einer Erklärung in den Ergebnisoptionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start ranking Best Result First as soon as two translations arrive, with an explanation in Result Options"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza a ordenar por «Mejor resultado primero» en cuanto lleguen dos traducciones, con una explicación en «Opciones de resultados»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer à classer par « Meilleur résultat en premier » dès l’arrivée de deux traductions, avec une explication dans « Options des résultats »"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai mengurutkan Hasil Terbaik Dahulu segera setelah dua terjemahan tiba, dengan penjelasan di Opsi Hasil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inizia a ordinare per «Miglior risultato per primo» non appena arrivano due traduzioni, con una spiegazione in «Opzioni risultati»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2つの翻訳が届き次第「最適な結果を優先」で順位付けを開始し、「結果オプション」に説明を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "번역이 두 개 도착하는 즉시 '최적 결과 우선' 순위 지정을 시작하고 '결과 옵션'에 설명 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mula menyusun mengikut Hasil Terbaik Dahulu sebaik sahaja dua terjemahan tiba, dengan penerangan dalam Pilihan Hasil"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begynn å rangere etter Beste resultat først så snart to oversettelser kommer inn, med en forklaring i Resultatalternativer"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begin met rangschikken op Beste resultaat eerst zodra er twee vertalingen binnenkomen, met een uitleg in Resultaatopties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpocznij sortowanie według „Najlepszy wynik najpierw”, gdy tylko pojawią się dwa tłumaczenia, z wyjaśnieniem w „Opcjach wyników”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comece a classificar por \"Melhor resultado primeiro\" assim que duas traduções chegarem, com uma explicação em \"Opções de resultado\""
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Börja rangordna efter Bästa resultat först så snart två översättningar kommer in, med en förklaring i Resultatalternativ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İki çeviri gelir gelmez En İyi Sonuç Önce sıralamasını başlatır ve Sonuç Seçenekleri’nde bir açıklama gösterir"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到兩個翻譯後即開始按「最佳結果優先」排序，並在「結果選項」中提供說明"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到两个翻译后即开始按“最佳结果优先”排序，并在“结果选项”中提供说明"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到兩個翻譯後即開始依「最佳結果優先」排序，並在「結果選項」中提供說明"
+          }
+        }
+      }
+    },
     "Stop realtime captions and translations from flickering or disappearing while speech is still being recognized" : {
       "extractionState" : "manual",
       "localizations" : {
