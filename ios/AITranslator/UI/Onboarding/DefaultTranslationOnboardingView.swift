@@ -44,6 +44,7 @@
 
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var step: Step = .intro
+        @State private var isMovingForward = true
         @State private var showCelebration = false
         @State private var didUnlockPremiumInFlow = false
         @State private var didTriggerSuccessEffects = false
@@ -355,11 +356,22 @@
         }
 
         private func animateStep(_ change: () -> Void) {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.45), change)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.42), change)
+        }
+
+        private func navigate(forward: Bool, _ change: @escaping () -> Void) {
+            if isMovingForward == forward {
+                animateStep(change)
+            } else {
+                isMovingForward = forward
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                    animateStep(change)
+                }
+            }
         }
 
         private func goTo(_ newStep: Step) {
-            animateStep {
+            navigate(forward: newStep.rawValue >= step.rawValue) {
                 step = newStep
             }
         }
@@ -379,11 +391,12 @@
                 progressDots
                     .padding(.top, DTLayout.footerTopSpacing)
                     .padding(.bottom, DTLayout.dotsBottomSpacing)
+                    .padding(.horizontal, metrics.horizontalPadding)
 
                 footerControls
                     .padding(.bottom, metrics.footerBottomPadding)
+                    .padding(.horizontal, metrics.horizontalPadding)
             }
-            .padding(.horizontal, metrics.horizontalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
 
@@ -394,7 +407,6 @@
                         .padding(.top, metrics.topPadding)
                         .padding(.bottom, 110)
                 }
-                .padding(.horizontal, metrics.horizontalPadding)
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: DTLayout.dotsBottomSpacing) {
@@ -409,23 +421,21 @@
         }
 
         private func pageContent(metrics: LayoutMetrics, fill: Bool) -> some View {
-            scene(metrics: metrics, fill: fill)
-                .id(progressIndex)
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .modifier(active: PageTurn(angle: 22), identity: PageTurn(angle: 0)),
-                    removal: .modifier(active: PageTurn(angle: -22), identity: PageTurn(angle: 0))
-                ).combined(with: .opacity))
-        }
-
-        private struct PageTurn: ViewModifier {
-            let angle: Double
-
-            func body(content: Content) -> some View {
-                content
-                    .rotation3DEffect(.degrees(angle), axis: (0, 1, 0), perspective: 0.52)
-                    .scaleEffect(angle == 0 ? 1 : 0.89)
-                    .offset(x: angle * 4)
+            ZStack {
+                scene(metrics: metrics, fill: fill)
+                    .padding(.horizontal, metrics.horizontalPadding)
+                    .frame(maxWidth: .infinity)
+                    .id(progressIndex)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .move(edge: isMovingForward ? .trailing : .leading),
+                                removal: .move(edge: isMovingForward ? .leading : .trailing)
+                            )
+                    )
             }
+            .clipped()
         }
 
         @ViewBuilder
@@ -510,7 +520,7 @@
         /// skipped.
         private func goToPage(_ index: Int) {
             guard index < progressIndex else { return }
-            animateStep {
+            navigate(forward: false) {
                 if index < premiumBaseIndex {
                     premiumStage = nil
                     step = Step(rawValue: index) ?? step
@@ -697,7 +707,7 @@
                     }
                     .animation(.easeOut(duration: 0.2), value: hasSelectedPracticeText)
                     if hasCompletedTranslationDemo {
-                        ReceiptStamp(title: "RECEIVED ✓")
+                        ReceiptStamp(title: "TRIED ✓")
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .padding(.vertical, 6)
                     }
@@ -725,7 +735,7 @@
                     ForEach(premiumModels.filter { $0.isPremium && !$0.hidden }, id: \.id) { model in
                         modelRow(model)
                     }
-                    ReceiptStamp(title: "UNLOCKED ✓")
+                    ReceiptStamp(title: "UNLOCKED ✓", delay: PaperFeed.stampDelay)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.vertical, 8)
                 }
@@ -1127,7 +1137,7 @@
 
         private func advanceFromTryPremium() {
             if isMember {
-                animateStep {
+                navigate(forward: true) {
                     premiumStage = nil
                 }
                 return
@@ -1136,7 +1146,7 @@
                 if !hasLoadedTrialEligibility {
                     await loadTrialProducts()
                 }
-                animateStep {
+                navigate(forward: true) {
                     premiumStage = .trialOffer
                 }
             }
@@ -1216,11 +1226,11 @@
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(OnboardingPaperPalette.inkSecondary)
                             Spacer()
-                            ReceiptStamp(title: "UNLOCKED ✓", delay: .milliseconds(1050))
+                            ReceiptStamp(title: "UNLOCKED ✓", delay: PaperFeed.stampDelay)
                         }
                         .padding(.vertical, 8)
                     }
-                    .modifier(SubscriptionFeed())
+                    .modifier(PaperFeed())
                     ReceiptPrinter()
                 }
                 pageTitle("Thank You for Subscribing!")
@@ -1264,7 +1274,7 @@
         }
 
         private func advanceFromProvider() {
-            animateStep {
+            navigate(forward: true) {
                 step = .success
                 if !isMember {
                     premiumStage = .tryPremium
@@ -1282,7 +1292,7 @@
             case .tryPremium:
                 primaryButton("Continue", action: advanceFromTryPremium)
                 secondaryButton("Back") {
-                    animateStep {
+                    navigate(forward: false) {
                         premiumStage = nil
                         step = .provider
                     }

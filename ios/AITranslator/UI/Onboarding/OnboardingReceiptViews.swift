@@ -402,7 +402,25 @@
         }
     }
 
-    struct SubscriptionFeed: ViewModifier {
+    struct PaperFeed: ViewModifier {
+        static let stampDelay: Duration = .milliseconds(1720)
+
+        private struct Step {
+            let pause: Duration
+            let duration: Double
+            let progress: Double
+            let linear: Bool
+        }
+
+        private static let steps: [Step] = [
+            Step(pause: .milliseconds(320), duration: 0.18, progress: 0.14, linear: false),
+            Step(pause: .milliseconds(250), duration: 0.20, progress: 0.34, linear: true),
+            Step(pause: .milliseconds(250), duration: 0.20, progress: 0.55, linear: true),
+            Step(pause: .milliseconds(250), duration: 0.20, progress: 0.76, linear: true),
+            Step(pause: .milliseconds(250), duration: 0.18, progress: 0.91, linear: true),
+            Step(pause: .milliseconds(230), duration: 0.15, progress: 1.00, linear: false),
+        ]
+
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var progress = 0.0
 
@@ -419,30 +437,13 @@
                 .padding(.top, -24)
                 .task(id: reduceMotion) {
                     guard !reduceMotion, progress < 1 else { return }
-                    for stop in [0.24, 0.64, 1.0] {
-                        guard (try? await Task.sleep(for: .milliseconds(260))) != nil else { return }
-                        withAnimation(.easeInOut(duration: 0.21)) { progress = stop }
+                    for step in Self.steps {
+                        guard (try? await Task.sleep(for: step.pause)) != nil else { return }
+                        let animation: Animation = step.linear
+                            ? .linear(duration: step.duration)
+                            : .easeOut(duration: step.duration)
+                        withAnimation(animation) { progress = step.progress }
                     }
-                }
-        }
-    }
-
-    struct PaperFeed: ViewModifier {
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @State private var raised = false
-
-        func body(content: Content) -> some View {
-            let ready = raised || reduceMotion
-            content
-                .offset(y: ready ? 0 : 100)
-                .padding(.horizontal, 32)
-                .padding(.top, 24)
-                .clipped()
-                .padding(.horizontal, -32)
-                .padding(.top, -24)
-                .rotation3DEffect(.degrees(ready ? 0 : -18), axis: (1, 0, 0), anchor: .bottom, perspective: 0.55)
-                .onAppear {
-                    withAnimation(.spring(duration: 0.66, bounce: 0.19)) { raised = true }
                 }
         }
     }
