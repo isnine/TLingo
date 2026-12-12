@@ -24,7 +24,10 @@
         @State private var showDefaultTranslationOnboarding = false
         @State private var showDefaultTranslationPaywall = false
         @State private var pendingUpgrade = false
+        @State private var pendingExitOffer = false
+        @State private var showLifetimeExitOffer = false
         @State private var showFirstRunPaywall = false
+        @State private var exitOfferTask: Task<Void, Never>?
 
         func body(content: Content) -> some View {
             content
@@ -34,11 +37,17 @@
                 ) {
                     DefaultTranslationOnboardingView { outcome in
                         pendingUpgrade = outcome == .upgrade
+                        pendingExitOffer = outcome == .paywallDismissed
                         showDefaultTranslationOnboarding = false
                     }
                 }
                 .sheet(isPresented: $showDefaultTranslationPaywall) {
                     PaywallView(context: .standard)
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+                .sheet(isPresented: $showLifetimeExitOffer) {
+                    PaywallView(context: .lifetimeExitOffer, prioritizeLifetime: true)
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
                 }
@@ -57,6 +66,10 @@
                 )
                 .task {
                     await presentInitialOnboardingIfNeeded()
+                }
+                .onDisappear {
+                    exitOfferTask?.cancel()
+                    exitOfferTask = nil
                 }
         }
 
@@ -123,11 +136,33 @@
         private func handleDefaultTranslationOnboardingDismiss() {
             let upgrade = pendingUpgrade
             pendingUpgrade = false
+            let shouldOfferExit = pendingExitOffer
+            pendingExitOffer = false
             preferences.setHasSeenDefaultTranslationOnboarding(true)
             preferences.setHasSeenIOSPaywallOnboarding(true)
             if upgrade {
                 showDefaultTranslationPaywall = true
+            } else if shouldOfferExit, !entitlement.isPro, !StoreManager.shared.isPremium {
+                exitOfferTask?.cancel()
+                exitOfferTask = Task {
+                    await presentLifetimeExitOfferIfEligible()
+                }
             }
+        }
+
+        @MainActor
+        private func presentLifetimeExitOfferIfEligible() async {
+            let storeManager = StoreManager.shared
+            if storeManager.products.isEmpty {
+                await storeManager.loadProducts()
+            }
+            guard !Task.isCancelled, !isBlocked(), !entitlement.isPro, !storeManager.isPremium else { return }
+            let didStart = LifetimeOfferWindow.shared.startOnce(
+                isPremium: entitlement.isPro,
+                hasOfferProduct: storeManager.lifetimeExitOfferProduct != nil
+            )
+            guard didStart else { return }
+            showLifetimeExitOffer = true
         }
     }
 

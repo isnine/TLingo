@@ -181,7 +181,6 @@ extension HomeView {
         .animation(.easeInOut(duration: 0.25), value: viewModel.resolvedTargetLanguage)
     }
 
-    @ViewBuilder
     func inputComposerControls(isCollapsed: Bool) -> some View {
         GlassEffectContainer(spacing: 10) {
             inputComposerControlsContent(isCollapsed: isCollapsed)
@@ -347,11 +346,6 @@ extension HomeView {
     func resultOptionsMenuContent(showsResultOrder: Bool) -> some View {
         if showsResultOrder {
             resultOrderPicker
-            Button {
-                showBestResultInfoAlert = true
-            } label: {
-                Label("About Best Result First", systemImage: "info.circle")
-            }
         }
         Section {
             Toggle("Look Up Single Words", isOn: Binding(
@@ -686,22 +680,67 @@ extension HomeView {
                 .frame(width: 22, height: 22)
         }
 
+        @ViewBuilder
+        var phoneRecentHeaderRow: some View {
+            if let topOfferAccessory {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        Text("Recent")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.textSecondary)
+                            .fixedSize()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        topOfferAccessory
+                            .fixedSize()
+                        if let onHistoryTap {
+                            Button("Show All", action: onHistoryTap)
+                                .font(.subheadline)
+                                .fixedSize()
+                                .accessibilityIdentifier("home_recent_show_all")
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: 1)
+                        }
+                    }
+
+                    VStack(spacing: 8) {
+                        topOfferAccessory
+                            .fixedSize()
+                        HStack {
+                            Text("Recent")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(colors.textSecondary)
+                            Spacer()
+                            if let onHistoryTap {
+                                Button("Show All", action: onHistoryTap)
+                                    .font(.subheadline)
+                                    .accessibilityIdentifier("home_recent_show_all")
+                            }
+                        }
+                    }
+                }
+            } else {
+                HStack {
+                    Text("Recent")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.textSecondary)
+                    Spacer()
+                    if let onHistoryTap {
+                        Button("Show All", action: onHistoryTap)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("home_recent_show_all")
+                    }
+                }
+            }
+        }
+
         /// Empty Home offers a way to continue: the latest translations and the clipboard.
         var phoneEmptyStateSuggestions: some View {
             VStack(alignment: .leading, spacing: 10) {
                 if !recentTextRecords.isEmpty {
-                    HStack {
-                        Text("Recent")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(colors.textSecondary)
-                        Spacer()
-                        if let onHistoryTap {
-                            Button("Show All", action: onHistoryTap)
-                                .font(.subheadline)
-                                .accessibilityIdentifier("home_recent_show_all")
-                        }
-                    }
-                    .padding(.horizontal, 4)
+                    phoneRecentHeaderRow
+                        .padding(.horizontal, 4)
 
                     VStack(spacing: 0) {
                         ForEach(recentTextRecords) { record in
@@ -736,6 +775,12 @@ extension HomeView {
                         colors.cardBackground,
                         in: RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
                     )
+                } else if let topOfferAccessory {
+                    HStack {
+                        Spacer(minLength: 0)
+                        topOfferAccessory
+                        Spacer(minLength: 0)
+                    }
                 }
 
                 PasteButton(payloadType: String.self) { strings in

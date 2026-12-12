@@ -15,6 +15,7 @@
 
     enum DefaultTranslationOnboardingOutcome {
         case dismissed
+        case paywallDismissed
         case upgrade
     }
 
@@ -309,7 +310,10 @@
                         .allowsHitTesting(false)
                     Spacer(minLength: 0)
                     Button {
-                        onFinished(.dismissed)
+                        let outcome: DefaultTranslationOnboardingOutcome = (entitlement.isPro || storeManager.isPremium)
+                            ? .dismissed
+                            : .paywallDismissed
+                        onFinished(outcome)
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .semibold))

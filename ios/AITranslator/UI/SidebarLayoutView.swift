@@ -432,7 +432,16 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
         @ObservedObject private var realtimeControlModel: RealtimeControlModel
         @ObservedObject private var configStore: AppConfigurationStore
         @ObservedObject private var preferences = AppPreferences.shared
-        @State private var showFeaturePaywall = false
+        @ObservedObject private var offerWindow = LifetimeOfferWindow.shared
+        @ObservedObject private var storeManager = StoreManager.shared
+        @ObservedObject private var entitlement = Entitlement.shared
+        @State private var presentedPaywallContext: PaywallPresentationContext?
+
+        private var showsGlobalOfferPill: Bool {
+            !entitlement.isPro
+                && offerWindow.isActive(isPremium: entitlement.isPro)
+                && storeManager.lifetimeExitOfferProduct != nil
+        }
 
         init(
             initialTab: RootTabView.TabItem,
@@ -496,10 +505,13 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                                 sidebarRevealButton
                             }
                         }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            LifetimeOfferNavPill {
-                                showFeaturePaywall = true
+                        if showsGlobalOfferPill, currentSelection == .tab(.home) {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                LifetimeOfferNavPill {
+                                    presentedPaywallContext = .lifetimeExitOffer
+                                }
                             }
+                            .sharedBackgroundVisibility(.hidden)
                         }
                     }
             }
@@ -521,7 +533,7 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
             }
             .homeInputDestination {
                 showActions = false
-                showFeaturePaywall = false
+                presentedPaywallContext = nil
                 selection = .tab(.home)
             }
             .sheet(isPresented: $showActions) {
@@ -531,13 +543,16 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                 .actionsSheetPresentation()
             }
             .firstRunOnboardingPresentation {
-                showActions
+                showActions || presentedPaywallContext != nil
             }
-            .sheet(isPresented: $showFeaturePaywall) {
-                PaywallView(context: .featureLocked)
+            .sheet(item: $presentedPaywallContext) { paywallContext in
+                PaywallView(
+                    context: paywallContext,
+                    prioritizeLifetime: paywallContext == .lifetimeExitOffer
+                )
             }
             .whatsNewPresentation {
-                showActions || showFeaturePaywall
+                showActions || presentedPaywallContext != nil
             }
         }
 
@@ -560,7 +575,7 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                         ConversationContentView(
                             session: conversationSession(for: record),
                             onPremiumRequired: {
-                                showFeaturePaywall = true
+                                presentedPaywallContext = .featureLocked
                             }
                         )
                         .id(record.id)
@@ -585,7 +600,7 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                     },
                     onShowSidebarTap: sidebarRevealAction,
                     onPremiumRequired: {
-                        showFeaturePaywall = true
+                        presentedPaywallContext = .featureLocked
                     },
                     viewModel: homeViewModel
                 )

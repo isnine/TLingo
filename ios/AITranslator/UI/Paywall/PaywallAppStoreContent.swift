@@ -15,7 +15,6 @@ struct PaywallAppStoreContent: View {
     let colors: AppColorPalette
     var usesPaperStyle = false
     var prioritizeLifetime = false
-    var onDecline: (() -> Void)?
     @Binding var selectedProduct: Product?
     @Binding var selectedTrialDuration: String?
 
@@ -40,12 +39,20 @@ struct PaywallAppStoreContent: View {
 
     private var defaultProduct: Product? {
         if prioritizeLifetime {
-            if let lifetime = activeLifetimeProduct(at: Date()), isUpgrade(lifetime) { return lifetime }
-            if let annual = storeManager.annualProduct, isUpgrade(annual) { return annual }
+            if let lifetime = activeLifetimeProduct(at: Date()), isUpgrade(lifetime) {
+                return lifetime
+            }
+            if let annual = storeManager.annualProduct, isUpgrade(annual) {
+                return annual
+            }
             return nil
         }
-        if let annual = storeManager.annualProduct, isUpgrade(annual) { return annual }
-        if let lifetime = activeLifetimeProduct(at: Date()), isUpgrade(lifetime) { return lifetime }
+        if let annual = storeManager.annualProduct, isUpgrade(annual) {
+            return annual
+        }
+        if let lifetime = activeLifetimeProduct(at: Date()), isUpgrade(lifetime) {
+            return lifetime
+        }
         return nil
     }
 
@@ -60,7 +67,7 @@ struct PaywallAppStoreContent: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        TimelineView(.periodic(from: LifetimeOfferWindow.alignedSecondStart, by: 1)) { timeline in
             let now = timeline.date
             let remaining = offerWindow.remaining(at: now)
             let isLifetimeOfferActive = !entitlement.isPro
@@ -71,16 +78,7 @@ struct PaywallAppStoreContent: View {
                 if hasUpgradeOptions {
                     productsSection(now: now, remaining: remaining, isLifetimeOfferActive: isLifetimeOfferActive)
                     subscribeButton(isLifetimeOfferActive: isLifetimeOfferActive)
-                    if let onDecline {
-                        Button("I'm not ready to support TLingo yet", action: onDecline)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(secondaryText)
-                            .buttonStyle(.plain)
-                            .padding(.top, 2)
-                    }
-                    if !prioritizeLifetime {
-                        dynamicPriceDisclosure(isLifetimeOfferActive: isLifetimeOfferActive)
-                    }
+                    dynamicPriceDisclosure(isLifetimeOfferActive: isLifetimeOfferActive)
                     legalFooter
                 } else {
                     currentPlanBadge
@@ -89,10 +87,9 @@ struct PaywallAppStoreContent: View {
             }
             .onChange(of: isLifetimeOfferActive) { _, isActive in
                 guard !isActive,
-                      selectedProduct?.id == LifetimeProduct.exitOffer.rawValue,
-                      let regular = storeManager.lifetimeProduct
+                      selectedProduct?.id == LifetimeProduct.exitOffer.rawValue
                 else { return }
-                selectedProduct = regular
+                selectedProduct = storeManager.lifetimeProduct ?? defaultProduct
             }
         }
         .task(id: storeManager.products.map(\.id).joined(separator: "|")) {
@@ -338,7 +335,7 @@ struct PaywallAppStoreContent: View {
                     }
 
                     if isOfferActive {
-                        Text(verbatim: "\(countdown) left")
+                        Text("\(countdown) left")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(terracottaText)
@@ -526,11 +523,17 @@ struct PaywallAppStoreContent: View {
 
     // MARK: - Subscribe button
 
-    private func subscribeButton(isLifetimeOfferActive: Bool) -> some View {
+    private func subscribeButton(isLifetimeOfferActive _: Bool) -> some View {
         let hasSelection = selectedProduct != nil
 
         return Button {
             guard let product = selectedProduct else { return }
+            if product.id == LifetimeProduct.exitOffer.rawValue,
+               !offerWindow.isActive(isPremium: entitlement.isPro)
+            {
+                selectedProduct = storeManager.lifetimeProduct ?? defaultProduct
+                return
+            }
             Task { await storeManager.purchase(product) }
         } label: {
             HStack(spacing: 8) {

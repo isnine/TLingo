@@ -259,33 +259,21 @@ extension RootTabView {
                     showActions = true
                 }, onSettingsTap: {
                     showSettings = true
-                }, onRealtimeTap: {
+                }, topOfferAccessory: showsGlobalOfferPill ? AnyView(
+                    LifetimeOfferNavPill {
+                        presentedPaywallContext = .lifetimeExitOffer
+                    }
+                ) : nil, onRealtimeTap: {
                     showRealtime = true
                 }, onPremiumRequired: {
                     presentedPaywallContext = .featureLocked(.premiumModels)
                 }, viewModel: homeViewModel)
-                    .toolbar {
-                        if showsGlobalOfferPill {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                LifetimeOfferNavPill {
-                                    presentedPaywallContext = .standard
-                                }
-                            }
-                        }
-                    }
                     .navigationDestination(isPresented: $showHistory) {
                         HistoryView(
                             initialFilter: historyOpeningRequestID == nil ? .text : .realtime,
                             openingRequestID: historyOpeningRequestID
                         )
                         .toolbar {
-                            if showsGlobalOfferPill {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    LifetimeOfferNavPill {
-                                        presentedPaywallContext = .standard
-                                    }
-                                }
-                            }
                             ToolbarItem(placement: .primaryAction) {
                                 NavigationLink {
                                     VocabularyView()
@@ -338,24 +326,27 @@ extension RootTabView {
                 .presentationDragIndicator(.visible)
             }
             .firstRunOnboardingPresentation {
-                showActions || showModels || showSettings || showRealtime
+                showActions || showModels || showSettings || showRealtime || presentedPaywallContext != nil
             }
             .sheet(item: $presentedPaywallContext) { paywallContext in
-                PaywallView(context: paywallContext)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
+                PaywallView(
+                    context: paywallContext,
+                    prioritizeLifetime: paywallContext == .lifetimeExitOffer
+                )
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
             }
             #if DEBUG
-                .task {
-                    let args = ProcessInfo.processInfo.arguments
-                    if args.contains("-TLingoDebugPaywallRealtime") {
-                        try? await Task.sleep(for: .milliseconds(500))
-                        presentedPaywallContext = .featureLocked(.realtime)
-                    } else if args.contains("-TLingoDebugPaywall") {
-                        try? await Task.sleep(for: .milliseconds(500))
-                        presentedPaywallContext = .standard
-                    }
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-TLingoDebugPaywallRealtime") {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    presentedPaywallContext = .featureLocked(.realtime)
+                } else if args.contains("-TLingoDebugPaywall") {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    presentedPaywallContext = .standard
                 }
+            }
             #endif
             .whatsNewPresentation {
                 showActions || showModels || showSettings || showRealtime || presentedPaywallContext != nil

@@ -20,6 +20,7 @@ enum PaywallFeatureLockReason: Equatable {
 enum PaywallPresentationContext: Equatable, Identifiable {
     case standard
     case firstRunOnboarding
+    case lifetimeExitOffer
     case settingsUpgrade
     case featureLocked(PaywallFeatureLockReason)
 
@@ -27,6 +28,7 @@ enum PaywallPresentationContext: Equatable, Identifiable {
         switch self {
         case .standard: return "standard"
         case .firstRunOnboarding: return "firstRunOnboarding"
+        case .lifetimeExitOffer: return "lifetimeExitOffer"
         case .settingsUpgrade: return "settingsUpgrade"
         case let .featureLocked(reason): return "featureLocked-\(reason)"
         }
@@ -41,7 +43,9 @@ enum PaywallPresentationContext: Equatable, Identifiable {
     }
 
     var lockReason: PaywallFeatureLockReason? {
-        if case let .featureLocked(reason) = self { return reason }
+        if case let .featureLocked(reason) = self {
+            return reason
+        }
         return nil
     }
 }
@@ -78,6 +82,20 @@ struct PaywallView: View {
         currentTierPriority < 2
     }
 
+    private var isShowingActiveExitOffer: Bool {
+        context == .lifetimeExitOffer
+            && !entitlement.isPro
+            && offerWindow.isActive(isPremium: entitlement.isPro)
+            && storeManager.lifetimeExitOfferProduct != nil
+    }
+
+    private var showsSubtitle: Bool {
+        !hasUpgradeOptions
+            || entitlement.isPro
+            || isShowingActiveExitOffer
+            || (context.lockReason != nil && context.lockReason != .general)
+    }
+
     private var currentTierPriority: Int {
         guard let productID = storeManager.activePremiumProductID else { return -1 }
         return PremiumProduct.tierPriority(for: productID)
@@ -85,7 +103,12 @@ struct PaywallView: View {
 
     private var headlineText: LocalizedStringKey {
         guard hasUpgradeOptions else { return "Premium Active" }
-        if entitlement.isPro { return "Upgrade Your Plan" }
+        if entitlement.isPro {
+            return "Upgrade Your Plan"
+        }
+        if isShowingActiveExitOffer {
+            return "A one-time gift for you"
+        }
         switch context.lockReason {
         case .realtime:
             return "Translate speech in real time"
@@ -100,7 +123,12 @@ struct PaywallView: View {
 
     private var subtitleText: LocalizedStringKey {
         guard hasUpgradeOptions else { return "Thank you for your support" }
-        if entitlement.isPro { return "Switch to a higher tier for even more value" }
+        if entitlement.isPro {
+            return "Switch to a higher tier for even more value"
+        }
+        if isShowingActiveExitOffer {
+            return "We pay AI providers for every translation.\nSupport TLingo — this offer won't return."
+        }
         switch context.lockReason {
         case .realtime:
             return "Live bilingual captions for meetings, videos, and talks"
@@ -121,6 +149,71 @@ struct PaywallView: View {
         return product.displayPrice
     }
 
+    private struct LifetimeOfferBreakdown {
+        let regularPrice: String
+        let discountPercent: Int?
+        let discountAmount: String
+    }
+
+    private var lifetimeOfferBreakdown: LifetimeOfferBreakdown? {
+        guard selectedProduct?.id == LifetimeProduct.exitOffer.rawValue,
+              let offer = selectedProduct,
+              let regular = storeManager.lifetimeProduct,
+              regular.price > offer.price
+        else { return nil }
+        let savings = regular.price - offer.price
+        let percent = LifetimeOfferWindow.discountPercent(regular: regular, offer: offer)
+        return LifetimeOfferBreakdown(
+            regularPrice: regular.displayPrice,
+            discountPercent: percent,
+            discountAmount: (-savings).formatted(offer.priceFormatStyle)
+        )
+    }
+
+    @ViewBuilder
+    private var lifetimeOfferCountdownBadge: some View {
+        if !entitlement.isPro,
+           offerWindow.isActive(isPremium: entitlement.isPro),
+           storeManager.lifetimeExitOfferProduct != nil
+        {
+            TimelineView(.periodic(from: LifetimeOfferWindow.alignedSecondStart, by: 1)) { timeline in
+                let remaining = offerWindow.remaining(at: timeline.date)
+                if remaining > 0 {
+                    let isUrgent = remaining <= LifetimeOfferWindow.urgentThreshold
+                    let countdown = LifetimeOfferWindow.formattedCountdown(remaining)
+                    let terracotta = Color(red: 217 / 255, green: 98 / 255, blue: 43 / 255)
+                    let foreground: Color = if isUrgent {
+                        .white
+                    } else if colorScheme == .dark {
+                        Color(red: 244 / 255, green: 165 / 255, blue: 125 / 255)
+                    } else {
+                        Color(red: 180 / 255, green: 72 / 255, blue: 22 / 255)
+                    }
+                    let background: Color = isUrgent
+                        ? terracotta
+                        : terracotta.opacity(colorScheme == .dark ? 0.18 : 0.12)
+                    let border: Color = isUrgent
+                        ? .clear
+                        : terracotta.opacity(colorScheme == .dark ? 0.42 : 0.34)
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "gift.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("Offer ends in \(countdown)")
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(foreground)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(background))
+                    .overlay(Capsule().stroke(border, lineWidth: 1))
+                    .accessibilityIdentifier("paywall_offer_countdown")
+                }
+            }
+        }
+    }
+
     var body: some View {
         layout
             .tint(colors.accent)
@@ -129,10 +222,6 @@ struct PaywallView: View {
                 if storeManager.products.isEmpty {
                     await storeManager.loadProducts()
                 }
-                offerWindow.startIfNeeded(
-                    isPremium: entitlement.isPro,
-                    hasOfferProduct: storeManager.lifetimeExitOfferProduct != nil
-                )
             }
             .onChange(of: storeManager.activePremiumProductID) { _, newID in
                 if newID != nil {
@@ -151,7 +240,6 @@ struct PaywallView: View {
             colors: colors,
             usesPaperStyle: usesPaperStyle,
             prioritizeLifetime: prioritizeLifetime,
-            onDecline: prioritizeLifetime ? { close() } : nil,
             selectedProduct: $selectedProduct,
             selectedTrialDuration: $selectedTrialDuration
         )
@@ -185,7 +273,7 @@ struct PaywallView: View {
                     paper.background.ignoresSafeArea()
 
                     ScrollView {
-                        VStack(spacing: 16) {
+                        VStack(spacing: 14) {
                             VStack(spacing: 5) {
                                 Text(headlineText)
                                     .font(.system(size: 27, weight: .bold))
@@ -194,7 +282,7 @@ struct PaywallView: View {
                                     .minimumScaleFactor(0.85)
                                     .lineLimit(2)
 
-                                if !hasUpgradeOptions || entitlement.isPro || (context.lockReason != nil && context.lockReason != .general) {
+                                if showsSubtitle {
                                     Text(subtitleText)
                                         .font(.system(size: 14))
                                         .foregroundStyle(paper.subtitle)
@@ -202,6 +290,8 @@ struct PaywallView: View {
                                 }
                             }
                             .padding(.horizontal, 20)
+
+                            lifetimeOfferCountdownBadge
 
                             paywallReceiptCard
                         }
@@ -226,9 +316,7 @@ struct PaywallView: View {
             HStack {
                 DeviceFamilyChip()
                 Spacer()
-                if !prioritizeLifetime {
-                    closeButton
-                }
+                closeButton
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -277,17 +365,46 @@ struct PaywallView: View {
 
                 if hasUpgradeOptions, !dueTodayText.isEmpty {
                     ReceiptRule()
-                    HStack {
-                        Text("DUE TODAY")
-                        Spacer(minLength: 8)
-                        Text(verbatim: dueTodayText)
-                            .foregroundStyle(
-                                selectedTrialDuration != nil
-                                    ? OnboardingPaperPalette.success
-                                    : OnboardingPaperPalette.ink
-                            )
+                    VStack(spacing: 6) {
+                        if let breakdown = lifetimeOfferBreakdown {
+                            HStack {
+                                Text("ORIGINAL")
+                                Spacer(minLength: 8)
+                                Text(verbatim: breakdown.regularPrice)
+                                    .strikethrough()
+                            }
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+
+                            HStack(spacing: 6) {
+                                Text("DISCOUNT")
+                                if let percent = breakdown.discountPercent {
+                                    Text(verbatim: "-\(percent)%")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1.5)
+                                        .background(Capsule().fill(OnboardingPaperPalette.accent))
+                                }
+                                Spacer(minLength: 8)
+                                Text(verbatim: breakdown.discountAmount)
+                            }
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(OnboardingPaperPalette.accentDeep)
+                        }
+
+                        HStack {
+                            Text("DUE TODAY")
+                            Spacer(minLength: 8)
+                            Text(verbatim: dueTodayText)
+                                .foregroundStyle(
+                                    selectedTrialDuration != nil
+                                        ? OnboardingPaperPalette.success
+                                        : OnboardingPaperPalette.ink
+                                )
+                        }
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
                     }
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
                 }
             }
         }
@@ -356,6 +473,7 @@ struct PaywallView: View {
                             subtitle: subtitleText,
                             alignment: .leading
                         )
+                        lifetimeOfferCountdownBadge
                         PaywallFeatures(colors: colors, showsCard: false)
                     }
                     .padding(.horizontal, 28)
@@ -406,29 +524,29 @@ struct PaywallView: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 14, weight: .semibold))
-                #if os(iOS)
-                    .foregroundStyle(paper.subtitle)
-                    .frame(width: 36, height: 36)
-                    .background(
-                        Circle().fill(
-                            colorScheme == .dark
-                                ? Color.white.opacity(0.08)
-                                : paper.paper.opacity(0.85)
-                        )
+            #if os(iOS)
+                .foregroundStyle(paper.subtitle)
+                .frame(width: 36, height: 36)
+                .background(
+                    Circle().fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.08)
+                            : paper.paper.opacity(0.85)
                     )
-                    .overlay(
-                        Circle().stroke(
-                            colorScheme == .dark
-                                ? Color.white.opacity(0.14)
-                                : OnboardingPaperPalette.ink.opacity(0.12),
-                            lineWidth: 1
-                        )
+                )
+                .overlay(
+                    Circle().stroke(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.14)
+                            : OnboardingPaperPalette.ink.opacity(0.12),
+                        lineWidth: 1
                     )
-                #else
-                    .foregroundStyle(colors.textSecondary.opacity(0.6))
-                    .frame(width: 32, height: 32)
-                    .tlingoGlassCircle(.control, interactive: true)
-                #endif
+                )
+            #else
+                .foregroundStyle(colors.textSecondary.opacity(0.6))
+                .frame(width: 32, height: 32)
+                .tlingoGlassCircle(.control, interactive: true)
+            #endif
         }
         .buttonStyle(.plain)
         .frame(width: 44, height: 44)
@@ -476,7 +594,11 @@ extension View {
         private var isPresented: Binding<Bool> {
             Binding(
                 get: { isEnabled && storeManager.debugPurchasedProductID != nil },
-                set: { if !$0 { storeManager.debugPurchasedProductID = nil } }
+                set: {
+                    if !$0 {
+                        storeManager.debugPurchasedProductID = nil
+                    }
+                }
             )
         }
 
@@ -484,7 +606,9 @@ extension View {
             content.alert(Text(verbatim: "Debug: Purchase Succeeded"), isPresented: isPresented) {
                 Button(role: .cancel) {} label: { Text(verbatim: "OK") }
             } message: {
-                Text(verbatim: "\(storeManager.debugPurchasedProductID ?? "") was purchased in the StoreKit sandbox. Debug Premium is off, so Premium stays locked and this screen stays open. Release builds unlock Premium and close it.")
+                Text(
+                    verbatim: "\(storeManager.debugPurchasedProductID ?? "") was purchased in the StoreKit sandbox. Debug Premium is off, so Premium stays locked and this screen stays open. Release builds unlock Premium and close it."
+                )
             }
         }
     }

@@ -53,7 +53,6 @@ public struct HomeView: View {
     @State var showSatisfactionToast = false
     @State var showModelSelectionSheet = false
     @State var showAIModelRequiredAlert = false
-    @State var showBestResultInfoAlert = false
     @State var feedbackDraft: FeedbackMailDraft?
     @State var pendingPremiumPresentation = false
     @State var bottomComposerActionChipsHeight: CGFloat = 0
@@ -253,6 +252,7 @@ public struct HomeView: View {
     let onHistoryTap: (() -> Void)?
     let onManageActionsTap: (() -> Void)?
     let onSettingsTap: (() -> Void)?
+    let topOfferAccessory: AnyView?
     let onShowSidebarTap: (() -> Void)?
     let onRealtimeTap: (() -> Void)?
     let onPremiumRequired: (() -> Void)?
@@ -290,6 +290,7 @@ public struct HomeView: View {
         onHistoryTap: (() -> Void)? = nil,
         onManageActionsTap: (() -> Void)? = nil,
         onSettingsTap: (() -> Void)? = nil,
+        topOfferAccessory: AnyView? = nil,
         onShowSidebarTap: (() -> Void)? = nil,
         onRealtimeTap: (() -> Void)? = nil,
         onPremiumRequired: (() -> Void)? = nil,
@@ -307,6 +308,7 @@ public struct HomeView: View {
         self.onHistoryTap = onHistoryTap
         self.onManageActionsTap = onManageActionsTap
         self.onSettingsTap = onSettingsTap
+        self.topOfferAccessory = topOfferAccessory
         self.onShowSidebarTap = onShowSidebarTap
         self.onRealtimeTap = onRealtimeTap
         self.onPremiumRequired = onPremiumRequired
@@ -426,6 +428,12 @@ public struct HomeView: View {
                     } else if usesNativeNavigationChrome {
                         ToolbarItem(placement: .topBarLeading) {
                             resultOrderMenu
+                        }
+                        if let topOfferAccessory {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                topOfferAccessory
+                            }
+                            .sharedBackgroundVisibility(.hidden)
                         }
                         ToolbarItemGroup(placement: .topBarTrailing) {
                             if let onHistoryTap {
@@ -591,11 +599,6 @@ public struct HomeView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Microsoft Translate and Apple Translate can only translate. Select an AI model to use this action.")
-            }
-            .alert("Best Result First", isPresented: $showBestResultInfoAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Once two or more translations arrive, AI compares them and moves the best one to the top, updating as more results finish.")
             }
             .inspector(isPresented: conversationInspectorBinding) {
                 if let session = activeConversationSession {
@@ -772,9 +775,24 @@ public struct HomeView: View {
                                    viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 {
                                     phoneEmptyStateSuggestions
+                                } else if usesPhoneComposerChrome, context == nil, let topOfferAccessory {
+                                    HStack {
+                                        Spacer(minLength: 0)
+                                        topOfferAccessory
+                                        Spacer(minLength: 0)
+                                    }
                                 }
                             #endif
                         } else if usesFlatResultsPanel {
+                            #if os(iOS)
+                                if usesPhoneComposerChrome, context == nil, let topOfferAccessory {
+                                    HStack {
+                                        Spacer(minLength: 0)
+                                        topOfferAccessory
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            #endif
                             flatResultsPanel(
                                 viewportHeight: geometry.size.height
                                     - resultsDockHeight(availableHeight: geometry.size.height)
@@ -782,6 +800,15 @@ public struct HomeView: View {
                                     - bottomComposerResultsBottomPadding
                             )
                         } else {
+                            #if os(iOS)
+                                if usesPhoneComposerChrome, context == nil, let topOfferAccessory {
+                                    HStack {
+                                        Spacer(minLength: 0)
+                                        topOfferAccessory
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            #endif
                             providerResultsSection
                         }
                     }
