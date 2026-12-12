@@ -59,7 +59,6 @@ struct PaywallView: View {
 
     @State private var selectedProduct: Product?
     @State private var selectedTrialDuration: String?
-    @State private var proFeatures: [OnboardingFeature] = []
     @State private var celebrate = false
     @State private var didCelebrate = false
 
@@ -195,10 +194,12 @@ struct PaywallView: View {
                                     .minimumScaleFactor(0.85)
                                     .lineLimit(2)
 
-                                Text(subtitleText)
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(paper.subtitle)
-                                    .multilineTextAlignment(.center)
+                                if !hasUpgradeOptions || entitlement.isPro || (context.lockReason != nil && context.lockReason != .general) {
+                                    Text(subtitleText)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(paper.subtitle)
+                                        .multilineTextAlignment(.center)
+                                }
                             }
                             .padding(.horizontal, 20)
 
@@ -223,7 +224,7 @@ struct PaywallView: View {
 
         private var topHeaderBar: some View {
             HStack {
-                topStatusPill
+                DeviceFamilyChip()
                 Spacer()
                 if !prioritizeLifetime {
                     closeButton
@@ -232,46 +233,6 @@ struct PaywallView: View {
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 6)
-        }
-
-        private var topStatusPill: some View {
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                let remaining = offerWindow.remaining(at: timeline.date)
-                if !entitlement.isPro,
-                   remaining > 0,
-                   let offer = storeManager.lifetimeExitOfferProduct
-                {
-                    let countdown = LifetimeOfferWindow.formattedCountdown(remaining)
-                    let percent = LifetimeOfferWindow.discountPercent(
-                        regular: storeManager.lifetimeProduct,
-                        offer: offer
-                    )
-                    let text = percent.map { "LIFETIME -\($0)% · \(countdown)" } ?? "LIFETIME · \(countdown)"
-
-                    HStack(spacing: 6) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(verbatim: text)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(
-                        colorScheme == .dark
-                            ? Color(red: 244 / 255, green: 165 / 255, blue: 125 / 255)
-                            : Color(red: 180 / 255, green: 72 / 255, blue: 22 / 255)
-                    )
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule().fill(OnboardingPaperPalette.accent.opacity(colorScheme == .dark ? 0.18 : 0.12))
-                    )
-                    .overlay(
-                        Capsule().stroke(OnboardingPaperPalette.accent.opacity(colorScheme == .dark ? 0.38 : 0.28), lineWidth: 1)
-                    )
-                } else {
-                    DeviceFamilyChip()
-                }
-            }
         }
 
         private var paywallReceiptCard: some View {
@@ -311,24 +272,7 @@ struct PaywallView: View {
                     }
                     ReceiptRule()
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        if proFeatures.isEmpty {
-                            ProFeatureRow(symbol: "mic", title: "Live speech translation", models: [])
-                            ProFeatureRow(symbol: "text.alignleft", title: "Unlimited translations", models: [])
-                            ProFeatureRow(symbol: "sparkles", title: "Premium AI models", models: [])
-                        } else {
-                            ForEach(proFeatures) { feature in
-                                if let (title, symbol) = proFeatureLabel(feature.id) {
-                                    ProFeatureRow(symbol: symbol, title: title, models: feature.models)
-                                }
-                            }
-                        }
-                    }
-                    .task {
-                        if proFeatures.isEmpty {
-                            proFeatures = (try? await OnboardingFeaturesService.fetch()) ?? []
-                        }
-                    }
+                    ProBenefits()
                 }
 
                 if hasUpgradeOptions, !dueTodayText.isEmpty {

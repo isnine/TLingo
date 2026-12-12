@@ -45,12 +45,19 @@
         let inputText: String
         let trialModels: [ModelConfig]
 
+        private let onSuccess: ([ModelConfig]) -> Void
         @StateObject private var viewModel: HomeViewModel
         @State private var hasStarted = false
 
         @ThemeColors private var colors: AppColorPalette
 
-        init(mode: Mode = .grammarCheck, inputText: String, trialModels: [ModelConfig]) {
+        init(
+            mode: Mode = .grammarCheck,
+            inputText: String,
+            trialModels: [ModelConfig],
+            onSuccess: @escaping ([ModelConfig]) -> Void
+        ) {
+            self.onSuccess = onSuccess
             self.mode = mode
             self.inputText = inputText
             self.trialModels = trialModels
@@ -60,6 +67,15 @@
             ))
         }
 
+        private var successfulModels: [ModelConfig] {
+            viewModel.modelRuns.compactMap { run in
+                guard case let .success(result) = run.status,
+                      !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !result.sentencePairs.isEmpty
+                else { return nil }
+                return run.model
+            }
+        }
+
         var body: some View {
             NavigationStack {
                 CompactTranslationView(
@@ -67,6 +83,11 @@
                     onReplace: nil,
                     onConversation: nil
                 )
+                .onChange(of: successfulModels.map(\.id)) { _, ids in
+                    if !ids.isEmpty {
+                        onSuccess(successfulModels)
+                    }
+                }
                 .navigationTitle(mode.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

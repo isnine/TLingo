@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Improved
 
+- [iOS] Refresh the introduction with interactive translation and custom action examples
+- [Both] Refine the subscription and trial experience
 - [iOS] Side-by-side PiP captions and a Large PiP size
 - [Both] Upgrade cloud recognition to Gemini Transcribe Live 1
 - [Both] Adopt Cohere Transcribe 2 Nano with pseudo-streaming and streamline realtime models

@@ -23,6 +23,17 @@
           "platforms": [
             "ios"
           ],
+          "text": "Refresh the introduction with interactive translation and custom action examples"
+        },
+        {
+          "kind": "improved",
+          "text": "Refine the subscription and trial experience"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
           "text": "Side-by-side PiP captions and a Large PiP size"
         },
         {

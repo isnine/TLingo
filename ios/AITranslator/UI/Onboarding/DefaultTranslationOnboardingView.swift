@@ -32,7 +32,6 @@
         static let dotSize: CGFloat = 7
         static let modelsWidth: CGFloat = 290
         static let trialWidth: CGFloat = 320
-        static let gifFrameDuration: TimeInterval = 0.08
     }
 
     struct DefaultTranslationOnboardingView: View {
@@ -44,6 +43,7 @@
         @ObservedObject private var storeManager = StoreManager.shared
         @ObservedObject private var entitlement = Entitlement.shared
 
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var step: Step = .intro
         @State private var showCelebration = false
         @State private var didUnlockPremiumInFlow = false
@@ -54,9 +54,11 @@
         @State private var practiceInputText: String = Self.practiceText
         @State private var premiumStage: PremiumStage?
         @State private var premiumModels: [ModelConfig] = []
+        @State private var actionPreview = ActionSampler.Preview()
         @State private var freeModels: [ModelConfig] = []
         @State private var showCustomEndpointSheet = false
-        @State private var trialFeatures: [OnboardingFeature] = []
+        @State private var experiencedModels: [String] = []
+        @State private var notificationAuthorized: Bool?
         @State private var selectedPremiumIDs: Set<String> = []
         @State private var selectedPlanProduct: Product?
         @State private var purchasedTrialProduct: Product?
@@ -81,6 +83,7 @@
         private enum Step: Int, CaseIterable {
             case intro
             case tryIt
+            case actions
             case settings
             case provider
             case success
@@ -133,7 +136,7 @@
 
             func heroScale() -> CGFloat {
                 let hero = TypewriterHero.size
-                let availableHeight = fixedContentHeight - DTLayout.introSpacing - 176
+                let availableHeight = fixedContentHeight - DTLayout.introSpacing - 120
                 return max(0, min(1, mediaWidth / hero.width, availableHeight / hero.height))
             }
         }
@@ -160,7 +163,7 @@
                 let metrics = LayoutMetrics(size: proxy.size, safeAreaInsets: proxy.safeAreaInsets)
 
                 ZStack {
-                    paper.background
+                    kraftBackground
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -225,6 +228,26 @@
                     loadModelsIfNeeded()
                 }
             }
+            .task(id: actionPreview.requestID) {
+                guard let action = actionPreview.action, actionPreview.result == nil else { return }
+                if freeModels.isEmpty {
+                    await loadPremiumModels()
+                }
+                guard !Task.isCancelled else { return }
+                guard let model = ModelConfig.onboardingFreeCloudModels(in: freeModels).first else {
+                    actionPreview.result = .failure(String(localized: "No models available"))
+                    return
+                }
+                let results = await LLMService.shared.perform(
+                    text: ActionSampler.input,
+                    with: action,
+                    models: [model],
+                    targetLanguageDescriptor: preferences.targetLanguage.promptDescriptor,
+                    sourceLanguageDescriptor: SourceLanguageOption.english.promptDescriptor
+                )
+                guard !Task.isCancelled else { return }
+                actionPreview.result = ActionSampler.Output(results.first)
+            }
             .task(id: step) {
                 guard step == .tryIt, !hasCompletedTranslationDemo,
                       (try? await Task.sleep(for: .seconds(2))) != nil,
@@ -246,15 +269,21 @@
                 if !hasLoadedTrialEligibility {
                     await loadTrialProducts()
                 }
-                if trialFeatures.isEmpty {
-                    trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? []
-                }
             }
             .debugPurchaseAlert(isEnabled: trialSheetRequest == nil)
             .sheet(item: $trialSheetRequest) { request in
-                OnboardingTrialSheet(mode: request.mode, inputText: request.inputText, trialModels: request.models)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+                OnboardingTrialSheet(mode: request.mode, inputText: request.inputText, trialModels: request.models) { models in
+                    switch request.mode {
+                    case .translation:
+                        hasCompletedTranslationDemo = true
+                    case .grammarCheck:
+                        for model in models where model.isPremium && !experiencedModels.contains(model.displayName) {
+                            experiencedModels.append(model.displayName)
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showCustomEndpointSheet, onDismiss: {
                 if CustomEndpointService.shared.configuration != nil {
@@ -311,8 +340,27 @@
             }
         }
 
+        private var kraftBase: Color {
+            colorScheme == .dark ? Color(rgb: 0x281F18) : Color(rgb: 0xEFE0C8)
+        }
+
+        private var kraftBackground: some View {
+            RadialGradient(
+                colors: [colorScheme == .dark ? Color(rgb: 0x423328) : Color(rgb: 0xFCF4E7), kraftBase],
+                center: UnitPoint(x: 0.36, y: 0.34),
+                startRadius: 24,
+                endRadius: 620
+            )
+            .overlay {
+                Image("OnboardingKraft")
+                    .resizable(resizingMode: .tile)
+                    .blendMode(.softLight)
+                    .opacity(colorScheme == .dark ? 0.34 : 0.23)
+            }
+        }
+
         private func animateStep(_ change: () -> Void) {
-            withAnimation(.easeInOut(duration: 0.2), change)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.45), change)
         }
 
         private func goTo(_ newStep: Step) {
@@ -366,12 +414,32 @@
                 .padding(.horizontal, metrics.horizontalPadding)
                 .padding(.bottom, metrics.footerBottomPadding)
                 .padding(.top, 20)
-                .background(paper.solidBackground)
+                .background(kraftBase)
+            }
+        }
+
+        private func pageContent(metrics: LayoutMetrics, fill: Bool) -> some View {
+            scene(metrics: metrics, fill: fill)
+                .id(progressIndex)
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .modifier(active: PageTurn(angle: 22), identity: PageTurn(angle: 0)),
+                    removal: .modifier(active: PageTurn(angle: -22), identity: PageTurn(angle: 0))
+                ).combined(with: .opacity))
+        }
+
+        private struct PageTurn: ViewModifier {
+            let angle: Double
+
+            func body(content: Content) -> some View {
+                content
+                    .rotation3DEffect(.degrees(angle), axis: (0, 1, 0), perspective: 0.52)
+                    .scaleEffect(angle == 0 ? 1 : 0.89)
+                    .offset(x: angle * 4)
             }
         }
 
         @ViewBuilder
-        private func pageContent(metrics: LayoutMetrics, fill: Bool) -> some View {
+        private func scene(metrics: LayoutMetrics, fill: Bool) -> some View {
             switch step {
             case .intro:
                 centeredContent(fill: fill) { introPage(metrics: metrics) }
@@ -379,6 +447,10 @@
                 centeredContent(fill: fill) { providerPage }
             case .settings:
                 centeredContent(fill: fill) { settingsPage }
+            case .actions:
+                centeredContent(fill: fill) {
+                    receiptPage("Custom Action") { ActionSampler(preview: $actionPreview) }
+                }
             case .tryIt:
                 centeredContent(fill: fill) { tryItPage }
             case .success:
@@ -486,7 +558,11 @@
             @ViewBuilder receipt: () -> some View
         ) -> some View {
             VStack(spacing: 28) {
-                receipt()
+                VStack(spacing: -26) {
+                    receipt()
+                        .modifier(PaperFeed())
+                    ReceiptPrinter()
+                }
                 pageTitle(title)
             }
             .frame(maxWidth: .infinity)
@@ -499,11 +575,25 @@
         private var providerPage: some View {
             receiptPage("The latest models") {
                 ReceiptPaper(width: DTLayout.modelsWidth, spacing: 2, insets: modelsReceiptInsets) {
-                    ReceiptHeader(number: 4) {
+                    ReceiptHeader(number: 5) {
                         Text(verbatim: "MODELS")
                     }
                     ReceiptRule()
                         .padding(.bottom, 4)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(verbatim: "Gracias por tu ayuda.")
+                            .fontWeight(.bold)
+                        ForEach(["Thanks for your help.", "I appreciate your help."], id: \.self) { text in
+                            HStack {
+                                Image(systemName: "arrow.turn.down.right")
+                                    .foregroundStyle(.indigo)
+                                Text(verbatim: text)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 10)
+                    ReceiptRule()
+                        .padding(.vertical, 4)
                     if premiumModels.isEmpty, freeModels.isEmpty, isLoadingPremiumModels {
                         ProgressView()
                             .frame(maxWidth: .infinity)
@@ -539,7 +629,9 @@
                 Text(model.displayName)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(OnboardingPaperPalette.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if let tag {
                     Text(verbatim: tag)
@@ -559,7 +651,7 @@
         private var settingsPage: some View {
             receiptPage("Use TLingo in every app") {
                 ReceiptPaper(width: 310) {
-                    ReceiptHeader(number: 3)
+                    ReceiptHeader(number: 4)
                     ReceiptRule()
                     Text("Settings › Apps › Default Apps")
                         .font(.system(size: 11, design: .monospaced))
@@ -583,8 +675,8 @@
                     })
                     ReceiptRule()
                     let gifShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    AnimatedGIFView(assetName: "DefaultTranslationHeroAnimation")
-                        .frame(width: 150, height: 200)
+                    TranslationDemo()
+                        .frame(width: 180, height: 240)
                         .clipShape(gifShape)
                         .overlay(gifShape.stroke(.black.opacity(0.08), lineWidth: 1))
                         .shadow(color: paper.shadow, radius: 3, x: 0, y: 2)
@@ -616,11 +708,10 @@
                         }
                     }
                     .animation(.easeOut(duration: 0.2), value: hasSelectedPracticeText)
-                    .overlay(alignment: .bottomTrailing) {
-                        if hasCompletedTranslationDemo {
-                            ReceiptStamp(title: "RECEIVED ✓")
-                                .offset(x: 6, y: 12)
-                        }
+                    if hasCompletedTranslationDemo {
+                        ReceiptStamp(title: "RECEIVED ✓")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.vertical, 6)
                     }
                 }
             }
@@ -635,7 +726,7 @@
         private var memberPage: some View {
             receiptPage("You're a TLingo Pro member") {
                 ReceiptPaper(width: DTLayout.modelsWidth, spacing: 6, insets: modelsReceiptInsets) {
-                    ReceiptHeader(number: 5) {
+                    ReceiptHeader(number: 6) {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 13))
                             .foregroundStyle(OnboardingPaperPalette.accent)
@@ -646,10 +737,9 @@
                     ForEach(premiumModels.filter { $0.isPremium && !$0.hidden }, id: \.id) { model in
                         modelRow(model)
                     }
-                }
-                .overlay(alignment: .bottomTrailing) {
                     ReceiptStamp(title: "UNLOCKED ✓")
-                        .offset(x: 6, y: 12)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.vertical, 8)
                 }
             }
         }
@@ -657,7 +747,7 @@
         private var tryPremiumPage: some View {
             receiptPage("Try Grammar Check") {
                 ReceiptPaper(width: 300) {
-                    ReceiptHeader(number: 5) {
+                    ReceiptHeader(number: 6) {
                         Image(systemName: "pencil")
                             .font(.system(size: 13, weight: .semibold))
                             .accessibilityHidden(true)
@@ -668,7 +758,7 @@
                         font: UIFontMetrics(forTextStyle: .body)
                             .scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular)),
                         textColor: UIColor(OnboardingPaperPalette.ink),
-                        customActionTitle: String(localized: "Translate"),
+                        customActionTitle: String(localized: "Grammar Check"),
                         onCustomAction: { selectedText in
                             presentTrialSheet(inputText: selectedText)
                         },
@@ -677,6 +767,24 @@
                         }
                     )
                     .padding(.horizontal, -8)
+                    ReceiptRule()
+                    HStack {
+                        Text(verbatim: "Yesterday I")
+                        Text(verbatim: "go").strikethrough().foregroundStyle(.red)
+                        Image(systemName: "arrow.right")
+                        Text(verbatim: "went").bold().foregroundStyle(OnboardingPaperPalette.success)
+                    }
+                    if !trialModels.isEmpty {
+                        Button {
+                            presentTrialSheet(inputText: trialInputText)
+                        } label: {
+                            Label("Grammar Check", systemImage: "wand.and.stars")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(Color.orange.opacity(0.14), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(trialInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                 }
             }
         }
@@ -709,7 +817,6 @@
             if models.isEmpty {
                 models = [ModelConfig.microsoftTranslate]
             }
-            hasCompletedTranslationDemo = true
             trialSheetRequest = TrialSheetRequest(mode: .translation, inputText: trimmed, models: models)
         }
 
@@ -748,15 +855,20 @@
                     .padding(.top, 28)
                     .padding(.bottom, 16)
 
-                ReceiptPaper(
-                    width: DTLayout.trialWidth,
-                    spacing: 10,
-                    insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
-                ) {
-                    ReceiptHeader(number: number) {
-                        Text(verbatim: "PRO")
+                VStack(spacing: -26) {
+                    ReceiptPaper(
+                        width: DTLayout.trialWidth,
+                        spacing: 10,
+                        insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
+                    ) {
+                        ReceiptHeader(number: number) {
+                            Label("PRO", systemImage: "crown.fill")
+                                .foregroundStyle(OnboardingPaperPalette.accentDeep)
+                        }
+                        receiptContent
                     }
-                    receiptContent
+                    .modifier(PaperFeed())
+                    ReceiptPrinter()
                 }
 
                 below()
@@ -765,11 +877,20 @@
         }
 
         private var trialOfferPage: some View {
-            proReceiptPage(trialOfferHeadline, number: 6) {
-                if !trialFeatures.isEmpty {
+            proReceiptPage(trialOfferHeadline, number: 7) {
+                ReceiptRule()
+                ProBenefits(experiencedModels: experiencedModels)
+                if let product = activePlanProduct {
+                    let free = isEligibleForFreeTrial(product)
                     ReceiptRule()
-                    trialFeatureList
-                        .padding(.top, 2)
+                    HStack {
+                        Text("DUE TODAY")
+                        Spacer(minLength: 8)
+                        Text(verbatim: free ? Decimal.zero.formatted(product.priceFormatStyle) : product.displayPrice)
+                            .foregroundStyle(free ? OnboardingPaperPalette.success : OnboardingPaperPalette.ink)
+                            .contentTransition(.numericText())
+                    }
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
                 }
             } below: {
                 trialPlansSection
@@ -778,10 +899,11 @@
         }
 
         private var trialReminderPage: some View {
-            proReceiptPage("Thank You for Subscribing!", number: 7) {
+            proReceiptPage("Thank You for Subscribing!", number: 8) {
                 if let product = activeTrialProduct, let trialEnd = trialEndDate(for: product) {
                     ReceiptRule()
                     TrialTimeline(
+                        startPrice: Decimal.zero.formatted(product.priceFormatStyle),
                         startDate: Self.timelineDateFormatter.string(from: Date()).uppercased(),
                         reminderDate: selectedReminderDate.map { Self.timelineDateFormatter.string(from: $0).uppercased() },
                         renewDate: Self.timelineDateFormatter.string(from: trialEnd).uppercased(),
@@ -791,10 +913,12 @@
                 }
                 ReceiptRule()
                 Group {
-                    if let reminderDate = selectedReminderDate {
+                    if notificationAuthorized == false {
+                        Text("Notifications are off. Allow them in Settings to get a reminder.")
+                    } else if let reminderDate = selectedReminderDate {
                         Text("We'll remind you on \(Self.timelineDateFormatter.string(from: reminderDate)).")
                     } else {
-                        Text("We'll remind you before your trial ends, so you can cancel in time.")
+                        Text("Would you like a reminder before your trial ends?")
                     }
                 }
                 .font(.system(size: 13))
@@ -951,22 +1075,11 @@
             return percent > 0 ? "SAVE \(percent)%" : "BEST VALUE"
         }
 
-        private var trialFeatureList: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(trialFeatures) { feature in
-                    if let (title, symbol) = proFeatureLabel(feature.id) {
-                        ProFeatureRow(symbol: symbol, title: title, models: feature.models)
-                            .accessibilityElement(children: .combine)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-
         private var trialOfferHeadline: LocalizedStringKey {
-            isEligibleForFreeTrial(activePlanProduct)
-                ? "Try Pro free"
-                : "Unlock every AI translation model"
+            if !experiencedModels.isEmpty {
+                return "Keep using the models you tried"
+            }
+            return isEligibleForFreeTrial(activePlanProduct) ? "Try Pro free" : "Upgrade to TLingo Pro"
         }
 
         private var trialPrimarySubtitle: String? {
@@ -993,7 +1106,8 @@
         }
 
         private var selectedReminderDate: Date? {
-            guard let days = selectedReminderDaysBefore,
+            guard notificationAuthorized == true,
+                  let days = selectedReminderDaysBefore,
                   let trialEnd = trialEndDate(for: activeTrialProduct)
             else { return nil }
             return reminderFireDate(daysBefore: days, trialEnd: trialEnd)
@@ -1017,8 +1131,15 @@
                 .onChange(of: selectedReminderDaysBefore) { _, newValue in
                     // Surface the notification permission prompt in context the moment the
                     // user opts into a reminder, rather than deferring it to schedule time.
-                    if newValue != nil {
-                        Task { await requestNotificationAuthorization() }
+                    guard newValue != nil else { return }
+                    notificationAuthorized = nil
+                    Task {
+                        let granted = await requestNotificationAuthorization()
+                        guard selectedReminderDaysBefore == newValue else { return }
+                        notificationAuthorized = granted
+                        if !granted {
+                            selectedReminderDaysBefore = nil
+                        }
                     }
                 }
             }
@@ -1253,7 +1374,6 @@
             await celebrateThenFinish()
         }
 
-        @ViewBuilder
         private var footerControls: some View {
             VStack(spacing: 10) {
                 switch step {
@@ -1261,13 +1381,16 @@
                     primaryButton("Continue") { goTo(.tryIt) }
                 case .tryIt:
                     if !hasCompletedTranslationDemo, showSkipOption {
-                        Button("Skip for now") { goTo(.settings) }
+                        Button("Skip for now") { goTo(.actions) }
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(OnboardingPaperPalette.accentDeep)
+                            .foregroundStyle(paper.secondaryText)
+                            .frame(minHeight: 44)
                             .buttonStyle(.plain)
                             .transition(.opacity)
                     }
-                    primaryButton("Continue", isDisabled: !hasCompletedTranslationDemo) { goTo(.settings) }
+                    primaryButton("Continue", isDisabled: !hasCompletedTranslationDemo) { goTo(.actions) }
+                case .actions:
+                    primaryButton("Continue") { goTo(.settings) }
                 case .settings:
                     if didLeaveForSettings {
                         primaryButton("Continue") { goTo(.provider) }
@@ -1414,6 +1537,8 @@
                 case "provider", "tryIt":
                     step = page == "provider" ? .provider : .tryIt
                     Task { await loadPremiumModels() }
+                case "actions":
+                    step = .actions
                 case "settings":
                     step = .settings
                 case "models":
@@ -1422,11 +1547,13 @@
                     step = .success
                     premiumStage = .tryPremium
                     Task { await loadPremiumModels() }
-                case "trialOffer":
+                case "trialOffer", "trialOfferAfterDemo":
+                    if page == "trialOfferAfterDemo" {
+                        experiencedModels = ["Gemini 4 Hydrogen", "Gemini 4 Carbon"]
+                    }
                     step = .success
                     premiumStage = .trialOffer
                     Task { await loadTrialProducts() }
-                    Task { trialFeatures = (try? await OnboardingFeaturesService.fetch()) ?? [] }
                 case "trialReminder":
                     step = .success
                     premiumStage = .trialReminder
@@ -1533,55 +1660,37 @@
         }
     }
 
-    private struct AnimatedGIFView: UIViewRepresentable {
-        let assetName: String
+    private struct TranslationDemo: View {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var frame: CGImage?
 
-        func makeUIView(context _: Context) -> UIImageView {
-            let imageView = UIImageView()
-            imageView.contentMode = .scaleAspectFit
-            imageView.clipsToBounds = true
-            imageView.backgroundColor = .clear
-            imageView.image = animatedImage()
-            imageView.startAnimating()
-            return imageView
-        }
-
-        func updateUIView(_ imageView: UIImageView, context _: Context) {
-            if imageView.image == nil {
-                imageView.image = animatedImage()
-            }
-            imageView.startAnimating()
-        }
-
-        func sizeThatFits(_ proposal: ProposedViewSize, uiView _: UIImageView, context _: Context) -> CGSize? {
-            guard let width = proposal.width, let height = proposal.height else { return nil }
-            return CGSize(width: width, height: height)
-        }
-
-        private func animatedImage() -> UIImage? {
-            guard let data = NSDataAsset(name: assetName)?.data,
-                  let source = CGImageSourceCreateWithData(data as CFData, nil)
-            else { return nil }
-
-            var frames: [UIImage] = []
-            var duration = 0.0
-            for index in 0 ..< CGImageSourceGetCount(source) {
-                guard let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
-                frames.append(UIImage(cgImage: cgImage))
-                duration += frameDuration(at: index, source: source)
-            }
-
-            guard !frames.isEmpty else { return nil }
-            return UIImage.animatedImage(with: frames, duration: duration)
-        }
-
-        private func frameDuration(at index: Int, source: CGImageSource) -> TimeInterval {
-            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
-            let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-            let duration = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? TimeInterval
-                ?? gif?[kCGImagePropertyGIFDelayTime] as? TimeInterval
-                ?? DTLayout.gifFrameDuration
-            return duration < 0.02 ? DTLayout.gifFrameDuration : duration
+        var body: some View {
+            Color.white
+                .overlay {
+                    if let frame {
+                        Image(decorative: frame, scale: 1)
+                            .resizable()
+                            .scaledToFit()
+                    }
+                }
+                .task(id: reduceMotion) {
+                    guard let data = NSDataAsset(name: "DefaultTranslationHeroAnimation")?.data,
+                          let source = CGImageSourceCreateWithData(data as CFData, nil)
+                    else { return }
+                    let count = CGImageSourceGetCount(source)
+                    guard count > 0 else { return }
+                    // Frame 54 shows the system Translate command above the selection.
+                    var index = reduceMotion ? min(54, count - 1) : 0
+                    while !Task.isCancelled {
+                        frame = CGImageSourceCreateImageAtIndex(source, index, nil)
+                        guard !reduceMotion else { return }
+                        let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+                        let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+                        let delay = gif?[kCGImagePropertyGIFDelayTime] as? Double ?? 0.08
+                        try? await Task.sleep(for: .seconds(max(0.02, delay)))
+                        index = (index + 1) % count
+                    }
+                }
         }
     }
 #endif

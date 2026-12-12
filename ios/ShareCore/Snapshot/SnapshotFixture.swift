@@ -473,6 +473,22 @@ private extension SnapshotStoreScene {
                 "Como el vuelo se ha retrasado, movamos la reunión al viernes por la mañana.",
             ],
         ],
+        "de-DE": [
+            "compare": [
+                "Brich dir heute Abend ein Bein! Du hast das total in der Tasche.",
+                "Brechen Sie heute Abend ein Bein! Sie haben es völlig in der Tasche.",
+                "Hals- und Beinbruch für heute Abend! Das hast du so gut wie in der Tasche.",
+                "Viel Glück heute Abend! Du schaffst das locker.",
+                "Toi, toi, toi für heute Abend! Das wird bestimmt super.",
+            ],
+            "anywhere": [
+                "Unser Flug hat sich verspätet, also verschieben wir das Meeting auf Freitagmorgen.",
+                "Unser Flug ist verspätet, also lass uns das Treffen auf Freitagmorgen verlegen.",
+                "Unser Flug hat Verspätung – verschieben wir das Meeting auf Freitagvormittag.",
+                "Unser Flug ist verspätet. Können wir das Meeting auf Freitagvormittag verschieben?",
+                "Da sich unser Flug verspätet, verlegen wir das Meeting auf Freitagmorgen.",
+            ],
+        ],
         "tr": [
             "compare": [
                 "Bu gece bir bacağını kır! Bunu tamamen çantaya aldın.",

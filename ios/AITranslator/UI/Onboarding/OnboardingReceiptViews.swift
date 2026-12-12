@@ -4,6 +4,7 @@
 //
 
 #if os(iOS)
+    import ShareCore
     import SwiftUI
 
     struct OnboardingPaperPalette {
@@ -16,7 +17,9 @@
         static let accentDeep = Color(rgb: 0xC95A1D)
         static let success = Color(rgb: 0x3F7A2E)
 
-        private var isDark: Bool { colorScheme == .dark }
+        private var isDark: Bool {
+            colorScheme == .dark
+        }
 
         var background: LinearGradient {
             LinearGradient(
@@ -28,31 +31,49 @@
             )
         }
 
-        var solidBackground: Color { isDark ? Color(rgb: 0x121010) : Color(rgb: 0xEFE9DF) }
-        var paper: Color { isDark ? Color(rgb: 0xEBE4D6) : Color(rgb: 0xFBF8F1) }
-        var title: Color { isDark ? .white : Color(rgb: 0x1C1C22) }
-        var subtitle: Color { isDark ? .white.opacity(0.65) : .black.opacity(0.6) }
-        var buttonFill: Color { isDark ? Color(rgb: 0xF3ECE3) : Self.ink }
-        var buttonText: Color { isDark ? Color(rgb: 0x1C1C22) : .white }
-        var disabledButtonFill: Color { isDark ? .white.opacity(0.28) : Self.ink.opacity(0.28) }
-        var secondaryText: Color { isDark ? .white.opacity(0.85) : Self.ink }
-        var dotActive: Color { isDark ? Color(rgb: 0xF3ECE3) : Self.ink }
-        var dotInactive: Color { isDark ? .white.opacity(0.25) : .black.opacity(0.25) }
-        var shadow: Color { isDark ? .black.opacity(0.5) : Color(rgb: 0x503214).opacity(0.14) }
-
-        var typewriterBody: LinearGradient {
-            LinearGradient(
-                stops: isDark
-                    ? [.init(color: Color(rgb: 0xD4733A), location: 0), .init(color: Color(rgb: 0xC25E26), location: 0.55),
-                       .init(color: Color(rgb: 0xA14A18), location: 1)]
-                    : [.init(color: Color(rgb: 0xF08A4B), location: 0), .init(color: Color(rgb: 0xE46F2E), location: 0.55),
-                       .init(color: Color(rgb: 0xC95A1D), location: 1)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+        var solidBackground: Color {
+            isDark ? Color(rgb: 0x121010) : Color(rgb: 0xEFE9DF)
         }
 
-        var typewriterShadow: Color { isDark ? .black.opacity(0.55) : Color(rgb: 0x964614).opacity(0.25) }
+        var paper: Color {
+            isDark ? Color(rgb: 0xEBE4D6) : Color(rgb: 0xFBF8F1)
+        }
+
+        var title: Color {
+            isDark ? .white : Color(rgb: 0x1C1C22)
+        }
+
+        var subtitle: Color {
+            isDark ? .white.opacity(0.65) : .black.opacity(0.6)
+        }
+
+        var buttonFill: Color {
+            isDark ? Color(rgb: 0xF3ECE3) : Self.ink
+        }
+
+        var buttonText: Color {
+            isDark ? Color(rgb: 0x1C1C22) : .white
+        }
+
+        var disabledButtonFill: Color {
+            isDark ? .white.opacity(0.28) : Self.ink.opacity(0.28)
+        }
+
+        var secondaryText: Color {
+            isDark ? .white.opacity(0.85) : Self.ink
+        }
+
+        var dotActive: Color {
+            isDark ? Color(rgb: 0xF3ECE3) : Self.ink
+        }
+
+        var dotInactive: Color {
+            isDark ? .white.opacity(0.25) : .black.opacity(0.25)
+        }
+
+        var shadow: Color {
+            isDark ? .black.opacity(0.5) : Color(rgb: 0x503214).opacity(0.14)
+        }
     }
 
     extension Color {
@@ -101,7 +122,50 @@
         case "live_speech": ("Live speech translation", "mic")
         case "unlimited_translations": ("Unlimited translations", "text.alignleft")
         case "premium_models": ("Premium AI models", "sparkles")
+        case "speaker_identification": ("Distinguish speakers in past recordings", "person.2")
+        case "email_support": ("We reply to every feedback email within 24 hours", "envelope")
+        case "cross_device": ("Use Pro on iPhone, iPad, and Mac", "macbook.and.iphone")
         default: nil
+        }
+    }
+
+    struct ProBenefits: View {
+        var experiencedModels: [String] = []
+        @State private var features: [OnboardingFeature] = []
+
+        private var featureIDs: [String] {
+            let available = features.map(\.id).filter { proFeatureLabel($0) != nil }
+            let ids = available.isEmpty ? ["live_speech", "unlimited_translations", "premium_models"] : available
+            var benefits = ids.filter { $0 != "speaker_identification" && $0 != "cross_device" && $0 != "email_support" }
+            if !experiencedModels.isEmpty {
+                benefits.removeAll { $0 == "premium_models" }
+                benefits.insert("premium_models", at: 0)
+            }
+            if let speech = benefits.firstIndex(of: "live_speech") {
+                benefits.insert("speaker_identification", at: speech + 1)
+            } else {
+                benefits.append("speaker_identification")
+            }
+            return benefits + ["cross_device", "email_support"]
+        }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(featureIDs, id: \.self) { id in
+                    if let (title, symbol) = proFeatureLabel(id) {
+                        let tried = id == "premium_models" && !experiencedModels.isEmpty
+                        let names = features.first { $0.id == id }?.models ?? []
+                        ProFeatureRow(symbol: symbol, title: title, models: tried ? experiencedModels : names)
+                            .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .task {
+                if features.isEmpty {
+                    features = (try? await OnboardingFeaturesService.fetch()) ?? []
+                }
+            }
         }
     }
 
@@ -203,10 +267,16 @@
             .padding(.trailing, insets.trailing)
             .frame(width: width, alignment: .leading)
             .frame(minHeight: minHeight, alignment: .top)
+            .fixedSize(horizontal: false, vertical: true)
             .background(
                 ReceiptShape(scallopBottom: scallopBottom)
-                    .fill(palette.paper)
-                    .shadow(color: palette.shadow, radius: 7, x: 0, y: 6)
+                    .fill(LinearGradient(
+                        colors: [.white, palette.paper, palette.paper, Color(rgb: 0xE2D6C6)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ))
+                    .shadow(color: Color(rgb: 0xBCAE98), radius: 0.5, y: 1)
+                    .shadow(color: palette.shadow, radius: 4, x: 2, y: 5)
+                    .shadow(color: palette.shadow, radius: 16, x: 8, y: 14)
             )
             .environment(\.colorScheme, .light)
         }
@@ -266,12 +336,13 @@
 
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var landed = false
+        @State private var pressing = false
 
         var body: some View {
             Text(title)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .tracking(0.9)
-                .foregroundStyle(OnboardingPaperPalette.accent)
+                .foregroundStyle(OnboardingPaperPalette.success)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(
@@ -280,17 +351,64 @@
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(OnboardingPaperPalette.accent, lineWidth: 2)
+                        .stroke(OnboardingPaperPalette.success, lineWidth: 2)
                 )
-                .rotationEffect(.degrees(-8))
-                .scaleEffect(landed || reduceMotion ? 1 : 1.6)
                 .opacity(landed || reduceMotion ? 1 : 0)
-                .onAppear {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
-                        landed = true
+                .overlay {
+                    if !reduceMotion {
+                        Image("OnboardingStamp")
+                            .shadow(color: .black.opacity(0.3), radius: pressing ? 3 : 14, x: 3, y: pressing ? 4 : 24)
+                            .scaleEffect(pressing ? 1 : 1.38, anchor: .bottom)
+                            .offset(y: pressing ? -31 : -108)
+                            .opacity(pressing ? 1 : 0)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
                     }
                 }
+                .rotationEffect(.degrees(-8))
+                .task(id: reduceMotion) {
+                    pressing = false
+                    guard !reduceMotion, !landed,
+                          (try? await Task.sleep(for: .milliseconds(420))) != nil else { return }
+                    withAnimation(.easeIn(duration: 0.28)) { pressing = true }
+                    guard (try? await Task.sleep(for: .milliseconds(280))) != nil else { return }
+                    landed = true
+                    guard (try? await Task.sleep(for: .milliseconds(130))) != nil else { return }
+                    withAnimation(.easeOut(duration: 0.32)) { pressing = false }
+                }
                 .sensoryFeedback(.success, trigger: landed)
+        }
+    }
+
+    struct ReceiptPrinter: View {
+        var body: some View {
+            Image("OnboardingPrinter")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 356)
+                .shadow(color: .black.opacity(0.18), radius: 3, y: 4)
+                .shadow(color: Color(rgb: 0x582509).opacity(0.24), radius: 13, y: 12)
+                .accessibilityHidden(true)
+        }
+    }
+
+    struct PaperFeed: ViewModifier {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var raised = false
+
+        func body(content: Content) -> some View {
+            let ready = raised || reduceMotion
+            content
+                .offset(y: ready ? 0 : 100)
+                .padding(.horizontal, 32)
+                .padding(.top, 24)
+                .clipped()
+                .padding(.horizontal, -32)
+                .padding(.top, -24)
+                .rotation3DEffect(.degrees(ready ? 0 : -18), axis: (1, 0, 0), anchor: .bottom, perspective: 0.55)
+                .onAppear {
+                    withAnimation(.spring(duration: 0.66, bounce: 0.19)) { raised = true }
+                }
         }
     }
 
@@ -298,67 +416,73 @@
 
     /// Intro hero: a typewriter feeding a receipt that types out a translation.
     struct TypewriterHero: View {
-        static let size = CGSize(width: 340, height: 450)
+        static let size = CGSize(width: 360, height: 460)
 
-        private static let cycle: TimeInterval = 4.6
-        private static let typedText = "Hi, how are you?"
-
-        @Environment(\.colorScheme) private var colorScheme
+        private static let lines = ["Hi, how are you?", "Hey, how are you?", "How’s it going?"]
+        @State private var row = 0
+        @State private var column = 0
+        @State private var feedOffset: CGFloat = 218
+        @State private var key: Character?
+        @State private var spoolAngle = 0.0
+        @State private var seated = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        var body: some View {
-            if reduceMotion {
-                scene(progress: 1, time: 0)
-            } else {
-                TimelineView(.animation) { context in
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    scene(progress: time.truncatingRemainder(dividingBy: Self.cycle) / Self.cycle, time: time)
+        private func printReceipt() async throws {
+            key = nil
+            spoolAngle = 0
+            row = 0
+            column = 0
+            feedOffset = 218
+            guard !reduceMotion else { return }
+            withAnimation(.spring(duration: 0.52, bounce: 0.22)) { seated = true }
+            try await Task.sleep(for: .milliseconds(320))
+            for (index, line) in Self.lines.enumerated() {
+                withAnimation(.smooth(duration: 0.32)) {
+                    row = index
+                    column = 0
+                    feedOffset = CGFloat(2 - index) * 34
+                }
+                try await Task.sleep(for: .milliseconds(340))
+                for (position, character) in line.enumerated() {
+                    key = character
+                    try await Task.sleep(for: .milliseconds(24))
+                    column = position + 1
+                    withAnimation(.linear(duration: 0.065)) { spoolAngle += 9 }
+                    try await Task.sleep(for: .milliseconds(30))
+                    key = nil
+                    try await Task.sleep(for: .milliseconds(character == "," ? 96 : 18))
                 }
             }
         }
 
-        private func scene(progress: Double, time: TimeInterval) -> some View {
-            let palette = OnboardingPaperPalette(colorScheme: colorScheme)
-            let typingProgress = min(max((progress - 0.35) / 0.5, 0), 1)
-            let typedCount = Int((typingProgress * Double(Self.typedText.count)).rounded(.down))
-            let feedProgress = min(max((progress - 0.15) / 0.85, 0), 1)
-            let feedOffset = 150 * (1 - Self.easeOut(feedProgress))
-            let caretVisible = reduceMotion || time.truncatingRemainder(dividingBy: 0.6) < 0.3
-            let strikeDown = !reduceMotion && sin(time / 0.26 * 2 * .pi) > 0
-            let lcdSteps = reduceMotion ? 10 : 1 + Int(typingProgress * 9)
-
-            return VStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    paperWindow(palette: palette, typedCount: typedCount, caretVisible: caretVisible, feedOffset: feedOffset)
-                    platen
-                        .padding(.top, -Self.paperTuck)
-                }
-                .offset(x: -24 * CGFloat(typedCount) / CGFloat(Self.typedText.count))
-                .zIndex(2)
-                body(palette: palette, strikeDown: strikeDown, lcdSteps: lcdSteps)
-                    .padding(.top, -4)
-                    .zIndex(1)
-                feet
+        var body: some View {
+            let progress = Double(column) / Double(Self.lines[row].count)
+            let ready = seated || reduceMotion
+            VStack(spacing: -36) {
+                paperWindow
+                    .offset(x: reduceMotion ? 0 : 8 - 16 * progress)
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : -3), axis: (1, 0, 0), anchor: .bottom)
+                machine
+                    .offset(y: ready ? 0 : -22)
+                    .rotation3DEffect(.degrees(ready ? 0 : 10), axis: (1, 0, 0), anchor: .bottom)
             }
             .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
+            .background(alignment: .bottom) {
+                Ellipse()
+                    .fill(Color(rgb: 0x512708).opacity(ready ? 0.36 : 0.14))
+                    .frame(width: 308, height: 37)
+                    .blur(radius: 14)
+                    .offset(y: -3)
+            }
             .environment(\.colorScheme, .light)
             .accessibilityElement(children: .ignore)
+            .task(id: reduceMotion) { try? await printReceipt() }
             .accessibilityLabel(Text("A typewriter types English translations of a Spanish greeting from several AI models."))
         }
 
-        private static let paperWindowHeight: CGFloat = 282
-        private static let paperTuck: CGFloat = 16
+        private static let paperWindowHeight: CGFloat = 238
 
-        private static func easeOut(_ value: Double) -> Double {
-            1 - pow(1 - value, 3)
-        }
-
-        private func paperWindow(
-            palette: OnboardingPaperPalette,
-            typedCount: Int,
-            caretVisible: Bool,
-            feedOffset: CGFloat
-        ) -> some View {
+        private var paperWindow: some View {
             ReceiptPaper(
                 width: 260,
                 spacing: 11,
@@ -376,35 +500,34 @@
                 }
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                modelLine("GPT") {
-                    Text(verbatim: "Hi, how are you?")
-                }
-                modelLine("GEMINI") {
-                    Text(verbatim: "Hey, how are you?")
-                }
-                modelLine("DEEPSEEK") {
-                    HStack(spacing: 1) {
-                        Text(verbatim: String(Self.typedText.prefix(typedCount)))
-                            .lineLimit(1)
-                            .fixedSize()
-                        Rectangle()
-                            .fill(OnboardingPaperPalette.accent)
-                            .frame(width: 2, height: 18)
-                            .opacity(caretVisible ? 1 : 0)
+                ForEach(Self.lines.indices, id: \.self) { index in
+                    let line = Self.lines[index]
+                    let visible = reduceMotion || index < row ? line.count : index == row ? column : 0
+                    modelLine(["GPT", "GEMINI", "DEEPSEEK"][index]) {
+                        HStack(spacing: 1) {
+                            Text(verbatim: String(line.prefix(visible)))
+                            if !reduceMotion, index == row, visible < line.count {
+                                Rectangle()
+                                    .fill(OnboardingPaperPalette.accent)
+                                    .frame(width: 2, height: 16)
+                            }
+                        }
                     }
+                    .opacity(reduceMotion || index <= row ? 1 : 0)
                 }
-                Text(verbatim: "…")
-                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
                 ReceiptRule()
                 HStack {
                     Spacer(minLength: 0)
-                    Text(verbatim: "0.4s")
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(OnboardingPaperPalette.success)
+                        .opacity(reduceMotion || (row == 2 && column == Self.lines[2].count) ? 1 : 0)
                 }
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(OnboardingPaperPalette.inkSecondary)
             }
-            .offset(y: feedOffset)
-            .frame(width: 260, height: Self.paperWindowHeight, alignment: .bottom)
+            .offset(y: reduceMotion ? 0 : feedOffset)
+            .padding(.horizontal, 26)
+            .frame(height: Self.paperWindowHeight, alignment: .bottom)
             .clipped()
         }
 
@@ -422,157 +545,64 @@
             .frame(height: 22)
         }
 
-        private var platen: some View {
-            HStack(spacing: 0) {
-                knob
-                Capsule()
-                    .fill(LinearGradient(
-                        stops: [
-                            .init(color: Color(rgb: 0x4A3F37), location: 0),
-                            .init(color: Color(rgb: 0x211C18), location: 0.55),
-                            .init(color: Color(rgb: 0x3A312A), location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                    .frame(height: 22)
-                knob
-            }
-            .frame(width: 300, height: 30)
-        }
-
-        private var knob: some View {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(LinearGradient(colors: [Color(rgb: 0x5A4A3E), Color(rgb: 0x2E2620)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 16, height: 26)
-        }
-
-        private func body(palette: OnboardingPaperPalette, strikeDown: Bool, lcdSteps: Int) -> some View {
-            let shape = UnevenRoundedRectangle(
-                topLeadingRadius: 26,
-                bottomLeadingRadius: 32,
-                bottomTrailingRadius: 32,
-                topTrailingRadius: 26,
-                style: .continuous
-            )
-            return VStack(spacing: 10) {
-                HStack {
-                    Text(verbatim: "TL-26 TYPEWRITER")
-                        .font(.system(size: 9, weight: .bold))
-                        .tracking(1.4)
-                    Spacer()
-                    Circle().fill(Color(rgb: 0x6A2E10)).frame(width: 7, height: 7)
-                }
-                .foregroundStyle(Color(rgb: 0x3C1905).opacity(0.55))
-
-                HStack(alignment: .center, spacing: 12) {
-                    lcd(steps: lcdSteps)
-                    VStack(spacing: 6) {
-                        keyRow("QWERTY", strikeIndex: 2, strikeDown: strikeDown)
-                        keyRow("ASDFGH", strikeIndex: nil, strikeDown: false)
+        private var machine: some View {
+            Image("OnboardingTypewriter")
+                .resizable()
+                .frame(width: 360, height: 258)
+                .shadow(color: .black.opacity(0.16), radius: 4, y: 5)
+                .overlay {
+                    ForEach([-96, 96], id: \.self) { offset in
+                        spool
+                            .position(x: 180 + CGFloat(offset), y: 57.5)
                     }
+                    keyRow("qwertyuiop", y: 129)
+                    keyRow("asdfghjkl", y: 148)
+                    keyRow("zxcvbnm,?", y: 167)
                 }
+        }
 
-                Capsule()
-                    .fill(LinearGradient(colors: [Color(rgb: 0xFFFDF8), Color(rgb: 0xE6DCCB)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 170, height: 14)
-                    .background(Capsule().fill(Color(rgb: 0x9C4415)).offset(y: 3))
+        private var spool: some View {
+            ZStack {
+                ForEach(0 ..< 6, id: \.self) { index in
+                    Circle()
+                        .fill(Color.black.opacity(0.66))
+                        .frame(width: 7, height: 7)
+                        .shadow(color: .white.opacity(0.36), radius: 0.5, y: 1)
+                        .offset(y: -15)
+                        .rotationEffect(.degrees(Double(index) * 60))
+                }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .frame(width: 340, height: 160)
-            .background(
-                shape
-                    .fill(palette.typewriterBody)
-                    .overlay(alignment: .top) {
-                        shape.stroke(.white.opacity(0.4), lineWidth: 2).mask(alignment: .top) {
-                            Rectangle().frame(height: 6)
+            .rotationEffect(.degrees(spoolAngle))
+            .scaleEffect(x: 1, y: 0.62)
+        }
+
+        private func keyRow(_ letters: String, y centerY: CGFloat) -> some View {
+            HStack(spacing: 0) {
+                ForEach(Array(letters), id: \.self) { letter in
+                    let pressed = key?.lowercased() == String(letter)
+                    Image("OnboardingKey")
+                        .resizable()
+                        .frame(width: 28, height: 28)
+                        .overlay {
+                            Text(verbatim: String(letter).uppercased())
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(OnboardingPaperPalette.ink)
+                                .scaleEffect(x: 1, y: 0.85)
+                                .offset(y: -2)
                         }
-                    }
-                    .shadow(color: palette.typewriterShadow, radius: 15, x: 0, y: 18)
-            )
-        }
-
-        private func lcd(steps: Int) -> some View {
-            VStack(alignment: .leading) {
-                Text(verbatim: "TYPING")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.6)
-                Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    ForEach(0 ..< 10, id: \.self) { index in
-                        Rectangle()
-                            .fill(Color(rgb: 0x2E3326).opacity(index < steps ? 1 : 0.15))
-                            .frame(width: 6, height: 10)
-                    }
+                        .shadow(color: .black.opacity(0.6), radius: pressed ? 0.5 : 2, y: pressed ? 1 : 4)
+                        .offset(y: pressed ? 4 : 0)
+                        .animation(.easeOut(duration: pressed ? 0.025 : 0.07), value: pressed)
                 }
             }
-            .foregroundStyle(Color(rgb: 0x2E3326))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(width: 104, height: 58, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(rgb: 0xD9DDC6))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color(rgb: 0xB95020).opacity(0.32), lineWidth: 3)
-                    )
-            )
-        }
-
-        private func keyRow(_ letters: String, strikeIndex: Int?, strikeDown: Bool) -> some View {
-            HStack(spacing: 0) {
-                ForEach(Array(letters.enumerated()), id: \.offset) { index, letter in
-                    TypewriterKeyCap(letter: String(letter), isDown: index == strikeIndex && strikeDown)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-        }
-
-        private var feet: some View {
-            HStack {
-                foot
-                Spacer()
-                foot
-            }
-            .frame(width: 280)
-            .padding(.top, -2)
-        }
-
-        private var foot: some View {
-            UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6)
-                .fill(Color(rgb: 0x3A2A20))
-                .frame(width: 48, height: 8)
-        }
-    }
-
-    private struct TypewriterKeyCap: View {
-        let letter: String
-        let isDown: Bool
-
-        var body: some View {
-            Text(verbatim: letter)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color(rgb: 0x3A302A))
-                .frame(width: 22, height: 22)
-                .background(
-                    Circle().fill(RadialGradient(
-                        colors: [Color(rgb: 0xFFFDF8), Color(rgb: 0xECE4D6)],
-                        center: UnitPoint(x: 0.5, y: 0.35),
-                        startRadius: 0,
-                        endRadius: 11
-                    ))
-                )
-                .background(Circle().fill(Color(rgb: 0x9C4415)).offset(y: isDown ? 1 : 3))
-                .shadow(color: .black.opacity(0.18), radius: 3, x: 0, y: 4)
-                .offset(y: isDown ? 2 : 0)
+            .position(x: 180, y: centerY)
         }
     }
 
     // MARK: - Trial timeline
 
     struct TrialTimeline: View {
+        let startPrice: String
         let startDate: String
         let reminderDate: String?
         let renewDate: String
@@ -585,7 +615,7 @@
                     fill: Color(rgb: 0xE46F2E),
                     stroke: nil,
                     iconColor: .white,
-                    value: Text(verbatim: "$0"),
+                    value: Text(verbatim: startPrice),
                     caption: startDate,
                     valueColor: OnboardingPaperPalette.ink
                 )
@@ -649,6 +679,224 @@
                     .foregroundStyle(OnboardingPaperPalette.inkSecondary)
             }
             .frame(minWidth: 44)
+        }
+    }
+
+    struct ActionSampler: View {
+        static let input = "Can you send me the files before the meeting start?"
+
+        enum Output {
+            case success(String)
+            case failure(String)
+
+            init(_ result: ModelExecutionResult?) {
+                switch result?.response {
+                case let .success(text):
+                    let pairs = result?.sentencePairs.map(\.translation).joined(separator: "\n") ?? ""
+                    let output = (pairs.isEmpty ? text : pairs).trimmingCharacters(in: .whitespacesAndNewlines)
+                    self = output.isEmpty ? .failure(String(localized: "No response")) : .success(output)
+                case let .failure(error):
+                    self = .failure(error.localizedDescription)
+                case nil:
+                    self = .failure(String(localized: "No response"))
+                }
+            }
+        }
+
+        struct Preview {
+            var action: ActionConfig?
+            var result: Output?
+            var requestID: UUID?
+            var selection: Sample? = .polish
+
+            mutating func run(_ action: ActionConfig) {
+                self.action = action
+                selection = nil
+                result = nil
+                requestID = UUID()
+            }
+        }
+
+        enum Sample: CaseIterable {
+            case grammar, polish, simplify
+
+            var title: LocalizedStringKey {
+                switch self {
+                case .grammar: "Grammar Check"
+                case .polish: "Polish"
+                case .simplify: "Simplify"
+                }
+            }
+
+            var icon: String {
+                switch self {
+                case .grammar: "checkmark.circle"
+                case .polish: "wand.and.stars"
+                case .simplify: "text.alignleft"
+                }
+            }
+
+            var result: String {
+                switch self {
+                case .grammar: "Can you send me the files before the meeting starts?"
+                case .polish: "Could you please share the files ahead of our meeting?"
+                case .simplify: "Send me the files before we meet."
+                }
+            }
+        }
+
+        @Binding var preview: Preview
+        @State private var creating = false
+        @State private var pointing = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        private let violet = Color(rgb: 0x675293)
+
+        var body: some View {
+            ReceiptPaper(width: 308, spacing: 16) {
+                ReceiptHeader(number: 3) {
+                    Image(systemName: "command")
+                }
+                ReceiptRule()
+                Text(verbatim: Self.input)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                if let sample = preview.selection {
+                    Label(sample.title, systemImage: sample.icon)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(violet)
+                    Text(verbatim: sample.result)
+                        .font(.system(.body, design: .serif))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 64, alignment: .topLeading)
+                        .id(sample)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
+                } else if let action = preview.action {
+                    Label(action.name, systemImage: "wand.and.stars")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(violet)
+                    customResult(action)
+                        .frame(minHeight: 64, alignment: .topLeading)
+                }
+                ReceiptRule()
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Sample.allCases, id: \.self) { sample in
+                        let selected = preview.selection == sample
+                        Button {
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.35, bounce: 0.22)) {
+                                preview.selection = sample
+                            }
+                        } label: {
+                            VStack(spacing: 13) {
+                                Image(systemName: sample.icon)
+                                    .font(.title2)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
+                                    .foregroundStyle(selected ? .white : violet)
+                                    .background {
+                                        let shape = RoundedRectangle(cornerRadius: 13)
+                                        shape.fill((selected ? violet : Color.white).gradient)
+                                            .overlay(shape.stroke(.white.opacity(0.4), lineWidth: 1))
+                                            .background {
+                                                shape.fill(selected ? Color(rgb: 0x382B5F) : Color(rgb: 0xCEC5B7))
+                                                    .offset(y: selected ? 2 : 6)
+                                            }
+                                            .shadow(color: .black.opacity(0.19), radius: selected ? 1 : 4, y: selected ? 2 : 6)
+                                    }
+                                    .offset(y: selected && !reduceMotion ? 4 : 0)
+                                Text(sample.title)
+                                    .font(.caption.weight(.medium))
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                if let action = preview.action {
+                    let selected = preview.selection == nil
+                    Button {
+                        withAnimation(.easeOut(duration: 0.22)) { preview.selection = nil }
+                    } label: {
+                        Label(action.name, systemImage: selected ? "checkmark.circle.fill" : "wand.and.stars")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(selected ? .white : violet)
+                            .background(selected ? violet : violet.opacity(0.1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                } else {
+                    Button { creating = true } label: {
+                        Label("New Action", systemImage: "plus")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 36)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(violet.opacity(0.1), in: Capsule())
+                    }
+                    .foregroundStyle(violet)
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "hand.point.up.left.fill")
+                            .font(.title2)
+                            .foregroundStyle(violet)
+                            .shadow(color: violet.opacity(0.22), radius: 2, y: 2)
+                            .scaleEffect(pointing ? 0.86 : 1, anchor: .topLeading)
+                            .offset(x: pointing ? -20 : -14, y: pointing ? -3 : 5)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .task(id: reduceMotion) {
+                        pointing = false
+                        guard !reduceMotion else { return }
+                        for _ in 0 ..< 3 {
+                            guard (try? await Task.sleep(for: .milliseconds(750))) != nil else { return }
+                            withAnimation(.easeInOut(duration: 0.24)) { pointing = true }
+                            guard (try? await Task.sleep(for: .milliseconds(320))) != nil else { return }
+                            withAnimation(.spring(duration: 0.32)) { pointing = false }
+                        }
+                    }
+                }
+            }
+            .sensoryFeedback(.selection, trigger: preview.selection)
+            .sheet(isPresented: $creating) {
+                ActionDetailView(
+                    action: nil,
+                    configurationStore: .shared,
+                    starter: (
+                        name: String(localized: "Polite rewrite"),
+                        prompt: String(
+                            localized: "Rewrite {text} politely. Keep the meaning and language. Return only the rewrite."
+                        )
+                    )
+                ) { action in
+                    preview.run(action)
+                }
+            }
+        }
+
+        @ViewBuilder
+        private func customResult(_ action: ActionConfig) -> some View {
+            switch preview.result {
+            case let .success(text):
+                Text(verbatim: text)
+                    .font(.system(.body, design: .serif))
+                    .fixedSize(horizontal: false, vertical: true)
+            case let .failure(message):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: message)
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Retry") { preview.run(action) }
+                        .foregroundStyle(violet)
+                        .frame(minHeight: 44)
+                }
+            case nil:
+                ProgressView()
+                    .tint(violet)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 #endif

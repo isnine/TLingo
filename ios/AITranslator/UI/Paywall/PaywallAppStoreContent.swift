@@ -203,6 +203,7 @@ struct PaywallAppStoreContent: View {
                             compactMonthlyCard(product: monthly)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 if let annual {
@@ -223,6 +224,7 @@ struct PaywallAppStoreContent: View {
                             compactMonthlyCard(product: monthly)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -427,25 +429,27 @@ struct PaywallAppStoreContent: View {
 
                     Spacer(minLength: 4)
 
-                    if isOfferActive, let regular {
-                        Text(regular.displayPrice)
-                            .font(.system(size: 11, design: .rounded))
-                            .monospacedDigit()
-                            .strikethrough()
-                            .foregroundStyle(secondaryText)
-                    }
-
                     Text(product.displayPrice)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .layoutPriority(1)
                 }
 
+                if isOfferActive, let regular {
+                    Text(regular.displayPrice)
+                        .font(.system(size: 11, design: .rounded))
+                        .monospacedDigit()
+                        .strikethrough()
+                        .foregroundStyle(secondaryText)
+                }
                 detail()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .leading)
         }
     }
 
@@ -480,7 +484,7 @@ struct PaywallAppStoreContent: View {
             isOfferActive: isOfferActive
         ) {
             if isOfferActive {
-                Text(verbatim: percent.map { "-\($0)% · \(countdown) left" } ?? "\(countdown) left")
+                Label(percent.map { "-\($0)% · \(countdown)" } ?? countdown, systemImage: "timer")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(terracottaText)

@@ -70,7 +70,10 @@ struct HomeRequestRegressionTests {
         let service = LLMService(urlSession: session, trialDeviceID: { _ in
             throw LLMServiceError.trialUnavailable
         })
-        let models = [ModelConfig(id: "trial-a", displayName: "A"), ModelConfig(id: "trial-b", displayName: "B")]
+        let models = [
+            ModelConfig(id: "trial-a", displayName: "A", isPremium: true),
+            ModelConfig(id: "trial-b", displayName: "B", isPremium: true),
+        ]
         var completed: [ModelExecutionResult] = []
         let results = await service.perform(
             text: "Check this sentence.",
@@ -104,7 +107,7 @@ struct HomeRequestRegressionTests {
         let service = LLMService(urlSession: session, trialDeviceID: { _ in throw CancellationError() })
         let results = await service.perform(
             text: "Hello", with: ActionConfig(name: "Check", prompt: "{{text}}"),
-            models: [.init(id: "trial", displayName: "Trial")],
+            models: [.init(id: "trial", displayName: "Trial", isPremium: true)],
             targetLanguageDescriptor: "English", onboardingTrial: true,
             completionHandler: { _ in Issue.record("Cancellation published a completion") }
         )

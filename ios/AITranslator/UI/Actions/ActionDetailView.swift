@@ -14,6 +14,8 @@ struct ActionDetailView: View {
 
     private let actionID: ActionConfig.ID
     private let isNewAction: Bool
+    private let starterPrompt: String?
+    private let onSave: ((ActionConfig) -> Void)?
     private let isReadOnly: Bool
     @State private var name: String
     @State private var prompt: String
@@ -30,10 +32,14 @@ struct ActionDetailView: View {
     init(
         action: ActionConfig?,
         configurationStore: AppConfigurationStore,
-        isReadOnly: Bool = false
+        isReadOnly: Bool = false,
+        starter: (name: String, prompt: String)? = nil,
+        onSave: ((ActionConfig) -> Void)? = nil
     ) {
         _configurationStore = ObservedObject(wrappedValue: configurationStore)
         self.isReadOnly = isReadOnly
+        self.onSave = onSave
+        starterPrompt = starter?.prompt
 
         if let action {
             actionID = action.id
@@ -45,8 +51,10 @@ struct ActionDetailView: View {
         } else {
             actionID = UUID().uuidString
             isNewAction = true
-            _name = State(initialValue: "")
-            _prompt = State(initialValue: "")
+            let suggestedName = starter?.name ?? ""
+            let available = configurationStore.isActionNameAvailable(suggestedName, excluding: nil)
+            _name = State(initialValue: available ? suggestedName : "")
+            _prompt = State(initialValue: starter?.prompt ?? "")
             _outputType = State(initialValue: .markdown)
             _showsInActionBar = State(initialValue: true)
         }
@@ -204,7 +212,7 @@ struct ActionDetailView: View {
                 .overlay(alignment: .topLeading) {
                     if prompt.isEmpty && !isReadOnly {
                         PromptTokenText(
-                            template: String(
+                            template: starterPrompt ?? String(
                                 localized: "Rewrite {text} as a formal, polite business email in {targetLanguage}. Keep the original meaning, add a greeting and sign-off, and don't add explanations."
                             ),
                             textColor: colors.textSecondary.opacity(0.7),
@@ -221,6 +229,12 @@ struct ActionDetailView: View {
                 .accessibilityIdentifier("action_detail_prompt")
 
                 if !isReadOnly {
+                    if starterPrompt != nil {
+                        Label("Try replacing “politely” with “casually” or “in one sentence”.", systemImage: "lightbulb")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     insertTokenRow
                 }
             }
@@ -382,7 +396,8 @@ private extension ActionDetailView {
                 action,
                 replacing: isNewAction ? nil : actionID,
                 showsInActionBar: showsInActionBar
-            )
+            ),
+            savedAction: action
         )
     }
 
@@ -391,12 +406,15 @@ private extension ActionDetailView {
         handle(configurationStore.deleteCustomAction(id: actionID))
     }
 
-    func handle(_ result: Result<ConfigurationValidationResult?, ConfigurationError>) {
+    func handle(_ result: Result<ConfigurationValidationResult?, ConfigurationError>, savedAction: ActionConfig? = nil) {
         switch result {
         case let .success(result) where result?.hasErrors == true:
             validationErrorMessage = result?.errors.map(\.message).joined(separator: "\n") ?? ""
             showValidationError = true
         case .success:
+            if let savedAction {
+                onSave?(savedAction)
+            }
             dismiss()
         case let .failure(error):
             validationErrorMessage = error.localizedDescription
