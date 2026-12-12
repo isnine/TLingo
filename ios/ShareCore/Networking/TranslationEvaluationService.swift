@@ -62,6 +62,14 @@ public struct ModelRunEvaluation: Equatable, Sendable {
     public let naturalness: Double
     public let choiceProbability: Double
     public let defectProbability: Double
+    public let confidence: Double
+    public let choiceMargin: Double
+    public let comparedCount: Int
+    public let allOthersDefective: Bool
+
+    public var hasClearLead: Bool {
+        isRecommended && (allOthersDefective || choiceMargin >= 0.25)
+    }
 
     public init(
         isRecommended: Bool,
@@ -70,7 +78,11 @@ public struct ModelRunEvaluation: Equatable, Sendable {
         accuracy: Double,
         naturalness: Double,
         choiceProbability: Double,
-        defectProbability: Double
+        defectProbability: Double,
+        confidence: Double = 0,
+        choiceMargin: Double = 0,
+        comparedCount: Int = 0,
+        allOthersDefective: Bool = false
     ) {
         self.isRecommended = isRecommended
         self.isDefective = isDefective
@@ -79,6 +91,10 @@ public struct ModelRunEvaluation: Equatable, Sendable {
         self.naturalness = naturalness
         self.choiceProbability = choiceProbability
         self.defectProbability = defectProbability
+        self.confidence = confidence
+        self.choiceMargin = choiceMargin
+        self.comparedCount = comparedCount
+        self.allOthersDefective = allOthersDefective
     }
 }
 

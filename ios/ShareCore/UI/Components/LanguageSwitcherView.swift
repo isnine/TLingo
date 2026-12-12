@@ -186,14 +186,40 @@ public struct LanguageSwitcherView: View {
         }
     }
 
+    private var effectiveSwapResult: LanguageDirectionSwap.Result {
+        let effectiveResolvedSource = selectedSourceLanguage == .auto
+            ? (suggestedSourceOverride ?? detectedSource)
+            : nil
+        let effectiveResolvedTarget: TargetLanguageOption? = if selectedTargetLanguage == .appLanguage {
+            resolvedTarget ?? SourceLanguageDetector.resolveMatchTarget(
+                sourceCode: (effectiveResolvedSource ?? selectedSourceLanguage) == .auto
+                    ? nil
+                    : (effectiveResolvedSource ?? selectedSourceLanguage).rawValue,
+                candidates: TargetLanguageOption.matchCandidates
+            )
+        } else {
+            nil
+        }
+        return LanguageDirectionSwap.swapped(
+            source: selectedSourceLanguage,
+            target: selectedTargetLanguage,
+            resolvedSource: effectiveResolvedSource,
+            resolvedTarget: effectiveResolvedTarget
+        )
+    }
+
     private var canSwapSelectedLanguages: Bool {
         guard sourceOptions.contains(selectedSourceLanguage),
               targetOptions.contains(selectedTargetLanguage)
         else {
             return false
         }
-        let swapped = LanguageDirectionSwap.swapped(source: selectedSourceLanguage, target: selectedTargetLanguage)
-        return isSourceOptionEnabled(swapped.source)
+        let swapped = effectiveSwapResult
+        let changesSelection = swapped.source != selectedSourceLanguage || swapped.target != selectedTargetLanguage
+        return changesSelection
+            && isSourceOptionEnabled(swapped.source)
+            && targetOptions.contains(swapped.target)
+            && !LanguageDirectionSwap.isSameLanguage(source: swapped.source, target: swapped.target)
     }
 
     private var isSwapButtonDisabled: Bool {
@@ -223,7 +249,6 @@ public struct LanguageSwitcherView: View {
         }
     }
 
-    @ViewBuilder
     private var layoutContent: some View {
         HStack(spacing: 6) {
             switch layoutMode {
@@ -280,7 +305,9 @@ public struct LanguageSwitcherView: View {
             }
             .onChange(of: sourceCode) {
                 if let option = SourceLanguageOption(rawValue: sourceCode), isSourceOptionEnabled(option) {
-                    if option == suggestedSourceOverride { return }
+                    if option == suggestedSourceOverride {
+                        return
+                    }
                     if selectedSourceLanguage == .auto, suggestedSources.contains(option), let onSuggestedSource {
                         onSuggestedSource(option)
                         return
@@ -388,15 +415,12 @@ public struct LanguageSwitcherView: View {
     private func swapLanguages() {
         guard canSwapSelectedLanguages else { return }
         swapCount += 1
-        let result = LanguageDirectionSwap.swapped(
-            source: selectedSourceLanguage,
-            target: selectedTargetLanguage
-        )
+        let result = effectiveSwapResult
         let didChangeSource = result.source != selectedSourceLanguage
         let didChangeTarget = result.target != selectedTargetLanguage
         setSourceLanguage(result.source, reason: "LanguageSwitcher swap")
         setTargetLanguage(result.target, reason: "LanguageSwitcher swap")
-        if didChangeSource {
+        if didChangeSource || suggestedSourceOverride != nil {
             onSourceChanged?()
         }
         if didChangeSource || didChangeTarget {

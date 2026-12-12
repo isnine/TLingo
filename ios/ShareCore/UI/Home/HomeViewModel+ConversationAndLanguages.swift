@@ -256,6 +256,7 @@ public extension HomeViewModel {
     /// Called when the user picks a new source language — clears the detected source until the preview refreshes.
     func clearDetectedSourceLanguage() {
         sourceLanguageOverride = nil
+        currentTextTarget = nil
         setDetectedSourceLanguage(nil, reason: "User changed source language")
         scheduleLanguagePreviewRefresh()
     }
@@ -277,16 +278,21 @@ public extension HomeViewModel {
         let source = preferences.sourceLanguage
         let target = preferences.targetLanguage
         let matchCandidates = TargetLanguageOption.matchCandidates
-        let resolution = inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : Self.resolveLanguages(
-            text: inputText,
-            sourcePreference: source,
+        let effectiveSourcePreference = sourceLanguageOverride ?? source
+        let effectiveTargetOverride = targetLanguageOverride ?? currentTextTarget
+        let normalizedText = normalizedTextForLanguageResolution(inputText)
+        let resolution = normalizedText.isEmpty ? nil : Self.resolveLanguages(
+            text: normalizedText,
+            sourcePreference: effectiveSourcePreference,
             preferredTarget: target,
-            override: nil,
+            override: effectiveTargetOverride,
             matchCandidates: matchCandidates
         )
-        let concreteSource = source == .auto ? resolution?.displaySource ?? detectedSourceLanguage : source
+        let concreteSource = source == .auto
+            ? (sourceLanguageOverride ?? resolution?.displaySource ?? detectedSourceLanguage)
+            : source
         let concreteTarget: TargetLanguageOption? = if target == .appLanguage {
-            resolution?.target ?? resolvedTargetLanguage ?? Self.resolveTargetLanguage(
+            effectiveTargetOverride ?? resolution?.target ?? resolvedTargetLanguage ?? Self.resolveTargetLanguage(
                 preferred: target,
                 override: nil,
                 sourceCode: concreteSource?.rawValue,
@@ -304,9 +310,11 @@ public extension HomeViewModel {
         logger.notice(
             "Input keyboard swap requested source=\(source.rawValue, privacy: .public) target=\(target.rawValue, privacy: .public) resolvedSource=\(concreteSource?.rawValue ?? "nil", privacy: .public) resolvedTarget=\(concreteTarget?.rawValue ?? "nil", privacy: .public) nextSource=\(result.source.rawValue, privacy: .public) nextTarget=\(result.target.rawValue, privacy: .public)"
         )
+        currentTextTarget = nil
+        setTargetLanguageOverride(nil, reason: "Input keyboard swap")
         preferences.setSourceLanguage(result.source, reason: "Input keyboard swap")
         preferences.setTargetLanguage(result.target, reason: "Input keyboard swap")
-        if result.source != source {
+        if result.source != source || sourceLanguageOverride != nil {
             clearDetectedSourceLanguage()
         }
         logger.notice(
@@ -535,9 +543,7 @@ public extension HomeViewModel {
     }
 
     internal nonisolated static func sourceLanguageOption(for code: String) -> SourceLanguageOption? {
-        SourceLanguageOption(rawValue: code) ?? SourceLanguageOption.allCases.first {
-            $0 != .auto && SourceLanguageDetector.languagesAreSame($0.rawValue, code)
-        }
+        SourceLanguageDetector.sourceLanguageOption(for: code)
     }
 
     internal struct TargetLanguageResolution {
@@ -607,25 +613,30 @@ public extension HomeViewModel {
         sourcePreference: SourceLanguageOption,
         preferredTarget: TargetLanguageOption,
         override: TargetLanguageOption?,
-        matchCandidates: [TargetLanguageOption] = TargetLanguageOption.matchCandidates
+        matchCandidates: [TargetLanguageOption] = TargetLanguageOption.matchCandidates,
+        preferredLanguages: [String] = Locale.preferredLanguages
     ) -> LanguageResolution {
         let resolvesMatch = override == .appLanguage || (override == nil && preferredTarget == .appLanguage)
 
         let sourceCode: String? = if sourcePreference != .auto {
             sourcePreference.rawValue
         } else if resolvesMatch {
-            SourceLanguageDetector.detectLocaleLanguage(of: text)?.minimalIdentifier
+            SourceLanguageDetector.resolveAutoSourceCode(
+                text: text,
+                targetCode: nil,
+                preferredLanguages: preferredLanguages
+            )
         } else {
-            SourceLanguageDetector.detectLocaleLanguage(
-                of: text,
-                excludingTargetCode: (override ?? preferredTarget).rawValue
-            )?.minimalIdentifier
+            SourceLanguageDetector.resolveAutoSourceCode(
+                text: text,
+                targetCode: (override ?? preferredTarget).rawValue,
+                preferredLanguages: preferredLanguages
+            )
         }
 
         let displaySource: SourceLanguageOption? = if sourcePreference != .auto {
             sourcePreference
         } else {
-            // Detection returns minimal codes ("zh" for zh-Hans), so match by language equivalence.
             sourceCode.flatMap(sourceLanguageOption(for:))
         }
 
@@ -663,7 +674,7 @@ public extension HomeViewModel {
     }
 
     internal func refreshLanguagePreview() {
-        let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = normalizedTextForLanguageResolution(inputText)
         guard !text.isEmpty else {
             suggestedSourceLanguages = []
             alternativeTargetLanguage = nil
@@ -674,16 +685,102 @@ public extension HomeViewModel {
             ? SourceLanguageDetector.suggestedSourceLanguages(of: text)
             : []
         suggestedSourceLanguages = suggestions
+        let effectiveSourcePreference = sourceLanguageOverride ?? preferences.sourceLanguage
         let resolution = Self.resolveLanguages(
             text: text,
-            sourcePreference: sourceLanguageOverride ?? preferences.sourceLanguage,
+            sourcePreference: effectiveSourcePreference,
             preferredTarget: preferences.targetLanguage,
             override: targetLanguageOverride ?? currentTextTarget
         )
-        let targetCandidates = suggestions.compactMap { TargetLanguageOption(rawValue: $0.rawValue) }
-        alternativeTargetLanguage = targetCandidates.count > 1
-            ? targetCandidates.first { !SourceLanguageDetector.languagesAreSame($0.rawValue, resolution.target.rawValue) }
-            : nil
+        alternativeTargetLanguage = Self.resolveAlternativeTarget(
+            text: text,
+            suggestions: suggestions,
+            resolution: resolution,
+            context: AlternativeTargetContext(
+                sourcePreference: effectiveSourcePreference,
+                preferredTarget: preferences.targetLanguage,
+                targetLanguageOverride: targetLanguageOverride
+            )
+        )
         applyLanguageResolution(resolution, reason: "Live preview")
+    }
+}
+
+extension HomeViewModel {
+    struct AlternativeTargetContext {
+        let sourcePreference: SourceLanguageOption
+        let preferredTarget: TargetLanguageOption
+        let targetLanguageOverride: TargetLanguageOption?
+        let matchCandidates: [TargetLanguageOption]
+        let preferredLanguages: [String]
+
+        nonisolated init(
+            sourcePreference: SourceLanguageOption,
+            preferredTarget: TargetLanguageOption,
+            targetLanguageOverride: TargetLanguageOption?,
+            matchCandidates: [TargetLanguageOption] = TargetLanguageOption.matchCandidates,
+            preferredLanguages: [String] = Locale.preferredLanguages
+        ) {
+            self.sourcePreference = sourcePreference
+            self.preferredTarget = preferredTarget
+            self.targetLanguageOverride = targetLanguageOverride
+            self.matchCandidates = matchCandidates
+            self.preferredLanguages = preferredLanguages
+        }
+    }
+
+    nonisolated static func normalizedTextForLanguageResolution(
+        _ rawText: String,
+        actionCategory: ActionConfig.ActionCategory?
+    ) -> String {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        return actionCategory == .translation ? InputTextNormalizer.normalize(trimmed) : trimmed
+    }
+
+    func normalizedTextForLanguageResolution(_ rawText: String) -> String {
+        Self.normalizedTextForLanguageResolution(rawText, actionCategory: selectedAction?.category)
+    }
+
+    nonisolated static func resolveAlternativeTarget(
+        text: String,
+        suggestions: [SourceLanguageOption],
+        resolution: LanguageResolution,
+        context: AlternativeTargetContext
+    ) -> TargetLanguageOption? {
+        guard context.sourcePreference == .auto,
+              context.preferredTarget == .appLanguage,
+              context.targetLanguageOverride == nil
+        else {
+            return nil
+        }
+        let targetCandidates = suggestions.compactMap { TargetLanguageOption(rawValue: $0.rawValue) }
+        let resolutionTargetCode = resolution.target.rawValue
+        let matchesCurrentTarget = targetCandidates.contains {
+            SourceLanguageDetector.languagesAreSame($0.rawValue, resolutionTargetCode)
+        }
+        guard targetCandidates.count > 1, matchesCurrentTarget else {
+            return nil
+        }
+        let otherCandidates = targetCandidates.filter {
+            !SourceLanguageDetector.languagesAreSame($0.rawValue, resolutionTargetCode)
+        }
+        let orderedCandidates = otherCandidates.filter { candidate in
+            context.matchCandidates.contains {
+                SourceLanguageDetector.languagesAreSame($0.rawValue, candidate.rawValue)
+            }
+        } + otherCandidates.filter { candidate in
+            !context.matchCandidates.contains {
+                SourceLanguageDetector.languagesAreSame($0.rawValue, candidate.rawValue)
+            }
+        }
+        return orderedCandidates.first { candidate in
+            guard let detected = SourceLanguageDetector.resolveAutoSourceCode(
+                text: text,
+                targetCode: candidate.rawValue,
+                preferredLanguages: context.preferredLanguages
+            ) else { return false }
+            return !SourceLanguageDetector.languagesAreSame(detected, candidate.rawValue)
+        }
     }
 }

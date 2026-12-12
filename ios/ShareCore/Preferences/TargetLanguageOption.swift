@@ -48,7 +48,9 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
 
     public static let storageKey = "settings.targetLanguageCode"
 
-    public var id: String { rawValue }
+    public var id: String {
+        rawValue
+    }
 
     public static var selectionOptions: [TargetLanguageOption] {
         allCases
@@ -145,14 +147,30 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
 
     /// Languages available in Match mode: app language + system preferred languages + English, deduplicated.
     public static var matchCandidates: [TargetLanguageOption] {
-        var seen = Set<TargetLanguageOption>()
+        matchCandidates(
+            appLanguageIdentifier: appLanguageIdentifier,
+            preferredLanguages: Locale.preferredLanguages
+        )
+    }
+
+    public static func matchCandidates(
+        appLanguageIdentifier: String,
+        preferredLanguages: [String]
+    ) -> [TargetLanguageOption] {
         var result: [TargetLanguageOption] = []
         func add(_ option: TargetLanguageOption) {
-            guard option != .appLanguage, seen.insert(option).inserted else { return }
+            guard option != .appLanguage,
+                  !result.contains(where: {
+                      SourceLanguageDetector.detectionLanguagesAreEquivalent($0.rawValue, option.rawValue)
+                  })
+            else { return }
             result.append(option)
         }
-        ([appLanguageIdentifier] + Locale.preferredLanguages).compactMap(optionForCode).forEach(add)
+        ([appLanguageIdentifier] + preferredLanguages).compactMap(optionForCode).forEach(add)
         add(.english)
+        if result.count < 2 {
+            add(.simplifiedChinese)
+        }
         return result
     }
 
@@ -165,6 +183,11 @@ public struct TargetLanguageOption: RawRepresentable, Hashable, CaseIterable, Id
 
         let components = Locale.Language.Components(identifier: code)
         guard let langCode = components.languageCode else { return nil }
+        if langCode.identifier == "zh" {
+            let script = components.script?.identifier
+                ?? (["TW", "HK", "MO"].contains(components.region?.identifier) ? "Hant" : "Hans")
+            return TargetLanguageOption(rawValue: "zh-\(script)")
+        }
         let candidate = components.script.map { "\(langCode.identifier)-\($0.identifier)" } ?? langCode.identifier
         if let region = components.region,
            let option = TargetLanguageOption(rawValue: "\(langCode.identifier)-\(region.identifier)")

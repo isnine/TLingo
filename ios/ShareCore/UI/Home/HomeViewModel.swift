@@ -74,7 +74,7 @@ public final class HomeViewModel: ObservableObject {
     public final class ModelRunStreamPreview: ObservableObject {
         @Published public private(set) var text: String = ""
 
-        nonisolated public init() {}
+        public nonisolated init() {}
 
         public func update(_ newText: String) {
             guard text != newText else { return }
@@ -644,6 +644,7 @@ public final class HomeViewModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.sourceLanguageOverride = nil
+                self?.currentTextTarget = nil
                 self?.scheduleLanguagePreviewRefresh()
             }
             .store(in: &cancellables)
@@ -937,6 +938,9 @@ public final class HomeViewModel: ObservableObject {
         selectedActionID = action.id
         setResolvedTargetLanguage(nil, reason: "Selected action changed")
         setDetectedSourceLanguage(nil, reason: "Selected action changed")
+        if !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            scheduleLanguagePreviewRefresh()
+        }
         return true
     }
 
@@ -984,7 +988,7 @@ public final class HomeViewModel: ObservableObject {
             modelRuns = []
             return
         }
-        let text = action.category == .translation ? InputTextNormalizer.normalize(rawText) : rawText
+        let text = Self.normalizedTextForLanguageResolution(rawText, actionCategory: action.category)
         let isWordLookup = preferences.wordLookupEnabled
             && action.id == BuiltInActionCatalog.translateActionID
             && WordLookupDetector.isWordOrPhrase(rawText)

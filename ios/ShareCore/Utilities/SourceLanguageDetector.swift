@@ -21,8 +21,8 @@ public struct LanguageDetectionResult: Sendable {
 /// Detects the source text language and resolves the target language
 /// to avoid translating into the same language as the source.
 public enum SourceLanguageDetector {
-    // Every language NLLanguageRecognizer exposes as a constant; all map to a language option.
-    private static let supportedNLLanguages: [NLLanguage] = [
+    /// Every language `NLLanguageRecognizer` exposes as a constant; all map to a language option.
+    static let supportedNLLanguages: [NLLanguage] = [
         .english, .arabic, NLLanguage(rawValue: "bn"), .simplifiedChinese, .traditionalChinese,
         NLLanguage(rawValue: "cs"), NLLanguage(rawValue: "da"), .dutch, NLLanguage(rawValue: "fi"),
         .french, .german, NLLanguage(rawValue: "el"), NLLanguage(rawValue: "he"), .hindi,
@@ -36,9 +36,9 @@ public enum SourceLanguageDetector {
         .oriya, .persian, .punjabi, .sinhalese, .slovak, .tibetan,
     ]
 
-    // Prior probability hints — common languages get a slight boost
-    // to improve detection accuracy for short or ambiguous text.
-    private static let languageHints: [NLLanguage: Double] = [
+    /// Prior probability hints — common languages get a slight boost
+    /// while every supported language keeps a non-zero floor so none are zeroed out.
+    private static let priorityLanguageHints: [NLLanguage: Double] = [
         .english: 2.0,
         .simplifiedChinese: 1.5,
         .traditionalChinese: 0.8,
@@ -49,87 +49,68 @@ public enum SourceLanguageDetector {
         .arabic: 0.2, .thai: 0.2, .vietnamese: 0.2,
         .dutch: 0.2, .polish: 0.2, .turkish: 0.2,
         .indonesian: 0.2, .hindi: 0.2, .ukrainian: 0.2,
-        NLLanguage(rawValue: "bn"): 0.1, NLLanguage(rawValue: "cs"): 0.1,
-        NLLanguage(rawValue: "da"): 0.1, NLLanguage(rawValue: "el"): 0.1,
-        NLLanguage(rawValue: "fi"): 0.1, NLLanguage(rawValue: "he"): 0.1,
-        NLLanguage(rawValue: "hu"): 0.1, NLLanguage(rawValue: "ms"): 0.1,
-        NLLanguage(rawValue: "nb"): 0.1, NLLanguage(rawValue: "ro"): 0.1,
-        NLLanguage(rawValue: "sv"): 0.1, NLLanguage(rawValue: "ta"): 0.1,
-        NLLanguage(rawValue: "te"): 0.1, NLLanguage(rawValue: "ur"): 0.1,
     ]
 
-    private static let defaultThreshold: Double = 0.3
-    private static let shortTextThreshold: Double = 0.5
-    private static let shortTextMaxLength = 10
-    private static let shortTextMaxWords = 3
-    private static let scriptFallbackMinimumHanScalars = 2
+    private static let defaultHintFloor: Double = 0.1
+
+    static let languageHints: [NLLanguage: Double] = {
+        var hints = Dictionary(uniqueKeysWithValues: supportedNLLanguages.map { ($0, defaultHintFloor) })
+        for (language, weight) in priorityLanguageHints {
+            hints[language] = weight
+        }
+        return hints
+    }()
+
+    static let defaultThreshold: Double = 0.3
+    static let shortTextThreshold: Double = 0.5
+    static let shortTextMaxLength = 10
+    static let shortTextMaxWords = 3
+    static let scriptFallbackMinimumHanScalars = 2
     private static let maxHypotheses = 5
 
     /// Attempts to detect the dominant language of the given text.
     /// Returns `nil` when confidence is too low.
-    public static func detectLanguage(of text: String) -> NLLanguage? {
-        detectWithConfidence(of: text).language
-    }
-
-    public static func suggestedSourceLanguages(of text: String) -> [SourceLanguageOption] {
-        let cleaned = text.replacingOccurrences(
-            of: #"(?i)\b(?:https?://|www\.)\S+|`[^`]*`"#,
-            with: " ",
-            options: .regularExpression
-        )
-        let hypotheses = Self.hypotheses(for: cleaned)
-        let topConfidence = hypotheses.values.max() ?? 0
-        var suggestions: [SourceLanguageOption] = []
-        func isSuggested(_ code: String) -> Bool {
-            suggestions.contains { detectionLanguagesAreEquivalent($0.rawValue, code) }
-        }
-        for (language, confidence) in hypotheses.sorted(by: { $0.value > $1.value }) {
-            guard confidence >= 0.15,
-                  confidence >= topConfidence * 0.3,
-                  let option = SourceLanguageOption(rawValue: correctChineseScript(language, text: cleaned).rawValue),
-                  !isSuggested(option.rawValue)
-            else { continue }
-            suggestions.append(option)
-        }
-        let hasEnglishPhrase = cleaned.range(
-            of: #"\b[a-zA-Z]{3,}(?:[ \t]+[a-zA-Z]{2,}){1,}\b"#,
-            options: .regularExpression
-        ) != nil
-        if hasEnglishPhrase, hanScalarCount(in: cleaned) >= scriptFallbackMinimumHanScalars {
-            let chinese = correctChineseScript(.simplifiedChinese, text: cleaned)
-            if let option = SourceLanguageOption(rawValue: chinese.rawValue), !isSuggested(option.rawValue) {
-                if suggestions.count >= 3 { suggestions.removeLast() }
-                suggestions.append(option)
-            }
-            if !isSuggested("en") {
-                if suggestions.count >= 3 {
-                    suggestions.removeAll {
-                        !detectionLanguagesAreEquivalent($0.rawValue, chinese.rawValue)
-                    }
-                }
-                suggestions.append(.english)
-            }
-        }
-        return Array(suggestions.prefix(3))
+    public static func detectLanguage(
+        of text: String,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> NLLanguage? {
+        detectWithConfidence(of: text, preferredLanguages: preferredLanguages).language
     }
 
     /// Full detection with confidence scoring.
-    public static func detectWithConfidence(of text: String) -> LanguageDetectionResult {
-        guard let best = hypotheses(for: text).max(by: { $0.value < $1.value }) else {
+    public static func detectWithConfidence(
+        of text: String,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> LanguageDetectionResult {
+        let cleaned = cleanedTextForDetection(text)
+        guard !cleaned.isEmpty else {
             logger.debug("detect characters=\(text.count, privacy: .public) → no hypotheses")
             return LanguageDetectionResult(language: nil, confidence: 0, isReliable: false)
         }
-        let isShort = isShortText(text)
-        guard best.value >= (isShort ? shortTextThreshold : defaultThreshold) else {
+        let best = hypotheses(for: cleaned).max(by: { $0.value < $1.value })
+        let isShort = isShortText(cleaned)
+        let threshold = isShort ? shortTextThreshold : defaultThreshold
+        let rawIsReliable = (best?.value ?? 0) >= threshold
+
+        if let overrideResult = detectDominantNonLatinOverride(
+            in: cleaned,
+            rawBest: best.map { ($0.key, $0.value) },
+            rawIsReliable: rawIsReliable,
+            preferredLanguages: preferredLanguages
+        ) {
+            return overrideResult
+        }
+
+        guard let best, rawIsReliable else {
             logger.debug(
                 """
                 detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) \
-                confidence=\(best.value, privacy: .public)
+                confidence=\(best?.value ?? 0, privacy: .public)
                 """
             )
-            return LanguageDetectionResult(language: nil, confidence: best.value, isReliable: false)
+            return LanguageDetectionResult(language: nil, confidence: best?.value ?? 0, isReliable: false)
         }
-        let corrected = correctChineseScript(best.key, text: text)
+        let corrected = correctChineseScript(best.key, text: cleaned, preferredLanguages: preferredLanguages)
         logger.debug(
             """
             detect chars=\(text.count, privacy: .public) short=\(isShort, privacy: .public) \
@@ -141,8 +122,11 @@ public enum SourceLanguageDetector {
 
     /// Detects the source language and returns it as a `Locale.Language`.
     /// Useful when callers need a `Locale.Language` without importing NaturalLanguage.
-    public static func detectLocaleLanguage(of text: String) -> Locale.Language? {
-        detectLanguage(of: text).map { Locale.Language(identifier: $0.rawValue) }
+    public static func detectLocaleLanguage(
+        of text: String,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> Locale.Language? {
+        detectLanguage(of: text, preferredLanguages: preferredLanguages).map { Locale.Language(identifier: $0.rawValue) }
     }
 
     /// Picks the best target from `candidates` that differs from `sourceCode`.
@@ -173,68 +157,107 @@ public enum SourceLanguageDetector {
         targetCode: String?,
         preferredLanguages: [String] = Locale.preferredLanguages
     ) -> String? {
-        func corrected(_ language: NLLanguage) -> String {
-            correctChineseScript(language, text: text, preferredLanguages: preferredLanguages).rawValue
-        }
+        let cleaned = cleanedTextForDetection(text)
+        guard !cleaned.isEmpty else { return nil }
+
+        let detected = detectWithConfidence(of: text, preferredLanguages: preferredLanguages)
         guard let targetCode, !targetCode.isEmpty else {
-            return detectLanguage(of: text).map(corrected)
+            return detected.language?.rawValue
         }
-        let sorted = hypotheses(for: text).sorted { $0.value > $1.value }
-        guard !sorted.isEmpty else { return nil }
+        if let primary = detected.language {
+            if !detectionLanguagesAreEquivalent(primary.rawValue, targetCode) {
+                return primary.rawValue
+            }
+            let hasExplicitDifferentChineseScript = !translationLanguagesAreSame(primary.rawValue, targetCode)
+                && explicitChineseScript(in: cleaned) == primary
+            if hasExplicitDifferentChineseScript {
+                return primary.rawValue
+            }
+        }
 
-        let minimumExclusionConfidence = 0.15
-        let excludedTopRelativeRatio = 0.3
-        let excludedTopConfidence = sorted.first {
-            detectionLanguagesAreEquivalent($0.key.rawValue, targetCode)
-        }?.value ?? 0
-        let relativeFloor = excludedTopConfidence * excludedTopRelativeRatio
+        func corrected(_ language: NLLanguage) -> String {
+            correctChineseScript(language, text: cleaned, preferredLanguages: preferredLanguages).rawValue
+        }
 
-        for (lang, confidence) in sorted where !detectionLanguagesAreEquivalent(lang.rawValue, targetCode) {
-            if confidence < minimumExclusionConfidence || confidence < relativeFloor { break }
-            return corrected(lang)
+        let sorted = hypotheses(for: cleaned).sorted { $0.value > $1.value }
+        if detected.language != nil, alphabeticWordCount(in: cleaned) >= 2 {
+            let runnerUpFloor = isShortText(cleaned) ? 0.3 : 0.25
+            let excludedTop = sorted.first {
+                detectionLanguagesAreEquivalent($0.key.rawValue, targetCode)
+            }?.value ?? detected.confidence
+            let relativeFloor = excludedTop * 0.35
+
+            for (lang, confidence) in sorted where !detectionLanguagesAreEquivalent(lang.rawValue, targetCode) {
+                if confidence < runnerUpFloor || confidence < relativeFloor {
+                    break
+                }
+                return corrected(lang)
+            }
         }
         if let scriptSourceCode = scriptBasedNonTargetSourceCode(
-            in: text,
+            in: cleaned,
             excludingTargetCode: targetCode,
             preferredLanguages: preferredLanguages
         ) {
             return scriptSourceCode
         }
-        let threshold = isShortText(text) ? shortTextThreshold : defaultThreshold
-        return sorted[0].value >= threshold ? corrected(sorted[0].key) : nil
+        if let sentenceSourceCode = sentenceBasedNonTargetSourceCode(
+            in: cleaned,
+            excludingTargetCode: targetCode,
+            preferredLanguages: preferredLanguages
+        ) {
+            return sentenceSourceCode
+        }
+        return detected.language?.rawValue
     }
 
     /// Like `detectLocaleLanguage(of:)`, but skips any hypothesis whose base language
     /// matches `targetCode`. See `resolveAutoSourceCode` for the selection rules.
     public static func detectLocaleLanguage(
         of text: String,
-        excludingTargetCode targetCode: String?
+        excludingTargetCode targetCode: String?,
+        preferredLanguages: [String] = Locale.preferredLanguages
     ) -> Locale.Language? {
         guard let targetCode, !targetCode.isEmpty else {
-            return detectLocaleLanguage(of: text)
+            return detectLocaleLanguage(of: text, preferredLanguages: preferredLanguages)
         }
-        return resolveAutoSourceCode(text: text, targetCode: targetCode).map(Locale.Language.init(identifier:))
+        return resolveAutoSourceCode(
+            text: text,
+            targetCode: targetCode,
+            preferredLanguages: preferredLanguages
+        ).map(Locale.Language.init(identifier:))
     }
 
     /// Fallback chain when source detection is inconclusive:
     /// 1. user-pinned `sourceLanguage` (if not `.auto`)
-    /// 2. first supported entry in `Locale.preferredLanguages`
-    /// 3. English
+    /// 2. first supported entry in `preferredLanguages` that differs from `excludingTarget`
+    /// 3. English (or Simplified Chinese when `excludingTarget` is English)
     public static func fallbackSourceLanguage(
-        userPreference: SourceLanguageOption? = nil
+        userPreference: SourceLanguageOption? = nil,
+        excludingTarget target: Locale.Language? = nil,
+        preferredLanguages: [String] = Locale.preferredLanguages
     ) -> Locale.Language {
         let preference = userPreference ?? AppPreferences.shared.sourceLanguage
         if preference != .auto {
             return Locale.Language(identifier: preference.rawValue)
         }
-        for identifier in Locale.preferredLanguages {
-            guard let langCode = Locale.Language.Components(identifier: identifier).languageCode else { continue }
-            let candidate = baseLanguage(identifier)
-            if SourceLanguageOption(rawValue: candidate) != nil
+        let targetCode = target?.minimalIdentifier
+        for identifier in preferredLanguages {
+            let components = Locale.Language.Components(identifier: identifier)
+            guard let langCode = components.languageCode else { continue }
+            let candidate = normalizedCandidateCode(components: components, languageCode: langCode.identifier)
+            guard SourceLanguageOption(rawValue: candidate) != nil
                 || SourceLanguageOption(rawValue: langCode.identifier) != nil
-            {
-                return Locale.Language(identifier: candidate)
+            else {
+                continue
             }
+            if let targetCode, translationLanguagesAreSame(candidate, targetCode) {
+                continue
+            }
+            return Locale.Language(identifier: candidate)
+        }
+        if let targetCode, translationLanguagesAreSame("en", targetCode) {
+            return Locale.Language(identifier: "zh-Hans")
         }
         return Locale.Language(identifier: "en")
     }
@@ -244,186 +267,120 @@ public enum SourceLanguageDetector {
         translationLanguagesAreSame(firstCode, secondCode)
     }
 
+    public static func sourceLanguageOption(for code: String) -> SourceLanguageOption? {
+        SourceLanguageOption(rawValue: code) ?? SourceLanguageOption.allCases.first {
+            $0 != .auto && translationLanguagesAreSame($0.rawValue, code)
+        }
+    }
+
     // MARK: - Private Helpers
 
-    private static func hypotheses(for text: String) -> [NLLanguage: Double] {
+    static func hypotheses(for text: String) -> [NLLanguage: Double] {
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = supportedNLLanguages
         recognizer.languageHints = languageHints
         recognizer.processString(text)
         return recognizer.languageHypotheses(withMaximum: maxHypotheses)
     }
+}
 
-    /// Preserves unambiguous Chinese character forms before consulting
-    /// `preferredLanguages` for text whose script cannot be distinguished.
-    static func correctChineseScript(
-        _ detected: NLLanguage,
-        text: String,
+extension SourceLanguageDetector {
+    public static func suggestedSourceLanguages(
+        of text: String,
         preferredLanguages: [String] = Locale.preferredLanguages
-    ) -> NLLanguage {
-        guard detected == .simplifiedChinese || detected == .traditionalChinese else {
-            return detected
+    ) -> [SourceLanguageOption] {
+        let cleaned = cleanedTextForDetection(text)
+        guard !cleaned.isEmpty else { return [] }
+
+        var suggestions: [SourceLanguageOption] = []
+        func appendUnique(_ option: SourceLanguageOption?) {
+            guard let option,
+                  !suggestions.contains(where: { detectionLanguagesAreEquivalent($0.rawValue, option.rawValue) })
+            else { return }
+            suggestions.append(option)
         }
-        let simplified = text.applyingTransform(ChineseScriptConverter.simplifiedTransform, reverse: false)
-        let traditional = text.applyingTransform(ChineseScriptConverter.traditionalTransform, reverse: false)
-        if simplified == text, let traditional, traditional != text {
-            return .simplifiedChinese
+
+        if let primary = detectWithConfidence(of: text, preferredLanguages: preferredLanguages).language {
+            appendUnique(sourceLanguageOption(for: primary.rawValue))
         }
-        if traditional == text, let simplified, simplified != text {
-            return .traditionalChinese
+
+        let hypotheses = Self.hypotheses(for: cleaned)
+        let topConfidence = hypotheses.values.max() ?? 0
+        let wordCount = alphabeticWordCount(in: cleaned)
+        let primaryThreshold = isShortText(cleaned) ? shortTextThreshold : defaultThreshold
+
+        for (language, confidence) in hypotheses.sorted(by: { $0.value > $1.value }) {
+            if suggestions.isEmpty {
+                guard confidence >= primaryThreshold else { break }
+            } else {
+                guard wordCount >= 2, confidence >= 0.2, confidence >= topConfidence * 0.3 else { break }
+            }
+            let corrected = correctChineseScript(language, text: cleaned, preferredLanguages: preferredLanguages)
+            appendUnique(sourceLanguageOption(for: corrected.rawValue))
         }
-        let chineseScripts = Set(preferredLanguages.compactMap { identifier -> String? in
-            let components = Locale.Language.Components(identifier: identifier)
-            return components.languageCode?.identifier == "zh" ? components.script?.identifier : nil
-        })
-        let hasHans = chineseScripts.contains("Hans")
-        let hasHant = chineseScripts.contains("Hant")
-        if detected == .traditionalChinese, !hasHant, hasHans {
-            return .simplifiedChinese
+
+        appendScriptSuggestions(
+            from: cleaned,
+            preferredLanguages: preferredLanguages,
+            appendUnique: appendUnique
+        )
+        for language in detectedSegmentLanguages(in: cleaned, preferredLanguages: preferredLanguages) {
+            appendUnique(sourceLanguageOption(for: language.rawValue))
         }
-        if detected == .simplifiedChinese, !hasHans, hasHant {
-            return .traditionalChinese
-        }
-        return detected
+        return Array(suggestions.prefix(3))
     }
 
-    /// Treats text as "short" when either the character count or the
-    /// word count is small. Word count uses Unicode word boundaries so
-    /// that languages without spaces (CJK) are not mis-classified.
-    private static func isShortText(_ text: String) -> Bool {
-        if text.count <= shortTextMaxLength { return true }
-        var wordCount = 0
-        text.enumerateSubstrings(
-            in: text.startIndex ..< text.endIndex,
-            options: [.byWords, .localized]
-        ) { _, _, _, stop in
-            wordCount += 1
-            stop = wordCount > shortTextMaxWords
+    private static func appendScriptSuggestions(
+        from cleaned: String,
+        preferredLanguages: [String],
+        appendUnique: (SourceLanguageOption?) -> Void
+    ) {
+        let profile = ScriptProfile(text: cleaned)
+        let hasNonLatinScript = profile.rankedFamilies.contains {
+            $0.family != .latin && $0.count >= scriptFallbackMinimumHanScalars
         }
-        return wordCount <= shortTextMaxWords
-    }
-
-    private static func scriptBasedNonTargetSourceCode(
-        in text: String,
-        excludingTargetCode targetCode: String,
-        preferredLanguages: [String] = Locale.preferredLanguages
-    ) -> String? {
-        guard hanScalarCount(in: text) >= scriptFallbackMinimumHanScalars else {
-            return nil
-        }
-        // Kana means Japanese, not Chinese; let the regular fallback decide.
-        let containsKana = text.unicodeScalars.contains {
-            (0x3041 ... 0x3096).contains($0.value) || (0x30A1 ... 0x30FA).contains($0.value)
-        }
-        guard !containsKana else {
-            return nil
-        }
-        let code = correctChineseScript(.simplifiedChinese, text: text, preferredLanguages: preferredLanguages).rawValue
-        return detectionLanguagesAreEquivalent(code, targetCode) ? nil : code
-    }
-
-    private static func hanScalarCount(in text: String) -> Int {
-        var count = 0
-        for scalar in text.unicodeScalars where isHanScalar(scalar) {
-            count += 1
-            if count >= scriptFallbackMinimumHanScalars {
-                return count
+        for entry in profile.rankedFamilies {
+            switch entry.family {
+            case .cjk:
+                if profile.kanaCount >= 2 || (profile.kanaCount >= 1 && profile.hanCount >= 1) {
+                    appendUnique(.japanese)
+                } else if profile.kanaCount == 0, profile.hanCount >= scriptFallbackMinimumHanScalars {
+                    let detected = detectLanguageInFamily(
+                        .cjk,
+                        from: cleaned,
+                        profile: profile,
+                        preferredLanguages: preferredLanguages
+                    )?.language
+                    appendUnique(detected.flatMap { sourceLanguageOption(for: $0.rawValue) })
+                }
+            case .hangul where entry.count >= scriptFallbackMinimumHanScalars:
+                appendUnique(.korean)
+            case .latin where hasNonLatinScript && hasMultiWordLatinPhrase(in: cleaned):
+                appendUnique(suggestedLatinSourceOption(in: cleaned))
+            case .cyrillic, .arabic, .thai, .hebrew, .greek, .devanagari, .otherNonLatin:
+                guard entry.count >= scriptFallbackMinimumHanScalars else { continue }
+                let detected = detectLanguageInFamily(
+                    entry.family,
+                    from: cleaned,
+                    profile: profile,
+                    preferredLanguages: preferredLanguages
+                )?.language
+                appendUnique(detected.flatMap { sourceLanguageOption(for: $0.rawValue) })
+            default:
+                continue
             }
         }
-        return count
     }
 
-    private static func isHanScalar(_ scalar: Unicode.Scalar) -> Bool {
-        switch scalar.value {
-        case 0x3400 ... 0x4DBF,
-             0x4E00 ... 0x9FFF,
-             0xF900 ... 0xFAFF,
-             0x20000 ... 0x2A6DF,
-             0x2A700 ... 0x2B73F,
-             0x2B740 ... 0x2B81F,
-             0x2B820 ... 0x2CEAF,
-             0x2CEB0 ... 0x2EBEF,
-             0x30000 ... 0x3134F:
-            return true
-        default:
-            return false
-        }
-    }
-
-    static func detectionLanguagesAreEquivalent(_ firstCode: String, _ secondCode: String) -> Bool {
-        if translationLanguagesAreSame(firstCode, secondCode) {
-            return true
-        }
-        let firstComponents = Locale.Language.Components(identifier: firstCode)
-        let secondComponents = Locale.Language.Components(identifier: secondCode)
-        return firstComponents.languageCode == secondComponents.languageCode
-            && firstComponents.script != nil && secondComponents.script != nil
-    }
-
-    private static func translationLanguagesAreSame(_ firstCode: String, _ secondCode: String) -> Bool {
-        if firstCode == secondCode || baseLanguage(firstCode) == baseLanguage(secondCode) { return true }
-
-        let firstComponents = Locale.Language.Components(identifier: firstCode)
-        let secondComponents = Locale.Language.Components(identifier: secondCode)
-        guard let firstLanguage = firstComponents.languageCode?.identifier,
-              let secondLanguage = secondComponents.languageCode?.identifier,
-              firstLanguage == secondLanguage
+    private static func suggestedLatinSourceOption(in cleaned: String) -> SourceLanguageOption {
+        let latinText = extractText(from: cleaned, matching: [.latin])
+        guard let latinBest = hypotheses(for: latinText).max(by: { $0.value < $1.value }),
+              latinBest.value >= defaultThreshold,
+              scriptFamily(forLanguageCode: latinBest.key.rawValue) == .latin,
+              let option = sourceLanguageOption(for: latinBest.key.rawValue)
         else {
-            return false
+            return .english
         }
-        let firstScript = effectiveTranslationScript(
-            components: firstComponents,
-            languageCode: firstLanguage
-        )
-        let secondScript = effectiveTranslationScript(
-            components: secondComponents,
-            languageCode: secondLanguage
-        )
-        return firstScript == nil && secondScript == nil || firstScript == secondScript
-    }
-
-    private static func effectiveTranslationScript(
-        components: Locale.Language.Components,
-        languageCode: String
-    ) -> String? {
-        if let script = components.script?.identifier {
-            return script
-        }
-        if languageCode == "zh" {
-            return ["TW", "HK", "MO"].contains(components.region?.identifier) ? "Hant" : "Hans"
-        }
-        return defaultScript(forLanguageCode: languageCode)
-    }
-
-    /// Default script for a language code, used to ignore redundant script tags
-    /// (e.g. "en-Latn" is just "en"). Only languages whose detector output may
-    /// include a script tag need to be listed here.
-    private static func defaultScript(forLanguageCode code: String) -> String? {
-        switch code {
-        case "en", "fr", "de", "es", "it", "pt", "nl", "pl", "tr", "id", "vi":
-            return "Latn"
-        case "ru", "uk":
-            return "Cyrl"
-        case "ar":
-            return "Arab"
-        case "ja":
-            return "Jpan"
-        case "ko":
-            return "Kore"
-        case "th":
-            return "Thai"
-        case "hi":
-            return "Deva"
-        default:
-            return nil
-        }
-    }
-
-    /// Extracts the base language (language + script if present) from an identifier.
-    /// "en-US" → "en", "zh-Hans-CN" → "zh-Hans", "zh-Hans" → "zh-Hans"
-    private static func baseLanguage(_ identifier: String) -> String {
-        let components = Locale.Language.Components(identifier: identifier)
-        guard let langCode = components.languageCode else { return identifier }
-        return components.script.map { "\(langCode.identifier)-\($0.identifier)" } ?? langCode.identifier
+        return option
     }
 }

@@ -847,12 +847,17 @@ extension HomeViewModel {
         for item in response.results {
             guard candidateIDs.contains(item.id), byID.updateValue(item, forKey: item.id) == nil else { return }
         }
+        let comparedCount = candidates.count
         for index in modelRuns.indices {
             let runID = modelRuns[index].id
             guard let item = byID[runID] else {
                 modelRuns[index].evaluation = nil
                 continue
             }
+            let others = response.results.filter { $0.id != item.id }
+            let runnerUpChoiceProbability = others.map(\.choiceProbability).max() ?? 0
+            let choiceMargin = max(0, item.choiceProbability - runnerUpChoiceProbability)
+            let allOthersDefective = !others.isEmpty && others.allSatisfy(\.isDefective)
             modelRuns[index].evaluation = ModelRunEvaluation(
                 isRecommended: response.recommendedId == item.id,
                 isDefective: item.isDefective,
@@ -860,7 +865,11 @@ extension HomeViewModel {
                 accuracy: item.accuracy,
                 naturalness: item.naturalness,
                 choiceProbability: item.choiceProbability,
-                defectProbability: item.defectProbability
+                defectProbability: item.defectProbability,
+                confidence: response.confidence,
+                choiceMargin: choiceMargin,
+                comparedCount: comparedCount,
+                allOthersDefective: allOthersDefective
             )
         }
         let topScore = response.results.first?.score ?? 0

@@ -15,8 +15,13 @@ public enum LanguageDirectionSwap {
         resolvedSource: SourceLanguageOption? = nil,
         resolvedTarget: TargetLanguageOption? = nil
     ) -> Result {
-        let effectiveSource = source == .auto ? resolvedSource ?? source : source
-        let effectiveTarget = target == .appLanguage ? resolvedTarget ?? target : target
+        let candidateTarget = target == .appLanguage ? resolvedTarget ?? target : target
+        let effectiveTarget = (target == .appLanguage && isSameLanguage(source: source, target: candidateTarget))
+            ? target
+            : candidateTarget
+        let canUseResolvedSource = source == .auto
+            && resolvedSource.map { !isSameLanguage(source: $0, target: effectiveTarget) } == true
+        let effectiveSource = canUseResolvedSource ? (resolvedSource ?? source) : source
         return Result(
             source: sourceOption(from: effectiveTarget),
             target: targetOption(from: effectiveSource)

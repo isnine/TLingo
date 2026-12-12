@@ -187,13 +187,13 @@ struct ResultContentView: View {
                         showingErrorDetails.toggle()
                     }
                     #if os(macOS)
-                        .popover(isPresented: $showingErrorDetails) {
-                            ErrorDetailsPopover(responseBody: responseBody)
-                        }
+                    .popover(isPresented: $showingErrorDetails) {
+                        ErrorDetailsPopover(responseBody: responseBody)
+                    }
                     #else
-                        .sheet(isPresented: $showingErrorDetails) {
-                            ErrorDetailsSheet(responseBody: responseBody)
-                        }
+                    .sheet(isPresented: $showingErrorDetails) {
+                        ErrorDetailsSheet(responseBody: responseBody)
+                    }
                     #endif
                 }
             }
@@ -445,25 +445,104 @@ struct ResultActionButtons: View {
 
 // MARK: - Atomic Button Components
 
-/// Compact badge highlighting the top-ranked translation result.
+/// Interactive thumbs-up mark highlighting the top-ranked translation result with an explanation popover.
 public struct RecommendedResultBadge: View {
     @ThemeColors private var colors: AppColorPalette
+    @State private var isPresented = false
+    private let evaluation: ModelRunEvaluation
+    private let iconSize: CGFloat
 
-    public init() {}
+    public init(evaluation: ModelRunEvaluation, iconSize: CGFloat = 12) {
+        self.evaluation = evaluation
+        self.iconSize = iconSize
+    }
 
     public var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 9, weight: .semibold))
-                .accessibilityHidden(true)
-            Text("Best")
-                .font(.system(size: 11, weight: .semibold))
+        Button {
+            isPresented.toggle()
+        } label: {
+            Image(systemName: "hand.thumbsup.fill")
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(colors.accent)
+                .padding(6)
+                .contentShape(Rectangle())
         }
-        .foregroundStyle(colors.accent)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2)
-        .background(Capsule(style: .continuous).fill(colors.accent.opacity(0.12)))
+        .buttonStyle(.plain)
+        .padding(-6)
+        .fixedSize()
+        .accessibilityLabel(Text("Best Result"))
         .accessibilityIdentifier("home_recommended_badge")
+        .popover(isPresented: $isPresented) {
+            RecommendedResultPopoverContent(evaluation: evaluation)
+                .presentationCompactAdaptation(.popover)
+        }
+        #if os(macOS)
+        .help(Text("Best Result"))
+        #endif
+    }
+}
+
+private struct RecommendedResultPopoverContent: View {
+    @ThemeColors private var colors: AppColorPalette
+    let evaluation: ModelRunEvaluation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.thumbsup.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.accent)
+                        .accessibilityHidden(true)
+                    Text("Best Result")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                }
+                summaryText
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                scoreRow(title: "Accuracy", value: evaluation.accuracy)
+                scoreRow(title: "Naturalness", value: evaluation.naturalness)
+            }
+        }
+        .frame(width: 240, alignment: .leading)
+        .padding(TLingoSpacing.md)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var summaryText: some View {
+        if evaluation.comparedCount >= 2 {
+            if evaluation.hasClearLead {
+                Text("Clear top pick among \(evaluation.comparedCount) models.")
+            } else {
+                Text("Top pick among \(evaluation.comparedCount) models.")
+            }
+        } else {
+            Text("Top pick for accuracy and naturalness.")
+        }
+    }
+
+    private func scoreRow(title: LocalizedStringKey, value: Double) -> some View {
+        let clamped = min(max(value, 0), 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(clamped, format: .percent.precision(.fractionLength(0)))
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .foregroundStyle(.primary)
+            }
+            ProgressView(value: clamped)
+                .progressViewStyle(.linear)
+                .tint(colors.accent)
+        }
     }
 }
 

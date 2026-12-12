@@ -103,7 +103,9 @@ public final class AppleTranslationService: @unchecked Sendable {
     // MARK: - Availability
 
     /// Check if Apple Translation is available on this device
-    public var isAvailable: Bool { true }
+    public var isAvailable: Bool {
+        true
+    }
 
     /// Returns the availability status message
     public var availabilityStatus: String {
@@ -269,7 +271,7 @@ public final class AppleTranslationService: @unchecked Sendable {
         sentencePairs: Bool,
         strategy: AppleTranslationAvailabilityStrategy = .automatic
     ) async throws -> ModelExecutionResult {
-        let resolvedSource = Self.resolveInstalledSource(text: text, source: source)
+        let resolvedSource = Self.resolveInstalledSource(text: text, source: source, target: target)
         if let result = try localChineseScriptResult(
             text: text, source: resolvedSource, target: target, sentencePairs: sentencePairs
         ) {
@@ -298,10 +300,14 @@ public final class AppleTranslationService: @unchecked Sendable {
         )
     }
 
-    private static func resolveInstalledSource(text: String, source: Locale.Language?) -> Locale.Language {
+    private static func resolveInstalledSource(
+        text: String,
+        source: Locale.Language?,
+        target: Locale.Language
+    ) -> Locale.Language {
         source
-            ?? SourceLanguageDetector.detectLocaleLanguage(of: text)
-            ?? SourceLanguageDetector.fallbackSourceLanguage()
+            ?? SourceLanguageDetector.detectLocaleLanguage(of: text, excludingTargetCode: target.minimalIdentifier)
+            ?? SourceLanguageDetector.fallbackSourceLanguage(excludingTarget: target)
     }
 
     private func localChineseScriptResult(
@@ -669,19 +675,29 @@ public enum AppleTranslationErrorFormatter {
     /// `TranslationError.notInstalled`; the text match is only a fallback for wrapped errors, and
     /// stays narrow so unrelated errors that merely mention a "device" are not misreported.
     public static func isLanguagePackMissing(_ error: Error) -> Bool {
-        if isNotInstalledError(error) { return true }
+        if isNotInstalledError(error) {
+            return true
+        }
         // Already diagnosed as a non-download failure (e.g. a transient `notInstalled` retry).
-        if case LocalProviderError.translationFailed = error { return false }
+        if case LocalProviderError.translationFailed = error {
+            return false
+        }
         return isLanguagePackMissing(error as NSError)
     }
 
     private static func isLanguagePackMissing(_ error: NSError) -> Bool {
         var messages: [String] = [error.localizedDescription]
-        if let reason = error.localizedFailureReason { messages.append(reason) }
-        if let suggestion = error.localizedRecoverySuggestion { messages.append(suggestion) }
+        if let reason = error.localizedFailureReason {
+            messages.append(reason)
+        }
+        if let suggestion = error.localizedRecoverySuggestion {
+            messages.append(suggestion)
+        }
         if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
             messages.append(underlying.localizedDescription)
-            if let reason = underlying.localizedFailureReason { messages.append(reason) }
+            if let reason = underlying.localizedFailureReason {
+                messages.append(reason)
+            }
         }
 
         let needles = [

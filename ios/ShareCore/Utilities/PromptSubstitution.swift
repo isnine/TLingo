@@ -57,6 +57,15 @@ public enum PromptSubstitution {
     ) -> String {
         var result = prompt
 
+        if sourceLanguage.isEmpty {
+            for placeholder in ["{{sourceLanguage}}", "{sourceLanguage}"] {
+                result = result
+                    .replacingOccurrences(of: " from \(placeholder) to ", with: " to ")
+                    .replacingOccurrences(of: "From \(placeholder) to ", with: "To ")
+                    .replacingOccurrences(of: " \(placeholder) ", with: " ")
+            }
+        }
+
         for placeholder in placeholders {
             let value = placeholder.replacement(text, targetLanguage, sourceLanguage)
             result = result.replacingOccurrences(of: "{{\(placeholder.name)}}", with: value)

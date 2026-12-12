@@ -155,13 +155,15 @@ extension HomeView {
 
     func flatResultHeader(for run: HomeViewModel.ModelRunViewState) -> some View {
         HStack(spacing: 8) {
-            Text(run.modelDisplayName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(colors.textPrimary)
-                .lineLimit(1)
+            HStack(spacing: 5) {
+                Text(run.modelDisplayName)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(colors.textPrimary)
+                    .lineLimit(1)
 
-            if run.evaluation?.isRecommended == true {
-                RecommendedResultBadge()
+                if let evaluation = run.evaluation, evaluation.isRecommended {
+                    RecommendedResultBadge(evaluation: evaluation, iconSize: 12)
+                }
             }
 
             switch run.status {
@@ -292,7 +294,7 @@ extension HomeView {
         #else
             let lineLimits = collapsedPreviewLineLimits(for: runs, previews: previews, viewportHeight: viewportHeight)
         #endif
-        return Button {
+        let expandComparison = {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                 isComparingResults = true
                 #if os(iOS)
@@ -301,65 +303,67 @@ extension HomeView {
                     }
                 #endif
             }
-        } label: {
-            let header = HStack(spacing: 4) {
-                Text("\(runs.count) more models")
-                if finishedCount < runs.count {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text(verbatim: "\(finishedCount)/\(runs.count)")
-                        .font(.system(size: 12).monospacedDigit())
-                        .contentTransition(.numericText(value: Double(finishedCount)))
-                        .animation(.default, value: finishedCount)
-                }
-                Spacer()
-                Text("Compare")
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(colors.textPrimary)
-            VStack(alignment: .leading, spacing: Self.collapsedResultsRowSpacing) {
-                #if os(iOS)
-                    header
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            guard usesAdaptivePhonePreviews else { return }
-                            updateMeasuredHeight(height, current: phoneCollapsedResultsHeaderHeight) {
-                                phoneCollapsedResultsHeaderHeight = $0
-                            }
-                        }
-                    if let previewHeight {
-                        let minimumRowHeight = UIFont.systemFont(ofSize: Self.collapsedPreviewFontSize)
-                            .lineHeight.rounded(.up) + Self.collapsedResultsRowSpacing
-                        let visibleRuns = Array(runs.prefix(Int(previewHeight / minimumRowHeight)))
-                        if !visibleRuns.isEmpty {
-                            PhoneCollapsedPreviewLayout(
-                                height: previewHeight - Self.collapsedResultsRowSpacing,
-                                spacing: Self.collapsedResultsRowSpacing
-                            ) {
-                                collapsedPreviewRows(visibleRuns, previews: previews, lineLimit: { _ in nil })
-                            }
-                        }
-                    } else {
-                        collapsedPreviewRows(runs, previews: previews, lineLimit: { _ in 1 })
-                    }
-                #else
-                    header
-                    collapsedPreviewRows(runs, previews: previews, lineLimit: { lineLimits[$0] ?? 1 })
-                #endif
-            }
-            .padding(.vertical, Self.collapsedResultsVerticalPadding)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
-                guard abs(size.width - collapsedResultsSize.width) > 0.5
-                    || abs(size.height - collapsedResultsSize.height) > 0.5
-                else { return }
-                collapsedResultsSize = size
-            }
-            // Outside the measurement so preview line limits see only the text columns.
-            .flatResultCard(colors: colors)
         }
-        .buttonStyle(.plain)
+        let header = HStack(spacing: 4) {
+            Text("\(runs.count) more models")
+            if finishedCount < runs.count {
+                ProgressView()
+                    .controlSize(.mini)
+                Text(verbatim: "\(finishedCount)/\(runs.count)")
+                    .font(.system(size: 12).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(finishedCount)))
+                    .animation(.default, value: finishedCount)
+            }
+            Spacer()
+            Text("Compare")
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(colors.textPrimary)
+        return VStack(alignment: .leading, spacing: Self.collapsedResultsRowSpacing) {
+            #if os(iOS)
+                header
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        guard usesAdaptivePhonePreviews else { return }
+                        updateMeasuredHeight(height, current: phoneCollapsedResultsHeaderHeight) {
+                            phoneCollapsedResultsHeaderHeight = $0
+                        }
+                    }
+                if let previewHeight {
+                    let minimumRowHeight = UIFont.systemFont(ofSize: Self.collapsedPreviewFontSize)
+                        .lineHeight.rounded(.up) + Self.collapsedResultsRowSpacing
+                    let visibleRuns = Array(runs.prefix(Int(previewHeight / minimumRowHeight)))
+                    if !visibleRuns.isEmpty {
+                        PhoneCollapsedPreviewLayout(
+                            height: previewHeight - Self.collapsedResultsRowSpacing,
+                            spacing: Self.collapsedResultsRowSpacing
+                        ) {
+                            collapsedPreviewRows(visibleRuns, previews: previews, lineLimit: { _ in nil })
+                        }
+                    }
+                } else {
+                    collapsedPreviewRows(runs, previews: previews, lineLimit: { _ in 1 })
+                }
+            #else
+                header
+                collapsedPreviewRows(runs, previews: previews, lineLimit: { lineLimits[$0] ?? 1 })
+            #endif
+        }
+        .padding(.vertical, Self.collapsedResultsVerticalPadding)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            guard abs(size.width - collapsedResultsSize.width) > 0.5
+                || abs(size.height - collapsedResultsSize.height) > 0.5
+            else { return }
+            collapsedResultsSize = size
+        }
+        // Outside the measurement so preview line limits see only the text columns.
+        .flatResultCard(colors: colors)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: expandComparison)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text("Compare"), expandComparison)
         .accessibilityIdentifier("home_compare_results_button")
     }
 
@@ -376,12 +380,8 @@ extension HomeView {
                         .font(.system(size: Self.collapsedPreviewLabelFontSize, weight: .medium))
                         .foregroundStyle(colors.textPrimary)
                         .lineLimit(1)
-                    if run.evaluation?.isRecommended == true {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(colors.accent)
-                            .accessibilityLabel(Text("Best"))
-                            .accessibilityIdentifier("home_recommended_badge")
+                    if let evaluation = run.evaluation, evaluation.isRecommended {
+                        RecommendedResultBadge(evaluation: evaluation, iconSize: 11)
                     }
                 }
                 .frame(width: labelWidth, alignment: .leading)
@@ -419,7 +419,7 @@ extension HomeView {
     }
 
     func resultOptionsFooter(showsResultOrder: Bool) -> some View {
-        HStack {
+        HStack(spacing: 6) {
             Spacer()
             Menu {
                 resultOptionsMenuContent(showsResultOrder: showsResultOrder)
@@ -447,6 +447,10 @@ extension HomeView {
             #if os(macOS)
                 .accessibilityValue(effectiveModelResultOrder.title)
             #endif
+
+            if showsResultOrder, effectiveModelResultOrder == .bestResultFirst {
+                BestResultInfoButton()
+            }
         }
         .padding(.top, 4)
     }
@@ -545,7 +549,7 @@ extension HomeView {
         #endif
         let widest = runs.map {
             ($0.modelDisplayName as NSString).size(withAttributes: [.font: font]).width
-                + ($0.evaluation?.isRecommended == true ? 15 : 0)
+                + ($0.evaluation?.isRecommended == true ? 17 : 0)
         }.max() ?? 0
         let range = Self.collapsedPreviewLabelWidthRange
         return min(max(range.lowerBound, widest.rounded(.up)), range.upperBound)
@@ -898,12 +902,14 @@ extension HomeView {
                         .foregroundStyle(colors.textSecondary)
                 }
 
-                Text(run.modelDisplayName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(colors.textSecondary)
+                HStack(spacing: 4) {
+                    Text(run.modelDisplayName)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(colors.textSecondary)
 
-                if run.evaluation?.isRecommended == true {
-                    RecommendedResultBadge()
+                    if let evaluation = run.evaluation, evaluation.isRecommended {
+                        RecommendedResultBadge(evaluation: evaluation, iconSize: 11)
+                    }
                 }
 
                 providerInfoButton(runID: run.id)
@@ -1275,6 +1281,52 @@ struct CollapsedStreamingPreviewText: View {
 
     var body: some View {
         Text(preview.text.isEmpty ? fallback : preview.text)
+    }
+}
+
+private struct BestResultInfoButton: View {
+    @ThemeColors private var colors: AppColorPalette
+    @State private var isPresented = false
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 13))
+                .foregroundStyle(colors.textSecondary)
+                .padding(6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(-6)
+        .accessibilityLabel("About Best Result First")
+        .accessibilityIdentifier("home_best_result_info_button")
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.thumbsup.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.accent)
+                        .accessibilityHidden(true)
+                    Text("Best Result First")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                }
+                Text(
+                    "Once two or more translations arrive, AI compares them and moves the best one to the top, updating as more results finish."
+                )
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(width: 260, alignment: .leading)
+            .padding(TLingoSpacing.md)
+            .presentationCompactAdaptation(.popover)
+        }
+        #if os(macOS)
+        .help("About Best Result First")
+        #endif
     }
 }
 
