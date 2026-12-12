@@ -109,12 +109,12 @@ struct RealtimeHistoryDetailContent: View {
                     #endif
                     #if os(macOS) && arch(arm64)
                         mossUpgradeBanner
+                        #if canImport(FluidAudio)
+                            cohereProgressBanner
+                        #endif
                     #endif
                     #if os(iOS) && arch(arm64)
-                        speakerBanner
-                    #endif
-                    #if arch(arm64) && canImport(FluidAudio)
-                        cohereUpgradeBanner
+                        postProcessingBar
                     #endif
                     captionContent
                 }
@@ -268,15 +268,15 @@ struct RealtimeHistoryDetailContent: View {
                 text: currentSession.displayTitle(fallback: record.sourceText),
                 font: .system(size: 22, weight: .bold),
                 foregroundColor: colors.textPrimary,
-                lineLimit: 1
+                lineLimit: 2
             )
 
-            HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Text(currentSession.metaLine)
                     .font(.system(size: 12))
                     .foregroundStyle(colors.textSecondary)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 if !displayTracks.isEmpty {
                     versionMenu
@@ -306,9 +306,9 @@ struct RealtimeHistoryDetailContent: View {
             }
 
             #if os(iOS) && arch(arm64)
-                if hasPlayableAudioForVisibleSource, hasSeparatedSpeakers != hasIdentifiedSpeakers {
-                    Section("Identify Speakers") {
-                        speakerMethods
+                if hasPlayableAudioForVisibleSource, hasAvailablePostProcessingMethods {
+                    Section("Improve") {
+                        versionPostProcessingMethods
                     }
                     .disabled(isAnyReconstructionActive)
                 }
@@ -340,15 +340,24 @@ struct RealtimeHistoryDetailContent: View {
                 }
             }
         } label: {
-            Label(
-                trackDisplayMode == .compare ? "Compare Versions" : selectedVersionTitle,
-                systemImage: "doc.text"
-            )
+            HStack(spacing: 4) {
+                Image(systemName: selectedVersionIcon)
+                Text(trackDisplayMode == .compare ? String(localized: "Compare Versions") : selectedVersionTitle)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .opacity(0.65)
+            }
             .font(.system(size: 12, weight: .semibold))
-            .padding(.horizontal, 9)
-            .frame(height: 26)
-            .background(colors.chipSecondaryBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            #if os(iOS)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(colors.chipSecondaryBackground, in: .capsule)
+            #else
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(colors.chipSecondaryBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            #endif
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -540,55 +549,26 @@ struct RealtimeHistoryDetailContent: View {
             return RecognitionModelDescriptor.cohereTranscribe2Nano.supports(sourceLanguage: sourceLanguage)
         }
 
-        @ViewBuilder
-        private var cohereUpgradeBanner: some View {
-            if let cohereProgress {
-                HStack(spacing: 6) {
-                    cohereProgressView(cohereProgress)
-                    Text(cohereProgressTitle(cohereProgress))
-                        .font(.system(size: 12))
-                        .foregroundStyle(colors.textSecondary)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 9)
-                .frame(height: 26)
-                .background(colors.chipSecondaryBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .help(cohereProgressTitle(cohereProgress))
-                .accessibilityLabel(cohereProgressTitle(cohereProgress))
-            } else {
-                #if os(iOS)
-                    if !hasBuiltCohereCaptions, hasPlayableAudioForVisibleSource, isCohereLanguageSupported {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Improve with Cohere 2 Nano")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(colors.textPrimary)
-                                Text("Re-transcribe locally with higher multilingual accuracy.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(colors.textSecondary)
-                            }
-
-                            Spacer(minLength: 16)
-
-                            Button(action: requestCohereReconstruction) {
-                                Label("Improve", systemImage: "text.magnifyingglass")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .padding(.horizontal, 10)
-                                    .frame(height: 28)
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Color.white)
-                            .background(colors.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        }
-                        .padding(12)
-                        .background(colors.chipSecondaryBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        #if os(macOS)
+            @ViewBuilder
+            private var cohereProgressBanner: some View {
+                if let cohereProgress {
+                    HStack(spacing: 6) {
+                        cohereProgressView(cohereProgress)
+                        Text(cohereProgressTitle(cohereProgress))
+                            .font(.system(size: 12))
+                            .foregroundStyle(colors.textSecondary)
+                            .lineLimit(1)
                     }
-                #endif
+                    .padding(.horizontal, 9)
+                    .frame(height: 26)
+                    .background(colors.chipSecondaryBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .help(cohereProgressTitle(cohereProgress))
+                    .accessibilityLabel(cohereProgressTitle(cohereProgress))
+                }
             }
-        }
+        #endif
 
         @ViewBuilder
         private func cohereProgressView(_ progress: RealtimeHistoryCohereProgress) -> some View {
@@ -686,44 +666,128 @@ struct RealtimeHistoryDetailContent: View {
             }
         }
 
-        @ViewBuilder
-        private var speakerBanner: some View {
-            if let speakerProgress {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(speakerProgressTitle(speakerProgress))
-                        .font(.system(size: 13))
-                        .foregroundStyle(colors.textSecondary)
-                }
-            } else if hasPlayableAudioForVisibleSource, !hasSeparatedSpeakers, !hasIdentifiedSpeakers {
-                Menu {
-                    speakerMethods
-                } label: {
-                    Label("Identify Speakers", systemImage: "person.2.wave.2")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .tint(colors.accent)
-                .disabled(isAnyReconstructionActive)
-            }
+        private var hasAnyPostProcessing: Bool {
+            #if canImport(FluidAudio)
+                hasSeparatedSpeakers || hasIdentifiedSpeakers || hasBuiltCohereCaptions
+            #else
+                hasSeparatedSpeakers || hasIdentifiedSpeakers
+            #endif
+        }
+
+        private var hasAvailablePostProcessingMethods: Bool {
+            #if canImport(FluidAudio)
+                !hasSeparatedSpeakers || !hasIdentifiedSpeakers || isCohereLanguageSupported
+            #else
+                !hasSeparatedSpeakers || !hasIdentifiedSpeakers
+            #endif
         }
 
         @ViewBuilder
-        private var speakerMethods: some View {
-            if !hasSeparatedSpeakers {
-                Button("On-Device Model", systemImage: "iphone", action: separateSpeakers)
-            }
-            if !hasIdentifiedSpeakers {
-                Button("Gemini", systemImage: "cloud") {
-                    if storeManager.isPremium {
-                        identifySpeakers()
-                    } else {
-                        isSpeakerPaywallPresented = true
+        private var postProcessingBar: some View {
+            #if canImport(FluidAudio)
+                if let cohereProgress {
+                    postProcessingStatusRow(title: cohereProgressTitle(cohereProgress)) {
+                        cohereProgressView(cohereProgress)
+                    }
+                } else if let speakerProgress {
+                    postProcessingStatusRow(title: speakerProgressTitle(speakerProgress)) {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                } else if hasPlayableAudioForVisibleSource, !hasAnyPostProcessing {
+                    postProcessingMenuButton
+                }
+            #else
+                if let speakerProgress {
+                    postProcessingStatusRow(title: speakerProgressTitle(speakerProgress)) {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                } else if hasPlayableAudioForVisibleSource, !hasAnyPostProcessing {
+                    postProcessingMenuButton
+                }
+            #endif
+        }
+
+        private var postProcessingMenuButton: some View {
+            Menu {
+                Section("On This Device") {
+                    if !hasSeparatedSpeakers {
+                        Button("Identify Speakers", systemImage: "person.2.wave.2", action: separateSpeakers)
+                    }
+                    #if canImport(FluidAudio)
+                        if isCohereLanguageSupported {
+                            Button("Cohere 2 Nano", systemImage: "waveform", action: requestCohereReconstruction)
+                        }
+                    #endif
+                }
+                if !hasIdentifiedSpeakers {
+                    Section("Cloud") {
+                        geminiPostProcessingButton
                     }
                 }
+            } label: {
+                Label("Improve", systemImage: "sparkles")
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 22)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.regular)
+            .tint(colors.accent)
+            .disabled(isAnyReconstructionActive)
+        }
+
+        private func postProcessingStatusRow<Indicator: View>(
+            title: String,
+            @ViewBuilder indicator: () -> Indicator
+        ) -> some View {
+            HStack(spacing: 8) {
+                indicator()
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(colors.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 38)
+            .background(colors.chipSecondaryBackground, in: .capsule)
+            .accessibilityLabel(title)
+        }
+
+        @ViewBuilder
+        private var versionPostProcessingMethods: some View {
+            if !hasSeparatedSpeakers {
+                Button("Identify Speakers", systemImage: "person.2.wave.2", action: separateSpeakers)
+            }
+            #if canImport(FluidAudio)
+                if isCohereLanguageSupported {
+                    Button(action: requestCohereReconstruction) {
+                        Label(
+                            hasBuiltCohereCaptions ? "Rebuild with Cohere 2 Nano" : "Cohere 2 Nano",
+                            systemImage: "waveform"
+                        )
+                    }
+                }
+            #endif
+            if !hasIdentifiedSpeakers {
+                geminiPostProcessingButton
+            }
+        }
+
+        private var geminiPostProcessingButton: some View {
+            Button {
+                if storeManager.isPremium {
+                    identifySpeakers()
+                } else {
+                    isSpeakerPaywallPresented = true
+                }
+            } label: {
+                Label("Gemini", systemImage: "crown.fill")
             }
         }
 
@@ -1266,6 +1330,13 @@ struct RealtimeHistoryDetailContent: View {
 
     private var selectedVersionTitle: String {
         selectedTrack.map(versionTitle(for:)) ?? String(localized: "Transcript")
+    }
+
+    private var selectedVersionIcon: String {
+        if trackDisplayMode == .compare {
+            return "rectangle.split.2x1"
+        }
+        return selectedTrack.map(versionIcon(for:)) ?? "doc.text"
     }
 
     private func versionTitle(for track: RealtimeHistoryTrack) -> String {
