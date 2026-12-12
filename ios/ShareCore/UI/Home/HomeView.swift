@@ -248,17 +248,6 @@ public struct HomeView: View {
         #endif
     }
 
-    /// Whether to show the "…" Manage Actions button at the end of the action chips.
-    /// On macOS the sidebar no longer exposes an Actions tab, so Home is the entry
-    /// point (mirroring iPhone). On iOS it follows the simplified text layout.
-    var showsManageActionsButton: Bool {
-        #if os(macOS)
-            return true
-        #else
-            return usesSimplifiedTextLayout && !usesPhoneComposerChrome
-        #endif
-    }
-
     let context: AppTranslationContext?
     let onHistoryTap: (() -> Void)?
     let onManageActionsTap: (() -> Void)?

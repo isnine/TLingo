@@ -251,19 +251,25 @@ extension View {
 struct HomeRecentRecord: Identifiable, Equatable {
     let id: UUID
     let sourceText: String
+    let sourcePreview: String
     let resultText: String?
 
     init(_ record: TranslationRecord) {
         id = record.id
         sourceText = record.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Results are Markdown; the preview shows the first line as plain text.
-        resultText = record.modelResults.first?.resultText
-            .split(separator: "\n", omittingEmptySubsequences: true)
-            .first
-            .map { line in
-                let plain = (try? AttributedString(markdown: String(line))).map { String($0.characters) }
-                return (plain ?? String(line)).trimmingCharacters(in: .whitespacesAndNewlines)
+        sourcePreview = Self.singleLine(sourceText)
+        // Results are Markdown; the preview joins the lines as plain text.
+        resultText = record.modelResults.first.map { result in
+            let lines = result.resultText.split(whereSeparator: \.isNewline).prefix(8).map { line in
+                (try? AttributedString(markdown: String(line))).map { String($0.characters) } ?? String(line)
             }
+            return Self.singleLine(lines.joined(separator: " "))
+        }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// One-line previews would show only the first line, so whitespace runs collapse to single spaces.
+    private static func singleLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 

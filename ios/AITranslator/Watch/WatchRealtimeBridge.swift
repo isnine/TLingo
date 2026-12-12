@@ -13,8 +13,9 @@
         static let shared = WatchRealtimeBridge()
 
         /// Chunks held for an earlier one that has not arrived before its gap is filled with silence.
-        private static let reorderLimit = 30
-        private static let maximumSilentChunks = 10
+        private static let reorderLimit = 60
+        private static let maximumSilentChunks = 20
+        private static let captionPushInterval = 150
         private static let runningTimeout: TimeInterval = 60
         private static let pausedTimeout: TimeInterval = 600
 
@@ -31,6 +32,9 @@
         private var lastRequestAt = Date()
         private var watchdog: Task<Void, Never>?
         private var runningObserver: AnyCancellable?
+        private var captionObserver: AnyCancellable?
+        private var revision = 0
+        private var knownPairCount = 0
         private var statusTask: Task<Void, Never>?
 
         func activate() {
@@ -42,6 +46,7 @@
         private func handle(_ request: WatchRealtimeRequest) -> WatchRealtimeReply {
             if request.sessionID != nil, request.sessionID == sessionID {
                 lastRequestAt = Date()
+                knownPairCount = request.knownPairCount
             }
             switch request.kind {
             case .status:
@@ -131,7 +136,9 @@
             reportsStoreFailure = true
             nextSequence = 0
             pendingAudio = [:]
+            knownPairCount = 0
             observeSessionEnd()
+            observeCaptions()
             keepAlive.setActive(true)
             startWatchdog()
             logger.info("watch session start")
@@ -176,9 +183,35 @@
                 }
         }
 
+        /// Sends new captions right away instead of with the reply to the next audio message.
+        private func observeCaptions() {
+            captionObserver = Publishers.Merge4(
+                store.$sentencePairs.map { _ in },
+                store.$pendingSourceText.map { _ in },
+                store.$pendingTranslatedText.map { _ in },
+                store.$captionLines.map { _ in }
+            )
+            .throttle(for: .milliseconds(Self.captionPushInterval), scheduler: RunLoop.main, latest: true)
+            // @Published emits before the new value is stored.
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                self?.pushCaptions()
+            }
+        }
+
+        private func pushCaptions() {
+            guard sessionID != nil, store.isRunning, !isStartingSession, WCSession.default.isReachable,
+                  let data = try? reply(knownPairCount: knownPairCount).encoded()
+            else { return }
+            WCSession.default.sendMessageData(data, replyHandler: nil) { error in
+                logger.debug("caption push failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+
         private func finishSession() {
             logger.info("watch session end")
             runningObserver = nil
+            captionObserver = nil
             watchdog?.cancel()
             sessionID = nil
             pendingAudio = [:]
@@ -254,6 +287,8 @@
 
         private func reply(knownPairCount: Int) -> WatchRealtimeReply {
             var reply = WatchRealtimeReply()
+            revision += 1
+            reply.revision = revision
             reply.sessionID = sessionID
             reply.sourceLanguage = preferences.realtimeSourceLanguage.primaryLabel
             reply.targetLanguage = preferences.realtimeTargetLanguage.nativeName

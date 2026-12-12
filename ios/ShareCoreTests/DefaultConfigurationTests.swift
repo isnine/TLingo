@@ -135,17 +135,42 @@ struct DefaultConfigurationTests {
         #expect(imported.actions[0].prompt == "Use my custom translation prompt")
     }
 
-    @Test("Action identity survives configuration round-trip")
+    @Test("Action identity is derived from its name across round-trips")
     func actionIdentitySurvivesRoundTrip() throws {
         let action = ActionConfig(name: "Custom", prompt: "Prompt")
-        let config = AppConfiguration(actions: [.from(action)])
+        let config = AppConfiguration(actionBar: ["Custom"], actions: [.from(action)])
 
         let data = try JSONEncoder().encode(config)
         let decoded = try JSONDecoder().decode(AppConfiguration.self, from: data)
         let entry = try #require(decoded.actions.first)
         let restored = entry.toActionConfig()
 
-        #expect(restored.id == action.id)
+        #expect(restored.id == ActionConfig.customActionID(forName: "Custom"))
+        #expect(decoded.actionBar == ["Custom"])
+    }
+
+    @MainActor
+    @Test("Legacy duplicate names are suffixed and the action bar keeps known names")
+    func legacyDuplicateNamesAreMigrated() {
+        let store = AppConfigurationStore.makeSnapshotStore()
+
+        store.applyActionsDirectly(
+            [
+                ActionConfig(name: "Email", prompt: "First"),
+                ActionConfig(name: " email ", prompt: "Second"),
+                ActionConfig(name: "Translate", prompt: "Mine"),
+            ],
+            actionBar: ["Email", "Missing", "Translate"]
+        )
+
+        #expect(store.customActions.map(\.name) == ["Email", "email 2", "Translate 2"])
+        #expect(store.customActions.map(\.prompt) == ["First", "Second", "Mine"])
+        #expect(store.actionBarNames == ["Email", "Translate"])
+        #expect(store.barActions.map(\.name) == ["Email", "Translate"])
+        #expect(store.moreActions.map(\.name).contains("email 2"))
+        #expect(store.isActionNameAvailable("EMAIL", excluding: nil) == false)
+        #expect(store.isActionNameAvailable("Polish", excluding: nil) == false)
+        #expect(store.isActionNameAvailable("Formal Email", excluding: nil))
     }
 
     @MainActor
@@ -165,12 +190,12 @@ struct DefaultConfigurationTests {
         let data = try #require(ConfigurationService.shared.exportConfiguration(from: store, preferences: .shared))
         let configuration = try JSONDecoder().decode(AppConfiguration.self, from: data)
 
-        #expect(configuration.actions.map(\.name) == ["Translate", "Custom Rewrite"])
+        #expect(configuration.actions.map(\.name) == ["Translate 2", "Custom Rewrite"])
         #expect(configuration.actions[0].prompt == "User edited translate")
         #expect(configuration.actions[1].prompt == "Rewrite this")
-        #expect(store.customActions.map(\.id) == [collision.id, customAction.id])
+        #expect(store.customActions.map(\.id) == ["custom:Translate 2", "custom:Custom Rewrite"])
         #expect(store.isBuiltInAction(builtIn))
-        #expect(store.isBuiltInAction(collision) == false)
+        #expect(store.isBuiltInAction(store.customActions[0]) == false)
     }
 
     private func expectPrompt(

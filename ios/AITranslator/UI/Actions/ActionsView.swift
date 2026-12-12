@@ -10,22 +10,24 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ActionsView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var configurationStore: AppConfigurationStore
     @ObservedObject private var preferences = AppPreferences.shared
     private let embedsInNavigationStack: Bool
+    private let onDone: (() -> Void)?
 
-    init(configurationStore: AppConfigurationStore = .shared, embedsInNavigationStack: Bool = true) {
+    init(
+        configurationStore: AppConfigurationStore = .shared,
+        embedsInNavigationStack: Bool = true,
+        onDone: (() -> Void)? = nil
+    ) {
         self.configurationStore = configurationStore
         self.embedsInNavigationStack = embedsInNavigationStack
+        self.onDone = onDone
     }
 
     @State private var navigationPath = NavigationPath()
     @State private var isEditing = false
     @State private var isAddingNewAction = false
-    @State private var isVoiceRecording = false
-    @State private var voiceTranscript: String?
-    @State private var aiGeneratedAction: ActionConfig?
 
     // Validation error state
     @State private var showValidationError = false
@@ -45,33 +47,6 @@ struct ActionsView: View {
     var body: some View {
         navigationContainer
             .tint(colors.accent)
-            .sheet(isPresented: $isVoiceRecording) {
-                if let transcript = voiceTranscript {
-                    VoiceIntentConfirmationView(
-                        transcript: transcript,
-                        onActionSelected: { config in
-                            aiGeneratedAction = config
-                            voiceTranscript = nil
-                            isVoiceRecording = false
-                        },
-                        onCancel: {
-                            voiceTranscript = nil
-                            isVoiceRecording = false
-                        }
-                    )
-                    .presentationDetents([.large])
-                } else {
-                    VoiceRecordingView(
-                        onComplete: { text in
-                            voiceTranscript = text
-                        },
-                        onCancel: {
-                            isVoiceRecording = false
-                        }
-                    )
-                    .presentationDetents([.medium, .large])
-                }
-            }
             .alert("Validation Failed", isPresented: $showValidationError) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -143,31 +118,44 @@ struct ActionsView: View {
         if embedsInNavigationStack {
             NavigationStack(path: $navigationPath) {
                 content
-                #if os(iOS)
-                    .toolbar(.hidden, for: .navigationBar)
-                #endif
             }
         } else {
             content
-            #if os(iOS)
-                .toolbar(.visible, for: .navigationBar)
-            #endif
         }
     }
 
     private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                headerSection
-                if !preferences.voiceActionHintDismissed {
-                    voiceActionHintCard
+        List {
+            Section {
+                ForEach(configurationStore.barActions) { action in
+                    row(for: action, isInBar: true)
                 }
-                actionsSection
+                .onMove(perform: barMoveHandler)
+            } header: {
+                Text("Action Bar")
+            } footer: {
+                if isEditing {
+                    Text("The first action is the default")
+                }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 28)
+
+            if !configurationStore.moreActions.isEmpty {
+                Section("More") {
+                    ForEach(configurationStore.moreActions) { action in
+                        row(for: action, isInBar: false)
+                    }
+                }
+            }
         }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        .environment(\.editMode, Binding<EditMode>.constant(isEditing ? .active : .inactive))
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .scrollContentBackground(.hidden)
         .background(colors.background.ignoresSafeArea())
+        .navigationTitle("Actions")
+        .toolbar { toolbarContent }
         .navigationDestination(for: ActionConfig.self) { action in
             ActionDetailView(
                 action: action,
@@ -181,163 +169,84 @@ struct ActionsView: View {
                 configurationStore: configurationStore
             )
         }
-        .navigationDestination(item: $aiGeneratedAction) { config in
-            ActionDetailView(
-                action: config,
-                configurationStore: configurationStore,
-                isAIGenerated: true
-            )
+    }
+
+    private var barMoveHandler: ((IndexSet, Int) -> Void)? {
+        isEditing ? { moveBarActions(from: $0, to: $1) } : nil
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        #if os(iOS)
+            ToolbarItem(placement: .topBarLeading) {
+                editButton
+            }
+        #else
+            if let onDone {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done", action: onDone)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                editButton
+            }
+        #endif
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                isAddingNewAction = true
+            } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("actions_add_button")
         }
-    }
-
-    // MARK: - Actions Section
-
-    private var actionsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Section header
-            HStack(spacing: 8) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(colors.textSecondary)
-                Text("ACTIONS")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(colors.textSecondary)
-
-                Spacer()
-
-                if !configurationStore.customActions.isEmpty {
-                    Button {
-                        withAnimation {
-                            isEditing.toggle()
-                        }
-                    } label: {
-                        Text(isEditing ? String(localized: "Done") : String(localized: "Reorder"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(colors.accent)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .tlingoGlassCapsule(
-                                tint: colors.accent.opacity(isEditing ? 0.16 : 0.08),
-                                interactive: true
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Button {
-                    isVoiceRecording = true
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(width: 30, height: 30)
-                        .tlingoGlassCircle(
-                            tint: colors.accent.opacity(0.18),
-                            interactive: true
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Voice")
-
-                Button {
-                    isAddingNewAction = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(width: 30, height: 30)
-                        .tlingoGlassCircle(.control, interactive: true)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Add")
-            }
-            .padding(.leading, 4)
-
-            if configurationStore.actions.isEmpty {
-                emptyStateView
-            } else {
-                // Actions list in card
-                VStack(spacing: 0) {
-                    ForEach(Array(configurationStore.actions.enumerated()), id: \.element.id) { index, action in
-                        let isBuiltIn = configurationStore.isBuiltInAction(action)
-                        Group {
-                            if isBuiltIn {
-                                NavigationLink(value: action) {
-                                    ActionRowView(
-                                        action: action,
-                                        modelInfo: modelInfo(for: action),
-                                        showDragHandle: false,
-                                        colors: colors
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            } else {
-                                NavigationLink(value: action) {
-                                    ActionRowView(
-                                        action: action,
-                                        modelInfo: modelInfo(for: action),
-                                        showDragHandle: isEditing,
-                                        colors: colors
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .draggable(action.id) {
-                                    ActionRowView(
-                                        action: action,
-                                        modelInfo: modelInfo(for: action),
-                                        showDragHandle: false,
-                                        colors: colors
-                                    )
-                                    .frame(width: 300)
-                                    .padding(16)
-                                    .background(colors.cardBackground)
-                                    .clipShape(.rect(cornerRadius: TLingoRadius.medium, style: .continuous))
-                                    .opacity(0.9)
-                                }
-                                .dropDestination(for: String.self) { items, _ in
-                                    guard let draggedID = items.first else { return false }
-                                    reorderAction(from: draggedID, to: action.id)
-                                    return true
-                                }
-                            }
-                        }
-
-                        if index < configurationStore.actions.count - 1 {
-                            Divider()
-                                .padding(.leading, isEditing ? 56 : 20)
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-                .background(actionsCardBackground)
-            }
-        }
-    }
-
-    private var actionsCardBackground: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(colors.divider, lineWidth: 1)
-            )
-    }
-
-    private var headerSection: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Actions")
-                    .font(.system(size: 32, weight: .bold))
-                    .foregroundStyle(colors.textPrimary)
-                Text("Configure your translation actions")
-                    .font(.system(size: 16))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            Spacer()
-
+        ToolbarItem(placement: .primaryAction) {
             configMenu
         }
+    }
+
+    private var editButton: some View {
+        Button(isEditing ? String(localized: "Done") : String(localized: "Edit")) {
+            withAnimation {
+                isEditing.toggle()
+            }
+        }
+        .fontWeight(isEditing ? .semibold : .regular)
+        .accessibilityIdentifier("actions_edit_button")
+    }
+
+    @ViewBuilder
+    private func row(for action: ActionConfig, isInBar: Bool) -> some View {
+        let rowContent = ActionRowView(
+            action: action,
+            isBuiltIn: configurationStore.isBuiltInAction(action),
+            modelCount: preferences.enabledModelIDs.count,
+            colors: colors
+        )
+        Group {
+            if isEditing {
+                HStack(spacing: 12) {
+                    Button {
+                        setInActionBar(action, !isInBar)
+                    } label: {
+                        Image(systemName: isInBar ? "minus.circle.fill" : "plus.circle.fill")
+                            .font(.system(size: 20))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, isInBar ? Color.red : Color.green)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isInBar && configurationStore.barActions.count == 1)
+                    .accessibilityLabel(isInBar ? "Remove from Action Bar" : "Add to Action Bar")
+
+                    rowContent
+                }
+            } else {
+                NavigationLink(value: action) {
+                    rowContent
+                }
+            }
+        }
+        .listRowBackground(colors.cardBackground)
     }
 
     private var configMenu: some View {
@@ -363,94 +272,8 @@ struct ActionsView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 22, weight: .regular))
-                .foregroundStyle(colors.textSecondary)
-                .frame(width: 34, height: 34)
-                .tlingoGlassCircle(.control, interactive: true)
         }
-        .padding(.top, 6)
-    }
-
-    private var voiceActionHintCard: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "mic.badge.plus")
-                .foregroundStyle(colors.accent)
-                .font(.system(size: 18))
-
-            Text("Try creating actions with your voice — just describe what you need!", comment: "Voice action hint")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(colors.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
-
-            Button {
-                preferences.setVoiceActionHintDismissed(true)
-                isVoiceRecording = true
-            } label: {
-                Text("Try It", comment: "Voice action hint CTA")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(colors.chipPrimaryText)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .tlingoGlassCapsule(.prominent, interactive: true)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                preferences.setVoiceActionHintDismissed(true)
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(colors.textSecondary)
-                    .frame(width: 24, height: 24)
-                    .tlingoGlassCircle(.control, interactive: true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
-        }
-        .padding(14)
-        .tlingoGlassSurface(.control, cornerRadius: TLingoRadius.medium)
-    }
-
-    private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "bolt.slash")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(colors.textSecondary.opacity(0.4))
-
-            VStack(spacing: 6) {
-                Text("No Actions Yet")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(colors.textPrimary)
-
-                Text("Tap + to create your first action")
-                    .font(.system(size: 14))
-                    .foregroundStyle(colors.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
-        .background(emptyStateCardBackground)
-    }
-
-    private var emptyStateCardBackground: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(colors.cardBackground)
-    }
-
-    struct ModelInfo {
-        let modelCount: Int
-        let modelNames: [String]
-    }
-
-    private func modelInfo(for _: ActionConfig) -> ModelInfo {
-        let enabledModelIDs = AppPreferences.shared.enabledModelIDs
-        return ModelInfo(
-            modelCount: enabledModelIDs.count,
-            modelNames: Array(enabledModelIDs)
-        )
+        .accessibilityLabel("More")
     }
 
     // MARK: - Configuration Import/Export
@@ -469,9 +292,10 @@ struct ActionsView: View {
         isExporting = true
         // Convert to Sendable entries on main thread (lightweight)
         let entries = configurationStore.customActions.map { AppConfiguration.ActionEntry.from($0) }
+        let actionBar = configurationStore.actionBarNames
         // Heavy JSON encoding runs off main thread
         Task.detached {
-            let appConfig = AppConfiguration(actions: entries)
+            let appConfig = AppConfiguration(actionBar: actionBar, actions: entries)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             guard let data = try? encoder.encode(appConfig) else {
@@ -555,10 +379,11 @@ struct ActionsView: View {
         isExporting = true
         // Convert to Sendable entries on main thread (lightweight)
         let entries = configurationStore.customActions.map { AppConfiguration.ActionEntry.from($0) }
+        let actionBar = configurationStore.actionBarNames
         let name = configurationStore.currentConfigurationName ?? "Configuration"
         // Heavy JSON encoding runs off main thread
         Task.detached {
-            let appConfig = AppConfiguration(actions: entries)
+            let appConfig = AppConfiguration(actionBar: actionBar, actions: entries)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             guard let data = try? encoder.encode(appConfig),
@@ -600,17 +425,26 @@ struct ActionsView: View {
         }
     }
 
-    private func reorderAction(from sourceID: ActionConfig.ID, to destinationID: ActionConfig.ID) {
-        guard sourceID != destinationID else { return }
-        var actions = configurationStore.customActions
-        guard let sourceIndex = actions.firstIndex(where: { $0.id == sourceID }),
-              let destinationIndex = actions.firstIndex(where: { $0.id == destinationID })
-        else {
-            return
+    private func setInActionBar(_ action: ActionConfig, _ isShown: Bool) {
+        var barActions = configurationStore.barActions
+        if isShown {
+            barActions.append(action)
+        } else {
+            barActions.removeAll { $0.id == action.id }
         }
-        let movedAction = actions.remove(at: sourceIndex)
-        actions.insert(movedAction, at: destinationIndex)
-        switch configurationStore.updateCustomActions(actions) {
+        withAnimation {
+            report(configurationStore.updateActionBar(barActions))
+        }
+    }
+
+    private func moveBarActions(from source: IndexSet, to destination: Int) {
+        var barActions = configurationStore.barActions
+        barActions.move(fromOffsets: source, toOffset: destination)
+        report(configurationStore.updateActionBar(barActions))
+    }
+
+    private func report(_ result: Result<ConfigurationValidationResult?, ConfigurationError>) {
+        switch result {
         case let .success(result) where result?.hasErrors == true:
             validationErrorMessage = result?.errors.map(\.message).joined(separator: "\n") ?? ""
             showValidationError = true
@@ -623,61 +457,67 @@ struct ActionsView: View {
     }
 }
 
+extension View {
+    /// Half sheet on iPhone, a sized window sheet on Mac.
+    func actionsSheetPresentation() -> some View {
+        #if os(iOS)
+            presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        #else
+            frame(minWidth: 480, idealWidth: 520, minHeight: 560, idealHeight: 640)
+        #endif
+    }
+}
+
 private extension ActionsView {
     struct ActionRowView: View {
         let action: ActionConfig
-        let modelInfo: ActionsView.ModelInfo
-        let showDragHandle: Bool
+        let isBuiltIn: Bool
+        let modelCount: Int
         let colors: AppColorPalette
 
         var body: some View {
             HStack(spacing: 12) {
-                if showDragHandle {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(colors.textSecondary.opacity(0.6))
-                        .frame(width: 24)
-                }
-
-                Image(systemName: action.outputType.systemImageName)
-                    .font(.system(size: 16, weight: .medium))
+                Image(systemName: action.symbolName)
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(colors.accent)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 30, height: 30)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(colors.accent.opacity(0.12))
                     )
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(action.displayName)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(colors.textPrimary)
+                        .lineLimit(1)
 
                     HStack(spacing: 6) {
-                        Text(action.prompt)
-                            .lineLimit(1)
-                        if modelInfo.modelCount > 0 {
-                            Text("·")
+                        Text(isBuiltIn ? String(localized: "Built-in") : String(localized: "Custom"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(isBuiltIn ? colors.textSecondary : colors.accent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(isBuiltIn ? colors.textSecondary.opacity(0.12) : colors.accent.opacity(0.12))
+                            )
+                        if modelCount > 0 {
                             Text(
                                 String(
                                     format: NSLocalizedString("%lld models", comment: "Number of models"),
-                                    Int64(modelInfo.modelCount)
+                                    Int64(modelCount)
                                 )
                             )
+                            .font(.system(size: 13))
+                            .foregroundStyle(colors.textSecondary)
                         }
                     }
-                    .font(.system(size: 13))
-                    .foregroundStyle(colors.textSecondary)
                 }
 
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(colors.textSecondary.opacity(0.5))
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }

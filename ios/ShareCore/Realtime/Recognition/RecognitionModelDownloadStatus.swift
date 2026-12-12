@@ -33,6 +33,14 @@ public struct RecognitionModelDownloadStatus: Equatable, Sendable {
         }
     }
 
+    public var detailedPhaseDescription: String {
+        guard phase == .downloading, let source else { return phaseDescription }
+        return switch source {
+        case .apple: String(localized: "Downloading model from accelerated CDN")
+        case .huggingFace: String(localized: "Downloading model from Hugging Face")
+        }
+    }
+
     public var transferDescription: String {
         var parts: [String] = []
         if downloadedBytes > 0 || totalBytes != nil {

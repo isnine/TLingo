@@ -20,7 +20,9 @@ public struct ConfigurationValidator: Sendable {
 
     /// Validate an AppConfiguration and return all issues found
     public func validate(_ config: AppConfiguration) -> ConfigurationValidationResult {
-        ConfigurationValidationResult(issues: validateVersion(config.version) + validateActions(config.actions))
+        ConfigurationValidationResult(
+            issues: validateVersion(config.version) + validateActions(config.actions) + validateActionBar(config)
+        )
     }
 
     /// Validate in-memory configuration (actions only)
@@ -81,10 +83,17 @@ public struct ConfigurationValidator: Sendable {
         return issues + duplicateNameIssues(actions.map(\.name))
     }
 
-    /// One issue for every action whose name already appeared earlier in the list.
+    private func validateActionBar(_ config: AppConfiguration) -> [ConfigurationValidationIssue] {
+        let knownNames = Set(BuiltInActionCatalog.actions.map(\.name) + config.actions.map(\.name))
+        return (config.actionBar ?? []).filter { !knownNames.contains($0) }.map { .unknownActionBarName(actionName: $0) }
+    }
+
+    /// One issue for every action whose name already appeared earlier in the list, ignoring case.
     private func duplicateNameIssues(_ names: [String]) -> [ConfigurationValidationIssue] {
         var seenNames: Set<String> = []
-        return names.compactMap { seenNames.insert($0).inserted ? nil : .duplicateActionName(actionName: $0) }
+        return names.compactMap {
+            seenNames.insert(BuiltInActionCatalog.nameKey($0)).inserted ? nil : .duplicateActionName(actionName: $0)
+        }
     }
 }
 
@@ -133,6 +142,7 @@ public enum ConfigurationValidationIssue: Sendable, Equatable {
     case emptyActionPrompt(actionName: String)
     case invalidOutputType(actionName: String, outputType: String)
     case duplicateActionName(actionName: String)
+    case unknownActionBarName(actionName: String)
 
     /// Severity level of the issue
     public var severity: ValidationSeverity {
@@ -146,7 +156,8 @@ public enum ConfigurationValidationIssue: Sendable, Equatable {
         // Warnings - allow saving but notify user
         case .emptyActionName,
              .emptyActionPrompt,
-             .duplicateActionName:
+             .duplicateActionName,
+             .unknownActionBarName:
             return .warning
         }
     }
@@ -166,6 +177,8 @@ public enum ConfigurationValidationIssue: Sendable, Equatable {
             return String(localized: "Action '\(actionName)' has invalid output type: '\(outputType)'")
         case let .duplicateActionName(actionName):
             return String(localized: "Duplicate action name: '\(actionName)'")
+        case let .unknownActionBarName(actionName):
+            return String(localized: "Action bar lists an unknown action: '\(actionName)'")
         }
     }
 }

@@ -28,6 +28,12 @@ private let placeholderRegex: NSRegularExpression = {
     }
 }()
 
+/// A token to insert at the caret; a new value is inserted once.
+struct PromptInsertion: Equatable {
+    let id = UUID()
+    let token: String
+}
+
 #if os(macOS)
     typealias PlatformFont = NSFont
     typealias PlatformColor = NSColor
@@ -50,7 +56,14 @@ private func applyHighlighting(
     storage.beginEditing()
     storage.setAttributes([.font: baseFont, .foregroundColor: textColor], range: fullRange)
     for match in placeholderRegex.matches(in: storage.string, range: fullRange) {
-        storage.addAttributes([.font: highlightFont, .foregroundColor: highlightColor], range: match.range)
+        storage.addAttributes(
+            [
+                .font: highlightFont,
+                .foregroundColor: highlightColor,
+                .backgroundColor: highlightColor.withAlphaComponent(0.12),
+            ],
+            range: match.range
+        )
     }
     storage.endEditing()
 }
@@ -62,6 +75,7 @@ private func applyHighlighting(
         var textColor: Color
         var highlightColor: Color
         var isEditable: Bool = true
+        var insertion: PromptInsertion?
 
         func makeCoordinator() -> Coordinator {
             Coordinator(parent: self)
@@ -97,10 +111,18 @@ private func applyHighlighting(
                 textView.string = text
                 context.coordinator.applyHighlight(textView)
             }
+            if let insertion, insertion != context.coordinator.handledInsertion {
+                context.coordinator.handledInsertion = insertion
+                DispatchQueue.main.async {
+                    textView.window?.makeFirstResponder(textView)
+                    textView.insertText(insertion.token, replacementRange: textView.selectedRange())
+                }
+            }
         }
 
         final class Coordinator: NSObject, NSTextViewDelegate {
             var parent: HighlightingPromptEditor
+            var handledInsertion: PromptInsertion?
 
             init(parent: HighlightingPromptEditor) {
                 self.parent = parent
@@ -139,6 +161,7 @@ private func applyHighlighting(
         var textColor: Color
         var highlightColor: Color
         var isEditable: Bool = true
+        var insertion: PromptInsertion?
 
         func makeCoordinator() -> Coordinator {
             Coordinator(parent: self)
@@ -167,15 +190,25 @@ private func applyHighlighting(
                 uiView.text = text
                 context.coordinator.applyHighlight(uiView)
             }
+            if let insertion, insertion != context.coordinator.handledInsertion {
+                context.coordinator.handledInsertion = insertion
+                DispatchQueue.main.async {
+                    uiView.becomeFirstResponder()
+                    uiView.insertText(insertion.token)
+                }
+            }
         }
 
         func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context _: Context) -> CGSize? {
             guard let width = proposal.width else { return nil }
-            return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            // Fill the offered height so taps anywhere in the editor's box focus it.
+            return CGSize(width: fitted.width, height: max(fitted.height, proposal.height ?? 0))
         }
 
         final class Coordinator: NSObject, UITextViewDelegate {
             var parent: HighlightingPromptEditor
+            var handledInsertion: PromptInsertion?
 
             init(parent: HighlightingPromptEditor) {
                 self.parent = parent

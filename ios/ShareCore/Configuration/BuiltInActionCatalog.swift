@@ -225,4 +225,14 @@ enum BuiltInActionCatalog {
     static func customActions(from actions: [ActionConfig]) -> [ActionConfig] {
         actions.filter { !isBuiltInAction($0) }
     }
+
+    /// Custom names may not match a built-in's slug, English name, or localized name.
+    static var reservedNameKeys: Set<String> {
+        let builtIns = actions + [sentenceTranslateAction]
+        return Set(builtIns.flatMap { [$0.id, $0.name, displayName(for: $0)] }.map(nameKey))
+    }
+
+    static func nameKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
 }

@@ -69,7 +69,7 @@ public struct ActionConfig: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    /// Built-in actions use a fixed slug; custom actions use a generated UUID string.
+    /// Built-in actions use a fixed slug; custom actions derive it from their unique name.
     public let id: String
     public var name: String
     public var prompt: String
@@ -133,6 +133,10 @@ public struct ActionConfig: Identifiable, Hashable, Codable, Sendable {
         }
         let userText = BuiltInActionCatalog.isBuiltInAction(self) ? "<source>\n\(text)\n</source>" : text
         return (processedPrompt, userText)
+    }
+
+    public static func customActionID(forName name: String) -> String {
+        "custom:\(name)"
     }
 
     /// Primary initializer

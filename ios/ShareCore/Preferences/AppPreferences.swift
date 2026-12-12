@@ -25,7 +25,6 @@ public final class AppPreferences: ObservableObject {
     @Published public private(set) var sourceLanguage: SourceLanguageOption
     @Published public private(set) var currentConfigName: String?
     @Published public private(set) var useICloudForConfig: Bool
-    @Published public private(set) var voiceActionHintDismissed: Bool
     @Published public private(set) var enabledModelIDs: Set<String>
     @Published public private(set) var modelResultOrder: ModelResultOrder
     @Published public private(set) var modelListOrder: ModelListOrder
@@ -109,7 +108,6 @@ public final class AppPreferences: ObservableObject {
         sourceLanguage = defaults.storedOption(SourceLanguageOption.storageKey, default: .auto)
         currentConfigName = defaults.string(forKey: StorageKeys.currentConfigName)
         useICloudForConfig = defaults.bool(forKey: StorageKeys.useICloudForConfig)
-        voiceActionHintDismissed = defaults.bool(forKey: StorageKeys.voiceActionHintDismissed)
         enabledModelIDs = AppPreferences.readEnabledModelIDs(from: defaults)
         modelResultOrder = AppPreferences.readModelResultOrder(from: defaults)
         modelListOrder = AppPreferences.readModelListOrder(from: defaults)
@@ -304,10 +302,6 @@ public final class AppPreferences: ObservableObject {
 
     public func setCurrentConfigName(_ name: String?) {
         setPreference(\.currentConfigName, to: name, key: StorageKeys.currentConfigName, encode: { $0 })
-    }
-
-    public func setVoiceActionHintDismissed(_ dismissed: Bool) {
-        setPreference(\.voiceActionHintDismissed, to: dismissed, key: StorageKeys.voiceActionHintDismissed)
     }
 
     public func setHasSeenIOSPaywallOnboarding(_ seen: Bool) {
@@ -723,7 +717,6 @@ public final class AppPreferences: ObservableObject {
         sync(\.hasCompletedDefaultTranslationTrial, d.bool(forKey: StorageKeys.hasCompletedDefaultTranslationTrial))
         sync(\.lastDefaultTranslationTrialAt, d.object(forKey: StorageKeys.lastDefaultTranslationTrialAt) as? Date)
         sync(\.accentTheme, d.storedOption(StorageKeys.accentTheme, default: .default))
-        sync(\.voiceActionHintDismissed, d.bool(forKey: StorageKeys.voiceActionHintDismissed))
         sync(\.appleTranslateInstalledLanguages, d.storedSet(StorageKeys.appleTranslateInstalledLanguages))
     }
 
@@ -871,7 +864,6 @@ private enum StorageKeys {
     static let defaultsToSentencePairs = "defaults_to_sentence_pairs"
     static let currentConfigName = "current_config_name"
     static let useICloudForConfig = "use_icloud_for_config"
-    static let voiceActionHintDismissed = "voice_action_hint_dismissed"
     /// Key for enabled model IDs (flat model architecture)
     static let enabledModels = "enabled_models"
     static let chatModelID = "chat_model_id"

@@ -693,7 +693,7 @@ extension HomeView {
                 .id(action.id)
             }
 
-            if let onManageActionsTap, showsManageActionsButton {
+            if let onManageActionsTap {
                 manageActionsButton(action: onManageActionsTap)
             }
         }

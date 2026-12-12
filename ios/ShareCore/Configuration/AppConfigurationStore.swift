@@ -38,6 +38,10 @@ public final class AppConfigurationStore: ObservableObject {
 
     @Published public private(set) var actions: [ActionConfig] = []
     @Published public private(set) var customActions: [ActionConfig] = []
+    /// Names saved as the configuration's `actionBar`; `nil` shows every action in the default order.
+    @Published public private(set) var actionBarNames: [String]?
+    /// Actions shown in the action bar, in order.
+    @Published public private(set) var barActions: [ActionConfig] = []
     @Published public private(set) var currentConfigurationName: String?
 
     /// Last validation result from loading or saving
@@ -57,7 +61,12 @@ public final class AppConfigurationStore: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
 
     public var defaultAction: ActionConfig? {
-        actions.first
+        barActions.first
+    }
+
+    /// Actions that are kept out of the action bar.
+    public var moreActions: [ActionConfig] {
+        actions.filter { !isInActionBar($0) }
     }
 
     init(
@@ -128,7 +137,67 @@ public final class AppConfigurationStore: ObservableObject {
     public func updateCustomActions(
         _ actions: [ActionConfig]
     ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
-        let adjusted = Self.customActions(from: actions)
+        commit(customActions: actions, actionBarNames: actionBarNames)
+    }
+
+    @discardableResult
+    public func updateActionBar(
+        _ actions: [ActionConfig]
+    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
+        commit(customActions: customActions, actionBarNames: actions.map(\.name))
+    }
+
+    /// Adds or replaces a custom action, keeping the action bar in step with its name.
+    @discardableResult
+    public func saveCustomAction(
+        _ action: ActionConfig,
+        replacing actionID: ActionConfig.ID?,
+        showsInActionBar: Bool
+    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
+        var updatedActions = customActions
+        var barNames = barActions.map(\.name)
+        let index = actionID.flatMap { id in updatedActions.firstIndex { $0.id == id } }
+        let barIndex = index.flatMap { barNames.firstIndex(of: updatedActions[$0].name) }
+        if let index {
+            updatedActions[index] = action
+        } else {
+            updatedActions.append(action)
+        }
+        switch (barIndex, showsInActionBar) {
+        case let (barIndex?, true): barNames[barIndex] = action.name
+        case let (barIndex?, false): barNames.remove(at: barIndex)
+        case (nil, true): barNames.append(action.name)
+        case (nil, false): break
+        }
+        return commit(customActions: updatedActions, actionBarNames: barNames)
+    }
+
+    @discardableResult
+    public func deleteCustomAction(
+        id: ActionConfig.ID
+    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
+        commit(
+            customActions: customActions.filter { $0.id != id },
+            actionBarNames: barActions.filter { $0.id != id }.map(\.name)
+        )
+    }
+
+    public func isInActionBar(_ action: ActionConfig) -> Bool {
+        barActions.contains { $0.id == action.id }
+    }
+
+    /// Whether a custom action can use this name: names are unique, ignoring case, across all actions.
+    public func isActionNameAvailable(_ name: String, excluding actionID: ActionConfig.ID?) -> Bool {
+        let key = BuiltInActionCatalog.nameKey(name)
+        guard !key.isEmpty, !BuiltInActionCatalog.reservedNameKeys.contains(key) else { return false }
+        return !customActions.contains { $0.id != actionID && BuiltInActionCatalog.nameKey($0.name) == key }
+    }
+
+    private func commit(
+        customActions newCustomActions: [ActionConfig],
+        actionBarNames newBarNames: [String]?
+    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
+        let adjusted = Self.uniquelyNamed(Self.customActions(from: newCustomActions))
         let validationResult = ConfigurationValidator.shared.validateInMemory(
             actions: adjusted
         )
@@ -142,10 +211,13 @@ public final class AppConfigurationStore: ObservableObject {
         }
 
         let previousCustomActions = customActions
+        let previousBarNames = actionBarNames
         customActions = adjusted
+        actionBarNames = Self.normalizedActionBar(newBarNames, customActions: adjusted)
         rebuildActions()
         if case let .failure(error) = saveConfiguration() {
             customActions = previousCustomActions
+            actionBarNames = previousBarNames
             rebuildActions()
             return .failure(error)
         }
@@ -172,8 +244,9 @@ public final class AppConfigurationStore: ObservableObject {
 
     /// Apply actions directly without triggering the default-mode check
     /// Used by ConfigurationService when loading a configuration
-    public func applyActionsDirectly(_ actions: [ActionConfig]) {
-        customActions = Self.customActions(from: actions)
+    public func applyActionsDirectly(_ actions: [ActionConfig], actionBar: [String]? = nil) {
+        customActions = Self.uniquelyNamed(Self.customActions(from: actions))
+        actionBarNames = Self.normalizedActionBar(actionBar, customActions: customActions)
         rebuildActions()
         // Don't save - this is part of a load operation
     }
@@ -270,6 +343,7 @@ public final class AppConfigurationStore: ObservableObject {
 
     private func createEmptyConfiguration() {
         customActions = []
+        actionBarNames = nil
         rebuildActions()
         currentConfigurationName = "New Configuration"
         preferences.setCurrentConfigName("New Configuration")
@@ -280,7 +354,8 @@ public final class AppConfigurationStore: ObservableObject {
         let loadedActions = config.actions.map { $0.toActionConfig() }
         logger.debug("Total loaded actions: \(loadedActions.count, privacy: .public)")
 
-        customActions = Self.customActions(from: loadedActions)
+        customActions = Self.uniquelyNamed(Self.customActions(from: loadedActions))
+        actionBarNames = Self.normalizedActionBar(config.actionBar, customActions: customActions)
         rebuildActions()
     }
 
@@ -310,6 +385,7 @@ public final class AppConfigurationStore: ObservableObject {
 
         let config = AppConfiguration(
             version: AppConfiguration.currentVersion,
+            actionBar: actionBarNames,
             actions: customActions.map(AppConfiguration.ActionEntry.from)
         )
 
@@ -326,5 +402,39 @@ public final class AppConfigurationStore: ObservableObject {
 
     private func rebuildActions() {
         actions = Self.builtInActions + customActions
+        let listed = (actionBarNames ?? []).compactMap { name in actions.first { $0.name == name } }
+        barActions = listed.isEmpty ? actions : listed
+    }
+
+    /// Older configurations allowed repeated names; later copies get a numeric suffix so names stay unique.
+    nonisolated static func uniquelyNamed(_ customActions: [ActionConfig]) -> [ActionConfig] {
+        var takenKeys = BuiltInActionCatalog.reservedNameKeys
+        return customActions.map { action in
+            let baseName = action.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            var name = baseName
+            var suffix = 2
+            while !takenKeys.insert(BuiltInActionCatalog.nameKey(name)).inserted {
+                name = "\(baseName) \(suffix)"
+                suffix += 1
+            }
+            return ActionConfig(
+                id: ActionConfig.customActionID(forName: name),
+                name: name,
+                prompt: action.prompt,
+                outputType: action.outputType,
+                category: action.category
+            )
+        }
+    }
+
+    /// Drops unknown names, and stores `nil` while the bar matches the default order.
+    private nonisolated static func normalizedActionBar(
+        _ names: [String]?,
+        customActions: [ActionConfig]
+    ) -> [String]? {
+        guard let names else { return nil }
+        let defaultNames = (builtInActions + customActions).map(\.name)
+        let known = names.filter(defaultNames.contains)
+        return known == defaultNames ? nil : known
     }
 }

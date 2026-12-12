@@ -72,7 +72,7 @@
 
         private func downloadMessage(for modelID: String) -> String {
             guard let status = downloadStatuses[modelID] else { return String(localized: "Downloading model") }
-            return [status.source?.title, status.phaseDescription, status.transferDescription, status.remainingDescription]
+            return [status.detailedPhaseDescription, status.transferDescription, status.remainingDescription]
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · ")

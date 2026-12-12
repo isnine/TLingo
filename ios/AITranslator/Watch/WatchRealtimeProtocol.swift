@@ -62,6 +62,8 @@ nonisolated struct WatchRealtimeReply: Codable, Sendable {
     var pendingTranslation = ""
     var errorMessage: String?
     var modelTitle = ""
+    /// Increases with every reply, so the watch can drop one that arrives after a newer one.
+    var revision = 0
     /// Sent only outside a session.
     var models: WatchRealtimeModels?
 
@@ -90,12 +92,12 @@ nonisolated struct WatchRealtimeModels: Codable, Equatable, Sendable {
     var translation: [Option]
 }
 
-/// 16 kHz mono Int16, sent in 200 ms chunks.
+/// 16 kHz mono Int16, sent in 100 ms chunks.
 nonisolated enum WatchRealtimeAudio {
     static let sampleRate: Double = 16000
-    static let chunkByteCount = 6400
+    static let chunkByteCount = 3200
     /// A backlog is sent several chunks at a time, below the 64 KB message limit.
-    static let maximumChunksPerMessage = 8
+    static let maximumChunksPerMessage = 16
 }
 
 private nonisolated enum WatchRealtimeCoding {

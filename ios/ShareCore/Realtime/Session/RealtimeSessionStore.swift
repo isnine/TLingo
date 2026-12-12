@@ -171,6 +171,9 @@ public final class RealtimeSessionStore: ObservableObject {
         let realtimePipelineCoordinator: RealtimePipelineCoordinator
     #endif
     nonisolated let microphoneAudioCapture = RealtimeMicrophoneAudioCapture()
+    #if os(iOS)
+        nonisolated let appleWatchAudioConditioner = RealtimeWatchAudioConditioner()
+    #endif
     #if os(macOS)
         nonisolated let secondaryMicrophoneAudioCapture = RealtimeMicrophoneAudioCapture()
     #endif
@@ -780,6 +783,9 @@ public final class RealtimeSessionStore: ObservableObject {
                     try await startLiveCaptureBeforeRecognition()
                 }
             #elseif os(iOS)
+                if inputSource == .appleWatch {
+                    appleWatchAudioConditioner.reset()
+                }
                 if capturesBeforeRecognition {
                     activeRecognizer.beginStartupBuffering()
                     startRealtimeHistorySessionIfNeeded()

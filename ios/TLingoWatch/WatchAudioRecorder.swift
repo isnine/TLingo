@@ -4,7 +4,7 @@ import AVFoundation
 final nonisolated class WatchAudioRecorder {
     private let engine = AVAudioEngine()
 
-    func start(onChunk: @escaping @Sendable (Data) -> Void) throws {
+    func start(onChunk: @escaping @Sendable (Data) -> Void, onLevel: @escaping @Sendable (Float) -> Void) throws {
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.record)
         try audioSession.setActive(true)
@@ -23,6 +23,11 @@ final nonisolated class WatchAudioRecorder {
         var pending = Data()
         inputNode.removeTap(onBus: 0)
         inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { buffer, _ in
+            if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+                let count = Int(buffer.frameLength)
+                let sum = (0 ..< count).reduce(Float(0)) { $0 + samples[$1] * samples[$1] }
+                onLevel((sum / Float(count)).squareRoot())
+            }
             let ratio = targetFormat.sampleRate / inputFormat.sampleRate
             let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 1
             guard let output = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else { return }

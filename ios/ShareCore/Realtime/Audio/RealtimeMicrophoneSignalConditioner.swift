@@ -192,3 +192,52 @@ final class RealtimeMicrophoneSignalConditioner: @unchecked Sendable {
         return sample >= 0 ? compressed : -compressed
     }
 }
+
+#if os(iOS)
+    /// Gives audio recorded on Apple Watch the same conditioning as the iPhone microphone.
+    final class RealtimeWatchAudioConditioner: @unchecked Sendable {
+        private static let levelLogInterval = 50
+
+        private let lock = NSLock()
+        private var conditioner = RealtimeMicrophoneSignalConditioner()
+        private var bufferCount = 0
+
+        func reset() {
+            lock.withLock {
+                conditioner = RealtimeMicrophoneSignalConditioner()
+                bufferCount = 0
+            }
+        }
+
+        func process(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+            let frameCount = Int(buffer.frameLength)
+            guard frameCount > 0,
+                  let int16Samples = buffer.int16ChannelData?[0],
+                  let floatFormat = AVAudioFormat(
+                      commonFormat: .pcmFormatFloat32,
+                      sampleRate: buffer.format.sampleRate,
+                      channels: 1,
+                      interleaved: false
+                  ),
+                  let floatBuffer = AVAudioPCMBuffer(pcmFormat: floatFormat, frameCapacity: buffer.frameLength),
+                  let floatSamples = floatBuffer.floatChannelData?[0]
+            else {
+                return nil
+            }
+            floatBuffer.frameLength = buffer.frameLength
+            let scale = 1 / Float(Int16.max)
+            for index in 0 ..< frameCount {
+                floatSamples[index] = Float(int16Samples[index]) * scale
+            }
+            let (inputDecibels, gain, count) = lock.withLock {
+                conditioner.process(floatSamples, count: frameCount)
+                bufferCount += 1
+                return (conditioner.lastInputDecibels, conditioner.currentGain, bufferCount)
+            }
+            if count % Self.levelLogInterval == 1 {
+                RealtimeLog.log("audio", "watch input=\(Int(inputDecibels))dB gain=\(String(format: "%.1f", gain))")
+            }
+            return RealtimeMicrophoneSignalConditioner.quantizeFloatToInt16(floatBuffer, targetFormat: buffer.format)
+        }
+    }
+#endif

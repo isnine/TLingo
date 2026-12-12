@@ -9,7 +9,6 @@ import ShareCore
 import SwiftUI
 
 struct ActionDetailView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var configurationStore: AppConfigurationStore
 
@@ -19,42 +18,37 @@ struct ActionDetailView: View {
     @State private var name: String
     @State private var prompt: String
     @State private var outputType: OutputType
+    @State private var showsInActionBar: Bool
+    @State private var insertion: PromptInsertion?
 
-    // Validation error state
     @State private var showValidationError = false
     @State private var validationErrorMessage = ""
-
-    /// Collapsible section state
-    @State private var isOutputTypeExpanded: Bool
-
-    /// Delete confirmation state
     @State private var showDeleteConfirmation = false
 
-    private let isAIGenerated: Bool
+    @ThemeColors private var colors: AppColorPalette
 
     init(
         action: ActionConfig?,
         configurationStore: AppConfigurationStore,
-        isReadOnly: Bool = false,
-        isAIGenerated: Bool = false
+        isReadOnly: Bool = false
     ) {
         _configurationStore = ObservedObject(wrappedValue: configurationStore)
         self.isReadOnly = isReadOnly
-        self.isAIGenerated = isAIGenerated
-        _isOutputTypeExpanded = State(initialValue: isAIGenerated)
 
-        if let action = action {
+        if let action {
             actionID = action.id
             isNewAction = false
             _name = State(initialValue: isReadOnly ? action.displayName : action.name)
             _prompt = State(initialValue: action.prompt)
             _outputType = State(initialValue: action.outputType)
+            _showsInActionBar = State(initialValue: configurationStore.isInActionBar(action))
         } else {
             actionID = UUID().uuidString
             isNewAction = true
             _name = State(initialValue: "")
-            _prompt = State(initialValue: #"Translate: "{text}" to {targetLanguage} with tone: fluent"#)
+            _prompt = State(initialValue: "")
             _outputType = State(initialValue: .markdown)
+            _showsInActionBar = State(initialValue: true)
         }
     }
 
@@ -63,16 +57,26 @@ struct ActionDetailView: View {
             headerBar
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    basicInfoSection
+                    nameSection
                     promptSection
-                    optionsSection
+                    outputTypeSection
 
-                    if isAIGenerated {
-                        aiGeneratedBanner
+                    if !isReadOnly {
+                        Toggle("Show in Action Bar", isOn: $showsInActionBar)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(colors.textPrimary)
+                            .tint(colors.accent)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .fill(colors.inputBackground)
+                            )
+                            .accessibilityIdentifier("action_detail_show_in_bar")
                     }
 
                     if !isNewAction && !isReadOnly {
-                        deleteSection
+                        deleteButton
                     }
                 }
                 .padding(.horizontal, 20)
@@ -96,21 +100,37 @@ struct ActionDetailView: View {
         }
     }
 
-    @ThemeColors private var colors: AppColorPalette
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isNameTaken: Bool {
+        !isReadOnly && !trimmedName.isEmpty
+            && !configurationStore.isActionNameAvailable(trimmedName, excluding: isNewAction ? nil : actionID)
+    }
+
+    private var canSave: Bool {
+        !trimmedName.isEmpty && !isNameTaken && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private var headerBar: some View {
         HStack(spacing: 16) {
             Button {
                 dismiss()
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text("Back")
+                if isNewAction {
+                    Text("Cancel")
                         .font(.system(size: 16, weight: .medium))
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("Back")
+                            .font(.system(size: 16, weight: .medium))
+                    }
                 }
-                .foregroundStyle(colors.textPrimary)
             }
+            .foregroundStyle(colors.textPrimary)
             .buttonStyle(.plain)
 
             Spacer()
@@ -121,9 +141,18 @@ struct ActionDetailView: View {
                 } label: {
                     Text("Save")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(colors.accent)
+                        .foregroundStyle(canSave ? colors.accent : colors.textSecondary.opacity(0.5))
                 }
                 .buttonStyle(.plain)
+                .disabled(!canSave)
+                .accessibilityIdentifier("action_detail_save")
+            }
+        }
+        .overlay {
+            if isNewAction {
+                Text("New Action")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(colors.textPrimary)
             }
         }
         .padding(.horizontal, 20)
@@ -131,304 +160,239 @@ struct ActionDetailView: View {
         .background(colors.background.opacity(0.98))
     }
 
-    private var basicInfoSection: some View {
-        section(title: "Basic Info") {
-            labeledField(title: "Action Name", text: $name)
+    private var nameSection: some View {
+        section(title: "Name") {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField(String(), text: $name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(colors.textPrimary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(colors.inputBackground)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(colors.error, lineWidth: isNameTaken ? 1 : 0)
+                    )
+                    .accessibilityIdentifier("action_detail_name")
+
+                if isNameTaken {
+                    Text("An action with this name already exists")
+                        .font(.system(size: 12))
+                        .foregroundStyle(colors.error)
+                        .padding(.leading, 4)
+                }
+            }
         }
         .disabled(isReadOnly)
     }
 
     private var promptSection: some View {
-        section(
-            title: "Prompt Template",
-            subtitle: "Use {text}, {targetLanguage}, {sourceLanguage}, and {appLanguage} as placeholders"
-        ) {
-            VStack(alignment: .leading, spacing: 8) {
+        section(title: "Prompt") {
+            VStack(alignment: .leading, spacing: 10) {
                 HighlightingPromptEditor(
                     text: $prompt,
                     textColor: colors.textPrimary,
                     highlightColor: colors.accent,
-                    isEditable: !isReadOnly
+                    isEditable: !isReadOnly,
+                    insertion: insertion
                 )
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
+                .overlay(alignment: .topLeading) {
+                    if prompt.isEmpty && !isReadOnly {
+                        PromptTokenText(
+                            template: String(
+                                localized: "Rewrite {text} as a formal, polite business email in {targetLanguage}. Keep the original meaning, add a greeting and sign-off, and don't add explanations."
+                            ),
+                            textColor: colors.textSecondary.opacity(0.7),
+                            tokenColor: colors.accent.opacity(0.75)
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
                 .padding(16)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(colors.inputBackground)
                 )
+                .accessibilityIdentifier("action_detail_prompt")
 
                 if !isReadOnly {
-                    promptModeHint
+                    insertTokenRow
                 }
             }
         }
         .disabled(isReadOnly)
     }
 
-    private var promptModeHint: some View {
-        Label {
-            if PromptSubstitution.containsTextPlaceholder(prompt) {
-                Text("Contains {text}: the whole template is sent as one message, with your input inserted at {text}.")
-            } else {
-                Text("No {text}: the template is sent as the system prompt, and your input as a separate message.")
+    private var insertTokenRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(PromptToken.insertable, id: \.self) { token in
+                    Button {
+                        insertion = PromptInsertion(token: token.placeholder)
+                    } label: {
+                        Text(token == .text ? token.optionalTitle : token.title)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(colors.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(colors.accent.opacity(0.1)))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-        } icon: {
-            Image(systemName: "info.circle")
-        }
-        .font(.system(size: 12))
-        .foregroundStyle(colors.textSecondary)
-    }
-
-    private var outputTypeSummary: String {
-        switch outputType {
-        case .translate, .sentencePairs: return String(localized: "Translate")
-        case .diff: return String(localized: "Rewrite")
-        case .grammarCheck: return String(localized: "Rewrite with Explanation")
-        case .markdown: return String(localized: "Markdown")
         }
     }
 
-    private var isRewrite: Bool {
-        outputType == .diff || outputType == .grammarCheck
-    }
-
-    private var optionsSection: some View {
-        collapsibleSection(
-            title: "Output Type",
-            summary: outputTypeSummary,
-            isExpanded: $isOutputTypeExpanded
-        ) {
-            VStack(spacing: 12) {
-                outputTypeRow(
-                    title: "Translate",
-                    description: "Supports Apple Translate and sentence-by-sentence view",
-                    isSelected: outputType == .translate || outputType == .sentencePairs
-                ) {
-                    if outputType != .sentencePairs {
-                        outputType = .translate
-                    }
-                }
-                outputTypeRow(
-                    title: "Rewrite",
-                    description: "Highlights differences between your input and the result",
-                    isSelected: isRewrite
-                ) {
-                    if !isRewrite {
-                        outputType = .diff
-                    }
-                }
-                if isRewrite {
-                    Toggle(isOn: Binding(
-                        get: { outputType == .grammarCheck },
-                        set: { outputType = $0 ? .grammarCheck : .diff }
-                    )) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Include Explanation")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(colors.textPrimary)
-                            Text("Adds notes below the revised text, such as grammar issues")
-                                .font(.system(size: 13))
-                                .foregroundStyle(colors.textSecondary)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                }
-                outputTypeRow(
-                    title: "Markdown",
-                    description: "Free-form output rendered as Markdown",
-                    isSelected: outputType == .markdown
-                ) {
-                    outputType = .markdown
+    private var outputTypeSection: some View {
+        section(title: "Output Type") {
+            HStack(spacing: 10) {
+                ForEach(OutputKind.allCases, id: \.self) { kind in
+                    outputTypeCard(kind)
                 }
             }
         }
         .disabled(isReadOnly)
     }
 
-    private var aiGeneratedBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 14))
-            Text("Generated by AI — please review before saving", comment: "AI-generated action banner")
-                .font(.system(size: 13))
+    private func outputTypeCard(_ kind: OutputKind) -> some View {
+        let isSelected = kind.matches(outputType)
+        return Button {
+            if !isSelected {
+                outputType = kind.outputType
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: kind.outputType.systemImageName)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(isSelected ? colors.accent : colors.textSecondary)
+                Text(kind.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(colors.textPrimary)
+                if let badge = kind.badge {
+                    Text(badge)
+                        .font(.system(size: 10, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(colors.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(colors.accent.opacity(0.12)))
+                }
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 92)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(colors.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(isSelected ? colors.accent : colors.divider, lineWidth: isSelected ? 2 : 1)
+                    )
+            )
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(colors.accent)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colors.accent.opacity(0.08))
-        )
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func outputTypeRow(
-        title: LocalizedStringKey,
-        description: LocalizedStringKey,
-        isSelected: Bool,
-        select: @escaping () -> Void
-    ) -> some View {
-        Button(action: select) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(colors.textPrimary)
-                    Text(description)
-                        .font(.system(size: 13))
-                        .foregroundStyle(colors.textSecondary)
-                }
-
-                Spacer()
-
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(isSelected ? colors.accent : colors.textSecondary.opacity(0.6))
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selectionRowBackground(isSelected: isSelected))
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            showDeleteConfirmation = true
+        } label: {
+            Label("Delete Action", systemImage: "trash")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(colors.error)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: TLingoRadius.large, style: .continuous)
+                        .fill(colors.error.opacity(0.1))
+                )
         }
         .buttonStyle(.plain)
     }
 
-    private func selectionRowBackground(isSelected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(colors.cardBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(isSelected ? colors.accent : colors.divider, lineWidth: isSelected ? 2 : 1)
-            )
-    }
-
-    private var deleteSection: some View {
-        section(title: "Danger Zone") {
-            Button(role: .destructive) {
-                showDeleteConfirmation = true
-            } label: {
-                Label("Delete Action", systemImage: "trash")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(colors.error)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: TLingoRadius.large, style: .continuous)
-                            .fill(colors.error.opacity(0.1))
-                    )
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
     private func section(
         title: LocalizedStringKey,
-        subtitle: LocalizedStringKey? = nil,
         @ViewBuilder content: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(colors.textPrimary)
-
-            if let subtitle {
-                Text(subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(colors.textSecondary)
-            }
-
-            content()
-        }
-    }
-
-    private func collapsibleSection(
-        title: LocalizedStringKey,
-        subtitle: LocalizedStringKey? = nil,
-        summary: String,
-        isExpanded: Binding<Bool>,
-        @ViewBuilder content: () -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    isExpanded.wrappedValue.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(colors.textPrimary)
-
-                    Spacer()
-
-                    if !isExpanded.wrappedValue {
-                        Text(summary)
-                            .font(.system(size: 14))
-                            .foregroundStyle(colors.textSecondary)
-                            .lineLimit(1)
-                    }
-
-                    Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(colors.textSecondary.opacity(0.5))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isExpanded.wrappedValue {
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 13))
-                        .foregroundStyle(colors.textSecondary)
-                }
-
-                content()
-            }
-        }
-    }
-
-    private func labeledField(title: LocalizedStringKey, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(colors.textSecondary)
-
-            TextField(String(), text: text, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(colors.textPrimary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(colors.inputBackground)
-                )
+            content()
         }
     }
 }
 
 private extension ActionDetailView {
-    private func saveAction() {
-        guard !isReadOnly else { return }
+    enum OutputKind: CaseIterable {
+        case freeform
+        case translate
+        case rewrite
 
-        let updated = ActionConfig(
-            id: actionID,
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+        var outputType: OutputType {
+            switch self {
+            case .freeform: .markdown
+            case .translate: .translate
+            case .rewrite: .diff
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .freeform: String(localized: "Free-form")
+            case .translate: String(localized: "Translate")
+            case .rewrite: String(localized: "Rewrite")
+            }
+        }
+
+        var badge: String? {
+            switch self {
+            case .freeform: nil
+            case .translate: String(localized: "System Translation")
+            case .rewrite: String(localized: "Local Diff")
+            }
+        }
+
+        func matches(_ type: OutputType) -> Bool {
+            switch type {
+            case .markdown: self == .freeform
+            case .translate, .sentencePairs: self == .translate
+            case .diff, .grammarCheck: self == .rewrite
+            }
+        }
+    }
+
+    func saveAction() {
+        guard canSave else { return }
+        let action = ActionConfig(
+            id: ActionConfig.customActionID(forName: trimmedName),
+            name: trimmedName,
             prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines),
             outputType: outputType
         )
+        handle(
+            configurationStore.saveCustomAction(
+                action,
+                replacing: isNewAction ? nil : actionID,
+                showsInActionBar: showsInActionBar
+            )
+        )
+    }
 
-        var actions = configurationStore.customActions
+    func deleteAction() {
+        guard !isReadOnly else { return }
+        handle(configurationStore.deleteCustomAction(id: actionID))
+    }
 
-        // Find and update the action
-        if let index = actions.firstIndex(where: { $0.id == actionID }) {
-            actions[index] = updated
-        } else {
-            // New action
-            actions.append(updated)
-        }
-
-        switch configurationStore.updateCustomActions(actions) {
+    func handle(_ result: Result<ConfigurationValidationResult?, ConfigurationError>) {
+        switch result {
         case let .success(result) where result?.hasErrors == true:
             validationErrorMessage = result?.errors.map(\.message).joined(separator: "\n") ?? ""
             showValidationError = true
@@ -439,22 +403,76 @@ private extension ActionDetailView {
             showValidationError = true
         }
     }
+}
 
-    private func deleteAction() {
-        guard !isReadOnly else { return }
+enum PromptToken: CaseIterable {
+    case targetLanguage
+    case sourceLanguage
+    case appLanguage
+    case text
 
-        var actions = configurationStore.customActions
-        actions.removeAll { $0.id == actionID }
+    static let insertable: [PromptToken] = [.targetLanguage, .sourceLanguage, .appLanguage, .text]
 
-        switch configurationStore.updateCustomActions(actions) {
-        case let .success(result) where result?.hasErrors == true:
-            validationErrorMessage = result?.errors.map(\.message).joined(separator: "\n") ?? ""
-            showValidationError = true
-        case .success:
-            dismiss()
-        case let .failure(error):
-            validationErrorMessage = error.localizedDescription
-            showValidationError = true
+    var placeholder: String {
+        switch self {
+        case .targetLanguage: "{targetLanguage}"
+        case .sourceLanguage: "{sourceLanguage}"
+        case .appLanguage: "{appLanguage}"
+        case .text: "{text}"
         }
+    }
+
+    var title: String {
+        switch self {
+        case .targetLanguage: String(localized: "Target Language")
+        case .sourceLanguage: String(localized: "Source Language")
+        case .appLanguage: String(localized: "App Language")
+        case .text: String(localized: "Input Text")
+        }
+    }
+
+    var optionalTitle: String {
+        String(localized: "\(title) (Optional)", comment: "Insert button for an optional prompt placeholder")
+    }
+}
+
+/// Renders a template whose `{token}` placeholders appear as tinted pills, matching the editor's highlight.
+private struct PromptTokenText: View {
+    let template: String
+    let textColor: Color
+    let tokenColor: Color
+
+    var body: some View {
+        Text(attributed)
+            .font(.system(size: 15))
+    }
+
+    private var attributed: AttributedString {
+        var result = AttributedString()
+        var remaining = Substring(template)
+        while let open = remaining.firstIndex(of: "{"),
+              let close = remaining[open...].firstIndex(of: "}")
+        {
+            var plain = AttributedString(remaining[..<open])
+            plain.foregroundColor = textColor
+            result += plain
+            let key = remaining[remaining.index(after: open) ..< close]
+            if let token = PromptToken.allCases.first(where: { $0.placeholder == "{\(key)}" }) {
+                var pill = AttributedString("\u{202F}\(token.title)\u{202F}")
+                pill.foregroundColor = tokenColor
+                pill.backgroundColor = tokenColor.opacity(0.14)
+                pill.font = .system(size: 15, weight: .semibold)
+                result += pill
+            } else {
+                var raw = AttributedString(remaining[open ... close])
+                raw.foregroundColor = textColor
+                result += raw
+            }
+            remaining = remaining[remaining.index(after: close)...]
+        }
+        var tail = AttributedString(remaining)
+        tail.foregroundColor = textColor
+        result += tail
+        return result
     }
 }

@@ -10,7 +10,9 @@ private let logger = Logger(subsystem: "com.zanderwang.AITranslator.watchkitapp"
 final class WatchRealtimeSession: NSObject {
     private typealias Chunk = (sequence: Int, audio: Data)
 
-    private static let maximumBufferedChunks = 50
+    static let levelHistoryCount = 16
+    private static let maximumBufferedChunks = 100
+    private static let slowReplyDuration = Duration.milliseconds(500)
     private static let maximumInFlight = 3
 
     private(set) var phase = WatchRealtimeReply.Phase.idle
@@ -22,6 +24,8 @@ final class WatchRealtimeSession: NSObject {
     private(set) var languages = UserDefaults.standard.string(forKey: "languages") ?? ""
     private(set) var modelTitle = UserDefaults.standard.string(forKey: "modelTitle") ?? ""
     private(set) var models: WatchRealtimeModels?
+    /// Recent microphone levels from 0 to 1, oldest first.
+    private(set) var inputLevels = [Float](repeating: 0, count: WatchRealtimeSession.levelHistoryCount)
 
     @ObservationIgnored private let recorder = WatchAudioRecorder()
     @ObservationIgnored private var sessionID: UUID?
@@ -29,6 +33,7 @@ final class WatchRealtimeSession: NSObject {
     @ObservationIgnored private var nextSequence = 0
     @ObservationIgnored private var outbox: [Chunk] = []
     @ObservationIgnored private var inFlight = 0
+    @ObservationIgnored private var lastRevision = 0
     /// Bumped by every user command, so replies to earlier requests cannot undo it.
     @ObservationIgnored private var commandEpoch = 0
     @ObservationIgnored private var selectionEpoch = 0
@@ -70,12 +75,14 @@ final class WatchRealtimeSession: NSObject {
         }
         isAccepted = false
         isReconnecting = false
+        lastRevision = 0
         nextSequence = 0
         outbox = []
         inFlight = 0
         pairs = []
         pendingSource = ""
         pendingTranslation = ""
+        inputLevels = [Float](repeating: 0, count: Self.levelHistoryCount)
         commandEpoch += 1
         guard startRecorder() else { return }
         do {
@@ -185,6 +192,13 @@ final class WatchRealtimeSession: NSObject {
                     guard let self, self.sessionID == id else { return }
                     self.enqueue(chunk)
                 }
+            } onLevel: { [weak self] rms in
+                // -60 dB is silence, -20 dB is loud speech close to the watch.
+                let level = Float(min(1, max(0, (20 * log10(max(rms, 1e-6)) + 60) / 40)))
+                DispatchQueue.main.async {
+                    guard let self, self.sessionID == id else { return }
+                    self.inputLevels = Array(self.inputLevels.dropFirst()) + [level]
+                }
             }
             return true
         } catch {
@@ -239,8 +253,13 @@ final class WatchRealtimeSession: NSObject {
     private func deliver(_ batch: [Chunk]) async {
         let id = sessionID
         let epoch = commandEpoch
+        let sentAt = ContinuousClock.now
         do {
             let reply = try await send(Self.audioRequest(batch, sessionID: id, knownPairCount: pairs.count))
+            let elapsed = ContinuousClock.now - sentAt
+            if elapsed > Self.slowReplyDuration {
+                logger.info("slow audio reply \(String(describing: elapsed), privacy: .public)")
+            }
             guard sessionID == id else { return }
             inFlight -= 1
             isReconnecting = false
@@ -294,6 +313,8 @@ final class WatchRealtimeSession: NSObject {
             errorMessage = reply.errorMessage
             return
         }
+        guard reply.revision > lastRevision else { return }
+        lastRevision = reply.revision
         if reply.phase != .starting {
             if reply.pairOffset <= pairs.count {
                 pairs = Array(pairs.prefix(reply.pairOffset)) + reply.pairs
@@ -363,5 +384,14 @@ extension WatchRealtimeSession: WCSessionDelegate {
         error _: Error?
     ) {
         Task { @MainActor in await refresh() }
+    }
+
+    /// Captions the iPhone pushes as soon as they change.
+    nonisolated func session(_: WCSession, didReceiveMessageData messageData: Data) {
+        guard let reply = try? WatchRealtimeReply(data: messageData) else { return }
+        Task { @MainActor in
+            guard isAccepted, reply.sessionID != nil, reply.sessionID == sessionID else { return }
+            apply(reply, keepsPhase: true)
+        }
     }
 }

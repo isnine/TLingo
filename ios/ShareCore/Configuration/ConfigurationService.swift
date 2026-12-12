@@ -90,7 +90,7 @@ public final class ConfigurationService: Sendable {
         }
 
         // Apply actions directly (bypassing the default-mode check)
-        store.applyActionsDirectly(actions)
+        store.applyActionsDirectly(actions, actionBar: config.actionBar)
 
         logger.info("Configuration applied successfully")
     }
@@ -109,6 +109,7 @@ public final class ConfigurationService: Sendable {
 
         return AppConfiguration(
             version: AppConfiguration.currentVersion,
+            actionBar: store.actionBarNames,
             actions: actionEntries
         )
     }

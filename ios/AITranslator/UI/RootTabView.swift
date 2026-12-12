@@ -211,7 +211,7 @@ extension RootTabView {
         @State private var showHistory = false
         @State private var historyOpeningRequestID: UUID?
         @State private var showRealtime: Bool
-        @State private var showActions = false
+        @State private var showActions: Bool
         @State private var showModels: Bool
         @State private var showSettings: Bool
         @ObservedObject var configStore: AppConfigurationStore
@@ -238,6 +238,7 @@ extension RootTabView {
             realtimeControlModel: RealtimeControlModel
         ) {
             _showRealtime = State(initialValue: initialTab == .realtime)
+            _showActions = State(initialValue: initialTab == .actions)
             _showModels = State(initialValue: initialTab == .models)
             _showSettings = State(initialValue: initialTab == .settings)
             self.configStore = configStore
@@ -312,7 +313,10 @@ extension RootTabView {
                 .tint(colors.accent)
             }
             .sheet(isPresented: $showActions) {
-                ActionsView(configurationStore: configStore, embedsInNavigationStack: true)
+                ActionsView(configurationStore: configStore, embedsInNavigationStack: true) {
+                    showActions = false
+                }
+                .actionsSheetPresentation()
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView(configStore: configStore, showsDoneButton: true)

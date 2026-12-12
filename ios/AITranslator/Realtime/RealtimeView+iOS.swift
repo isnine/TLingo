@@ -1072,7 +1072,10 @@
                                 }
                             } else {
                                 NavigationLink(value: RealtimeSettingsRoute.recognitionModels) {
-                                    LabeledContent("Recognition", value: selectedRecognitionModel.title)
+                                    LabeledContent("Recognition") {
+                                        Text(selectedRecognitionModel.title)
+                                            .foregroundStyle(colors.accent)
+                                    }
                                 }
                             }
                             Picker("Translator", selection: translationProviderBinding) {

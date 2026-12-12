@@ -10,7 +10,7 @@ public struct RecognitionModelDownloadProgressView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(status.phaseDescription)
+                Text(status.detailedPhaseDescription)
                 Spacer(minLength: 8)
                 if status.phase != .preparing {
                     Text(status.fractionCompleted, format: .percent.precision(.fractionLength(0)))

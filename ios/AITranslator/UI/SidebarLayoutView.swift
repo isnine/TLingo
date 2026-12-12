@@ -392,7 +392,10 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                 showFeaturePaywall = true
             })
             .sheet(isPresented: $showActions) {
-                ActionsView(configurationStore: configStore, embedsInNavigationStack: true)
+                ActionsView(configurationStore: configStore, embedsInNavigationStack: true) {
+                    showActions = false
+                }
+                .actionsSheetPresentation()
             }
 
             content
@@ -522,7 +525,10 @@ private struct SidebarHistorySection<SelectionValue: Hashable>: View {
                 selection = .tab(.home)
             }
             .sheet(isPresented: $showActions) {
-                ActionsView(configurationStore: configStore, embedsInNavigationStack: true)
+                ActionsView(configurationStore: configStore, embedsInNavigationStack: true) {
+                    showActions = false
+                }
+                .actionsSheetPresentation()
             }
             .firstRunOnboardingPresentation {
                 showActions

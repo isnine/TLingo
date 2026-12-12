@@ -687,7 +687,7 @@ extension HomeView {
                                 isInputExpanded = true
                             } label: {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(record.sourceText)
+                                    Text(record.sourcePreview)
                                         .font(.subheadline.weight(.medium))
                                         .foregroundStyle(colors.textPrimary)
                                     if let result = record.resultText {

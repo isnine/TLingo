@@ -592,7 +592,7 @@ public final class HomeViewModel: ObservableObject {
         self.ttsService = ttsService
         self.supportsAppleTranslate = supportsAppleTranslate
         self.onboardingTrialModels = onboardingTrialModels
-        allActions = store.actions
+        allActions = store.barActions
         selectedActionID = store.defaultAction?.id
         actions = []
         isLoadingConfiguration = true
@@ -608,7 +608,7 @@ public final class HomeViewModel: ObservableObject {
                 loadModels()
             }
 
-            store.$actions
+            store.$barActions
                 .receive(on: RunLoop.main)
                 .sink { [weak self] in
                     guard let self else { return }
@@ -693,7 +693,7 @@ public final class HomeViewModel: ObservableObject {
 
         configurationStore.reloadCurrentConfiguration()
 
-        allActions = configurationStore.actions
+        allActions = configurationStore.barActions
         refreshActions()
         loadModels()
         logger
