@@ -35,6 +35,17 @@
         },
         {
           "kind": "improved",
+          "text": "Improve automatic language detection and swapping, and tap the Best Result badge to see accuracy and naturalness scores"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Combine speaker identification and Cohere re-transcription in realtime history into one Improve menu"
+        },
+        {
+          "kind": "improved",
           "platforms": [
             "ios"
           ],

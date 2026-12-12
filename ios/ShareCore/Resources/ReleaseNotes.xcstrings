@@ -3001,6 +3001,131 @@
         }
       }
     },
+    "Combine speaker identification and Cohere re-transcription in realtime history into one Improve menu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دمج التعرّف على المتحدثين وإعادة النسخ عبر Cohere في السجل الفوري ضمن قائمة «تحسين» واحدة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saml talergenkendelse og Cohere-gentransskribering i realtidshistorikken i én Forbedr-menu"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechererkennung und erneute Cohere-Transkription im Echtzeitverlauf in einem Menü „Verbessern“ zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine speaker identification and Cohere re-transcription in realtime history into one Improve menu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combina la identificación de hablantes y la retranscripción con Cohere en el historial en tiempo real en un único menú Mejorar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regroupe l’identification des interlocuteurs et la retranscription Cohere dans l’historique en temps réel dans un seul menu Améliorer"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gabungkan identifikasi pembicara dan transkripsi ulang Cohere di riwayat waktu nyata ke dalam satu menu Tingkatkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riunisci l’identificazione dei parlanti e la ritrascrizione Cohere nella cronologia in tempo reale in un unico menu Migliora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイム履歴の話者識別とCohereによる再文字起こしを1つの「改善」メニューに統合"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 기록의 화자 식별과 Cohere 재전사를 하나의 개선 메뉴로 통합"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gabungkan pengecaman penutur dan transkripsi semula Cohere dalam sejarah masa nyata ke dalam satu menu Perbaiki"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samle talergjenkjenning og Cohere-transkribering på nytt i sanntidsloggen i én Forbedre-meny"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combineer sprekerherkenning en opnieuw transcriberen met Cohere in de realtime geschiedenis in één menu Verbeteren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz rozpoznawanie mówców i ponowną transkrypcję Cohere w historii na żywo w jedno menu Ulepsz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine a identificação de falantes e a retranscrição com Cohere no histórico em tempo real em um único menu Melhorar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå ihop talaridentifiering och Cohere-omtranskribering i realtidshistoriken i en enda Förbättra-meny"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı geçmişteki konuşmacı tanımlama ve Cohere yeniden dökümünü tek bir İyileştir menüsünde birleştirin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將即時記錄中的講者識別與 Cohere 重新轉寫整合至單一「改進」選單"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将实时历史记录中的说话人识别和 Cohere 重新转录整合到一个“改进”菜单中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將即時記錄中的講者識別與 Cohere 重新轉錄整合至單一「改進」選單"
+          }
+        }
+      }
+    },
     "Commit agreed Cohere sentences early and stop repeating reworded captions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4747,6 +4872,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入自己的 TTF 或 OTF 字型，用於翻譯結果"
+          }
+        }
+      }
+    },
+    "Improve automatic language detection and swapping, and tap the Best Result badge to see accuracy and naturalness scores" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحسين الكشف التلقائي عن اللغة والتبديل بينها، ويمكنك النقر على شارة «أفضل نتيجة» لعرض درجات الدقة والطبيعية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbedr automatisk sproggenkendelse og -skift, og tryk på mærket Bedste resultat for at se nøjagtigheds- og naturlighedsscores"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische Spracherkennung und -umschaltung verbessern sowie auf das Abzeichen „Bestes Ergebnis“ tippen, um Werte für Genauigkeit und Natürlichkeit anzuzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Improve automatic language detection and swapping, and tap the Best Result badge to see accuracy and naturalness scores"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejora la detección y el cambio automático de idioma, y toca la insignia Mejor resultado para ver las puntuaciones de precisión y naturalidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Améliore la détection et la permutation automatiques de la langue, et touchez le badge Meilleur résultat pour voir les scores de précision et de naturel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tingkatkan deteksi dan pertukaran bahasa otomatis, lalu ketuk lencana Hasil Terbaik untuk melihat skor akurasi dan kewajaran"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migliora il rilevamento e lo scambio automatico della lingua e tocca il badge Risultato migliore per vedere i punteggi di accuratezza e naturalezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動言語検出と切り替えを改善し、「最良の結果」バッジをタップして正確性と自然さのスコアを確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 언어 감지 및 전환을 개선하고 최상의 결과 배지를 탭해 정확도와 자연스러움 점수를 확인하세요"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tingkatkan pengesanan dan pertukaran bahasa automatik, dan ketik lencana Hasil Terbaik untuk melihat skor ketepatan dan kewajaran"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbedre automatisk språkgjenkjenning og bytte, og trykk på merket Beste resultat for å se poeng for nøyaktighet og naturlighet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbeter automatische taalherkenning en -wisseling en tik op de badge Beste resultaat om scores voor nauwkeurigheid en natuurlijkheid te zien"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ulepsz automatyczne wykrywanie i przełączanie języka oraz stuknij plakietkę Najlepszy wynik, aby zobaczyć oceny dokładności i naturalności"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhore a detecção e a troca automática de idioma e toque no selo Melhor resultado para ver as pontuações de precisão e naturalidade"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förbättra automatisk språkidentifiering och språkbyte, och tryck på märket Bästa resultat för att se poäng för noggrannhet och naturlighet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik dil algılama ve değiştirmeyi iyileştirin; doğruluk ve doğallık puanlarını görmek için En İyi Sonuç rozetine dokunun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改進自動語言偵測與切換，點按「最佳結果」徽章即可查看準確度與自然度評分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改进自动语言检测和切换，轻点“最佳结果”徽章即可查看准确度和自然度评分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改進自動語言偵測與切換，點一下「最佳結果」徽章即可查看準確度與自然度評分"
           }
         }
       }
