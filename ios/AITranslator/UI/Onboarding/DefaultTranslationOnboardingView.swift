@@ -12,7 +12,6 @@
     import SwiftUI
     import Translation
     import UIKit
-    import UserNotifications
 
     enum DefaultTranslationOnboardingOutcome {
         case dismissed
@@ -58,10 +57,8 @@
         @State private var freeModels: [ModelConfig] = []
         @State private var showCustomEndpointSheet = false
         @State private var experiencedModels: [String] = []
-        @State private var notificationAuthorized: Bool?
         @State private var selectedPremiumIDs: Set<String> = []
         @State private var selectedPlanProduct: Product?
-        @State private var purchasedTrialProduct: Product?
         /// Editable text the user can preview through the picked premium model.
         @State private var trialInputText: String = Self.grammarPracticeText
         @State private var trialSheetRequest: TrialSheetRequest?
@@ -73,10 +70,6 @@
         /// list. Cache-only loads keep this false so the picker doesn't flash a
         /// loading state on return visits.
         @State private var isLoadingPremiumModels = false
-        /// Days-before-trial-end the user wants to be reminded. nil means no
-        /// reminder ("Off") and is the default, so switching to a concrete day
-        /// is what surfaces the notification permission prompt, in context.
-        @State private var selectedReminderDaysBefore: Int?
         @State private var isOpeningSettings = false
         @State private var didLeaveForSettings = false
 
@@ -92,7 +85,6 @@
         private enum PremiumStage: Int, CaseIterable {
             case tryPremium
             case trialOffer
-            case trialReminder
         }
 
         private struct TrialSheetRequest: Identifiable {
@@ -381,14 +373,11 @@
                     .padding(.top, metrics.topPadding)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if premiumStage != .trialReminder {
-                    progressDots
-                        .padding(.top, DTLayout.footerTopSpacing)
-                        .padding(.bottom, DTLayout.dotsBottomSpacing)
-                }
+                progressDots
+                    .padding(.top, DTLayout.footerTopSpacing)
+                    .padding(.bottom, DTLayout.dotsBottomSpacing)
 
                 footerControls
-                    .padding(.top, premiumStage == .trialReminder ? DTLayout.footerTopSpacing : 0)
                     .padding(.bottom, metrics.footerBottomPadding)
             }
             .padding(.horizontal, metrics.horizontalPadding)
@@ -406,9 +395,7 @@
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: DTLayout.dotsBottomSpacing) {
-                    if premiumStage != .trialReminder {
-                        progressDots
-                    }
+                    progressDots
                     footerControls
                 }
                 .padding(.horizontal, metrics.horizontalPadding)
@@ -461,8 +448,6 @@
                     centeredContent(fill: fill) { tryPremiumPage }
                 case .trialOffer:
                     centeredContent(fill: fill) { trialOfferPage }
-                case .trialReminder:
-                    centeredContent(fill: fill) { trialReminderPage }
                 }
             }
         }
@@ -834,10 +819,6 @@
                 ?? storeManager.lifetimeProduct
         }
 
-        private var activeTrialProduct: Product? {
-            purchasedTrialProduct ?? storeManager.annualProduct
-        }
-
         private func isEligibleForFreeTrial(_ product: Product?) -> Bool {
             product.map { eligibleTrialProductIDs.contains($0.id) } ?? false
         }
@@ -895,43 +876,6 @@
             } below: {
                 trialPlansSection
                     .padding(.top, 16)
-            }
-        }
-
-        private var trialReminderPage: some View {
-            proReceiptPage("Thank You for Subscribing!", number: 8) {
-                if let product = activeTrialProduct, let trialEnd = trialEndDate(for: product) {
-                    ReceiptRule()
-                    TrialTimeline(
-                        startPrice: Decimal.zero.formatted(product.priceFormatStyle),
-                        startDate: Self.timelineDateFormatter.string(from: Date()).uppercased(),
-                        reminderDate: selectedReminderDate.map { Self.timelineDateFormatter.string(from: $0).uppercased() },
-                        renewDate: Self.timelineDateFormatter.string(from: trialEnd).uppercased(),
-                        renewPrice: trialRenewPriceLabel(for: product)
-                    )
-                    .padding(.vertical, 6)
-                }
-                ReceiptRule()
-                Group {
-                    if notificationAuthorized == false {
-                        Text("Notifications are off. Allow them in Settings to get a reminder.")
-                    } else if let reminderDate = selectedReminderDate {
-                        Text("We'll remind you on \(Self.timelineDateFormatter.string(from: reminderDate)).")
-                    } else {
-                        Text("Would you like a reminder before your trial ends?")
-                    }
-                }
-                .font(.system(size: 13))
-                .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 2)
-            } below: {
-                if !reminderOptions.isEmpty {
-                    reminderPicker
-                        .frame(width: 320)
-                        .padding(.top, 22)
-                }
             }
         }
 
@@ -1105,46 +1049,6 @@
                 : String(localized: "\(product.displayPrice)/mo")
         }
 
-        private var selectedReminderDate: Date? {
-            guard notificationAuthorized == true,
-                  let days = selectedReminderDaysBefore,
-                  let trialEnd = trialEndDate(for: activeTrialProduct)
-            else { return nil }
-            return reminderFireDate(daysBefore: days, trialEnd: trialEnd)
-        }
-
-        private var reminderPicker: some View {
-            HStack(spacing: 10) {
-                Image(systemName: "bell")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(paper.title)
-                    .accessibilityHidden(true)
-
-                Picker("Trial reminder", selection: $selectedReminderDaysBefore) {
-                    ForEach(reminderOptions, id: \.daysBefore) { option in
-                        Text(option.segmentLabel).tag(Optional(option.daysBefore))
-                    }
-                    Text("Off").tag(Int?.none)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .onChange(of: selectedReminderDaysBefore) { _, newValue in
-                    // Surface the notification permission prompt in context the moment the
-                    // user opts into a reminder, rather than deferring it to schedule time.
-                    guard newValue != nil else { return }
-                    notificationAuthorized = nil
-                    Task {
-                        let granted = await requestNotificationAuthorization()
-                        guard selectedReminderDaysBefore == newValue else { return }
-                        notificationAuthorized = granted
-                        if !granted {
-                            selectedReminderDaysBefore = nil
-                        }
-                    }
-                }
-            }
-        }
-
         private var trialPrimaryTitle: LocalizedStringKey {
             if let product = activePlanProduct, isEligibleForFreeTrial(product) {
                 if storeManager.isPurchasing {
@@ -1174,88 +1078,6 @@
 
         private func trialDurationText(for product: Product?) -> String? {
             freeTrialPeriod(for: product)?.tlingoDurationText
-        }
-
-        private struct ReminderOption {
-            let daysBefore: Int
-            let segmentLabel: String
-        }
-
-        private static let timelineDateFormatter: DateFormatter = {
-            let formatter = DateFormatter()
-            formatter.setLocalizedDateFormatFromTemplate("MMMd")
-            return formatter
-        }()
-
-        /// When the free trial would end, relative to now. nil when the
-        /// resolved product carries no free-trial introductory offer.
-        private func trialEndDate(for product: Product?) -> Date? {
-            guard let components = freeTrialPeriod(for: product)?.tlingoDateComponents else { return nil }
-            return Calendar.current.date(byAdding: components, to: Date())
-        }
-
-        /// Reminder fires at 9 AM local on the day `daysBefore` the trial ends.
-        private func reminderFireDate(daysBefore: Int, trialEnd: Date) -> Date? {
-            let calendar = Calendar.current
-            guard let shifted = calendar.date(byAdding: .day, value: -daysBefore, to: trialEnd) else { return nil }
-            return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: shifted)
-        }
-
-        private var reminderOptions: [ReminderOption] {
-            reminderOptions(for: activeTrialProduct)
-        }
-
-        private func reminderOptions(for product: Product?) -> [ReminderOption] {
-            guard let trialEnd = trialEndDate(for: product) else { return [] }
-            let now = Date()
-            return [2, 1].compactMap { days in
-                guard let fireDate = reminderFireDate(daysBefore: days, trialEnd: trialEnd), fireDate > now else {
-                    return nil
-                }
-                let segmentLabel = days == 1 ? String(localized: "1 day") : String(localized: "\(days) days")
-                return ReminderOption(
-                    daysBefore: days,
-                    segmentLabel: segmentLabel
-                )
-            }
-        }
-
-        /// Requests local-notification authorization. Local notifications need
-        /// no entitlement or Info.plist key — only this runtime authorization,
-        /// and asking again once the status is determined is a no-op.
-        @discardableResult
-        private func requestNotificationAuthorization() async -> Bool {
-            (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-        }
-
-        private func scheduleSelectedReminders() {
-            guard let days = selectedReminderDaysBefore,
-                  let trialEnd = trialEndDate(for: activeTrialProduct),
-                  let fireDate = reminderFireDate(daysBefore: days, trialEnd: trialEnd),
-                  fireDate > Date()
-            else { return }
-
-            Task {
-                guard await requestNotificationAuthorization() else { return }
-                let content = UNMutableNotificationContent()
-                content.title = String(localized: "Your TLingo trial is ending")
-                content.body = days == 1
-                    ? String(localized: "Your free trial ends tomorrow. Tap to manage your subscription.")
-                    : String(localized: "Your free trial ends in \(days) days. Tap to manage your subscription.")
-                content.sound = .default
-                TrialReminderNotification.configure(content)
-                let triggerComponents = Calendar.current.dateComponents(
-                    [.year, .month, .day, .hour, .minute],
-                    from: fireDate
-                )
-                let trigger = UNCalendarNotificationTrigger(dateMatching: triggerComponents, repeats: false)
-                let request = UNNotificationRequest(
-                    identifier: TrialReminderNotification.identifier,
-                    content: content,
-                    trigger: trigger
-                )
-                try? await UNUserNotificationCenter.current().add(request)
-            }
         }
 
         private func loadPremiumModels() async {
@@ -1319,7 +1141,6 @@
 
         private func startSelectedPlanPurchase() async {
             guard let product = activePlanProduct else { return }
-            purchasedTrialProduct = isEligibleForFreeTrial(product) ? product : nil
             await storeManager.purchase(product)
             await entitlement.refresh()
             #if DEBUG
@@ -1335,7 +1156,6 @@
                     .warning("Debug StoreKit invalidDeviceVerification; advancing onboarding test flow")
                 await handlePremiumUnlocked()
             } else if let message = storeManager.purchaseError {
-                purchasedTrialProduct = nil
                 defaultTranslationOnboardingLogger
                     .error("Onboarding purchase failed without premium after refresh: \(message, privacy: .public)")
                 purchaseFailureAlert = PurchaseFailureAlert(
@@ -1345,7 +1165,6 @@
                     )
                 )
             } else {
-                purchasedTrialProduct = nil
                 defaultTranslationOnboardingLogger
                     .info("Onboarding purchase returned without premium or error; waiting for transaction updates")
             }
@@ -1360,16 +1179,6 @@
                 ? ModelConfig.defaultEnabledModelIDs(cloudModels: catalog)
                 : preferences.enabledModelIDs
             preferences.setEnabledModelIDs(base.union(selectedPremiumIDs))
-
-            let shouldShowReminder = purchasedTrialProduct.map { product in
-                trialEndDate(for: product) != nil && !reminderOptions(for: product).isEmpty
-            } ?? false
-            if shouldShowReminder {
-                animateStep {
-                    premiumStage = .trialReminder
-                }
-                return
-            }
 
             await celebrateThenFinish()
         }
@@ -1443,11 +1252,6 @@
                     Task { await startSelectedPlanPurchase() }
                 }
                 trialLegalFooter
-            case .trialReminder:
-                primaryButton("Start translating") {
-                    scheduleSelectedReminders()
-                    onFinished(.dismissed)
-                }
             }
         }
 
@@ -1554,16 +1358,6 @@
                     step = .success
                     premiumStage = .trialOffer
                     Task { await loadTrialProducts() }
-                case "trialReminder":
-                    step = .success
-                    premiumStage = .trialReminder
-                    Task {
-                        await loadTrialProducts()
-                        if let annual = storeManager.annualProduct {
-                            purchasedTrialProduct = annual
-                            eligibleTrialProductIDs.insert(annual.id)
-                        }
-                    }
                 default:
                     break
                 }
