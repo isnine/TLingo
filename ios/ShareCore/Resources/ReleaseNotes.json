@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "5.7.16",
+      "items": [
+        {
+          "kind": "improved",
+          "text": "Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card"
+        },
+        {
+          "kind": "fixed",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns"
+        },
+        {
+          "kind": "fixed",
+          "text": "Reload the model list automatically after the connection recovers and keep selected Pro models in sync"
+        }
+      ]
+    },
+    {
       "version": "5.7.15",
       "items": [
         {

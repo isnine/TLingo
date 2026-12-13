@@ -1120,7 +1120,8 @@
             "value" : "剩餘 %@"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "%@ must be downloaded before starting realtime translation." : {
       "localizations" : {
@@ -75237,7 +75238,6 @@
       }
     },
     "Network error. Please try again." : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -163794,7 +163794,8 @@
             "value" : "永久"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "https://<resource>.openai.azure.com" : {
       "extractionState" : "stale",

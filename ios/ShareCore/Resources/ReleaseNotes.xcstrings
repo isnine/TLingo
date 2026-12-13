@@ -9626,6 +9626,131 @@
         }
       }
     },
+    "Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توفير خياري «إعادة المحاولة» و«فتح الإعدادات» عند تعذر تحميل النماذج أو الخطط في المقدمة، وإعادة المحاولة تلقائياً عند عودة الاتصال"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis Prøv igen og Åbn Indstillinger, når introduktionen ikke kan indlæse modeller eller abonnementer, og prøv automatisk igen, når forbindelsen er tilbage"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erneut versuchen“ und „Einstellungen öffnen“ anbieten, wenn in der Einführung keine Modelle oder Tarife geladen werden können, und automatisch erneut versuchen, sobald die Verbindung wiederhergestellt ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofrecer Reintentar y Abrir Ajustes cuando la introducción no pueda cargar modelos o planes, y reintentar automáticamente al recuperar la conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposer Réessayer et Ouvrir les réglages lorsque l’introduction ne peut pas charger les modèles ou les forfaits, et réessayer automatiquement dès le retour de la connexion"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan Coba Lagi dan Buka Pengaturan saat pengenalan tidak dapat memuat model atau paket, lalu coba lagi secara otomatis saat koneksi kembali"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offri Riprova e Apri Impostazioni quando l'introduzione non riesce a caricare modelli o piani, e riprova automaticamente al ritorno della connessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イントロダクションでモデルやプランを読み込めないときに「再試行」と「設定を開く」を表示し、接続が戻ると自動で再試行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소개 화면에서 모델이나 요금제를 불러오지 못할 때 다시 시도 및 설정 열기를 제공하고, 연결이 복구되면 자동으로 다시 시도합니다"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tawarkan Cuba Semula dan Buka Seting apabila pengenalan tidak dapat memuatkan model atau pelan, dan cuba semula secara automatik apabila sambungan kembali"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilby Prøv igjen og Åpne Innstillinger når introduksjonen ikke kan laste inn modeller eller abonnementer, og prøv automatisk på nytt når tilkoblingen er tilbake"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bied Opnieuw proberen en Open Instellingen aan wanneer de introductie geen modellen of abonnementen kan laden, en probeer automatisch opnieuw zodra de verbinding terug is"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj opcje Spróbuj ponownie i Otwórz Ustawienia, gdy wprowadzenie nie może wczytać modeli ani planów, i ponawiaj próbę automatycznie po powrocie połączenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oferecer Tentar novamente e Abrir Ajustes quando a introdução não conseguir carregar modelos ou planos, e tentar novamente automaticamente quando a conexão voltar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erbjud Försök igen och Öppna Inställningar när introduktionen inte kan läsa in modeller eller abonnemang, och försök automatiskt igen när anslutningen återkommer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanıtım ekranı modelleri veya planları yükleyemediğinde Yeniden Dene ve Ayarları Aç seçeneklerini sun ve bağlantı geri geldiğinde otomatik olarak yeniden dene"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當簡介無法載入模型或方案時提供「重試」與「打開設定」，並在連線恢復後自動重試"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当简介无法加载模型或方案时提供“重试”和“打开设置”，并在连接恢复后自动重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當簡介無法載入模型或方案時提供「重試」與「打開設定」，並在連線恢復後自動重試"
+          }
+        }
+      }
+    },
     "Offer a one-time Lifetime discount when you close the upgrade screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13626,6 +13751,131 @@
         }
       }
     },
+    "Reload the model list automatically after the connection recovers and keep selected Pro models in sync" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تحميل قائمة النماذج تلقائياً بعد استعادة الاتصال وإبقاء نماذج Pro المحددة متزامنة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genindlæs modellisten automatisk, når forbindelsen er genoprettet, og hold valgte Pro-modeller synkroniserede"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellliste nach Wiederherstellung der Verbindung automatisch neu laden und ausgewählte Pro-Modelle synchron halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload the model list automatically after the connection recovers and keep selected Pro models in sync"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recargar automáticamente la lista de modelos al recuperar la conexión y mantener sincronizados los modelos Pro seleccionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recharger automatiquement la liste des modèles après le rétablissement de la connexion et maintenir la synchronisation des modèles Pro sélectionnés"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muat ulang daftar model secara otomatis setelah koneksi pulih dan jaga agar model Pro yang dipilih tetap sinkron"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricarica automaticamente l'elenco dei modelli al ripristino della connessione e mantieni sincronizzati i modelli Pro selezionati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続復旧後にモデル一覧を自動で再読み込みし、選択したProモデルの同期を維持"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결이 복구된 후 모델 목록을 자동으로 다시 불러오고 선택한 Pro 모델의 동기화를 유지합니다"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muat semula senarai model secara automatik selepas sambungan pulih dan kekalkan penyegerakan model Pro yang dipilih"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last inn modellisten automatisk på nytt etter at tilkoblingen er gjenopprettet, og hold valgte Pro-modeller synkronisert"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laad de modellijst automatisch opnieuw nadat de verbinding is hersteld en houd geselecteerde Pro-modellen gesynchroniseerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie wczytuj ponownie listę modeli po przywróceniu połączenia i utrzymuj synchronizację wybranych modeli Pro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recarregar a lista de modelos automaticamente após a conexão voltar e manter os modelos Pro selecionados sincronizados"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läs in modellistan automatiskt på nytt när anslutningen återställts och håll valda Pro-modeller synkroniserade"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı geri geldikten sonra model listesini otomatik olarak yeniden yükle ve seçili Pro modellerini senkronize tut"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線恢復後自動重新載入模型列表，並保持已選 Pro 模型同步"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接恢复后自动重新加载模型列表，并保持所选 Pro 模型同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線恢復後自動重新載入模型列表，並保持所選 Pro 模型同步"
+          }
+        }
+      }
+    },
     "Remember caption display mode across realtime sessions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15372,6 +15622,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "透過電子郵件傳送意見回饋並自動附上診斷記錄"
+          }
+        }
+      }
+    },
+    "Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الخطة السنوية كخطة مميزة في شاشة الاشتراك، مع عداد تنازلي لعرض «مدى الحياة» على بطاقتها"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis Årlig som fremhævet abonnement på abonnementsskærmen med nedtælling til Livstid-tilbuddet på dets kort"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Jährlich“ im Abo-Bildschirm als empfohlenes Abo anzeigen, mit dem Countdown für das Lifetime-Angebot auf der entsprechenden Karte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Anual como plan destacado en la pantalla de suscripción, con la cuenta atrás de la oferta Vitalicia en su tarjeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher Annuel comme forfait mis en avant sur l’écran d’abonnement, avec le compte à rebours de l’offre À vie sur sa carte"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan Tahunan sebagai paket unggulan di layar langganan, dengan hitung mundur penawaran Seumur Hidup di kartunya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra Annuale come piano in evidenza nella schermata di abbonamento, con il conto alla rovescia dell'offerta A vita sulla relativa scheda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サブスクリプション画面で年額プランをおすすめとして表示し、買い切りプランのカードにオファーのカウントダウンを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독 화면에서 연간 요금제를 추천 요금제로 표시하고, 평생 이용권 카드에 할인 카운트다운을 표시합니다"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paparkan Tahunan sebagai pelan pilihan pada skrin langganan, dengan kira detik tawaran Seumur Hidup pada kadnya"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis Årlig som fremhevet abonnement på abonnementsskjermen, med nedtelling for Livstid-tilbudet på kortet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon Jaarlijks als aanbevolen abonnement in het abonnementsscherm, met de aftelling voor de Levenslang-aanbieding op de bijbehorende kaart"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj plan Roczny jako wyróżniony na ekranie subskrypcji, z odliczaniem oferty Dożywotniej na jej karcie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Anual como o plano em destaque na tela de assinatura, com a contagem regressiva da oferta Vitalícia em seu cartão"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa Årlig som utvalt abonnemang på abonnemangsskärmen, med nedräkning för Livstid-erbjudandet på dess kort"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonelik ekranında Yıllık planı öne çıkan plan olarak göster ve Ömür Boyu teklifinin geri sayımını kartında göster"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在訂閱畫面中將年費方案顯示為精選方案，並在終身方案卡片上顯示優惠倒數計時"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在订阅界面中将年付方案显示为精选方案，并在终身方案卡片上显示优惠倒计时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在訂閱畫面中將年費方案顯示為精選方案，並在終身方案卡片上顯示優惠倒數計時"
           }
         }
       }

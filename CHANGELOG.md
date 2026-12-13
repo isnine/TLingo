@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.16] - 2026-12-12
+
+### Improved
+
+- [Both] Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card
+
+### Fixed
+
+- [iOS] Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns
+- [Both] Reload the model list automatically after the connection recovers and keep selected Pro models in sync
+
 ## [5.7.15] - 2026-12-11
 
 ### Added
