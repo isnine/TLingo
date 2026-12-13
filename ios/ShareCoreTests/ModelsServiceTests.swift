@@ -1,8 +1,7 @@
 import Foundation
 import os
-import Testing
-
 @testable import ShareCore
+import Testing
 
 @Suite("ModelsService", .serialized)
 struct ModelsServiceTests {
@@ -38,6 +37,30 @@ struct ModelsServiceTests {
         #expect(throws: ModelsServiceError.self) {
             try ModelsService.validatedModels([])
         }
+    }
+
+    @Test("Posts modelsCatalogDidUpdate when a fetch succeeds")
+    func postsNotificationWhenFetchSucceeds() async throws {
+        ModelsURLProtocol.reset()
+        let service = ModelsService(
+            urlSession: URLSession(configuration: ModelsURLProtocol.configuration),
+            usesDiskCache: false,
+            monitorsConnectivity: false
+        )
+        var notificationCount = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: .modelsCatalogDidUpdate,
+            object: service,
+            queue: nil
+        ) { _ in
+            notificationCount += 1
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        _ = try await service.fetchModels(forceRefresh: true)
+
+        #expect(notificationCount == 1)
+        #expect(service.getCachedCloudModels()?.map(\.id) == ["gpt-test"])
     }
 }
 

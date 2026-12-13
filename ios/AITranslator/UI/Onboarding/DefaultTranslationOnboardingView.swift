@@ -27,6 +27,11 @@
     private enum DTLayout {
         static let footerTopSpacing: CGFloat = 20
         static let primaryButtonHeight: CGFloat = 50
+        static let secondaryButtonHeight: CGFloat = 44
+        static let footerButtonSpacing: CGFloat = 10
+        static let printerOverlap: CGFloat = 26
+        static let titleAreaHeight: CGFloat = 84
+        static let planAreaHeight: CGFloat = 152
         static let introSpacing: CGFloat = 26
         static let dotsBottomSpacing: CGFloat = 10
         static let dotSize: CGFloat = 7
@@ -45,7 +50,7 @@
 
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var step: Step = .intro
-        @State private var isMovingForward = true
+        @Namespace private var printerTransition
         @State private var showCelebration = false
         @State private var didUnlockPremiumInFlow = false
         @State private var didTriggerSuccessEffects = false
@@ -72,6 +77,7 @@
         /// list. Cache-only loads keep this false so the picker doesn't flash a
         /// loading state on return visits.
         @State private var isLoadingPremiumModels = false
+        @State private var modelsLoadError: Error?
         @State private var isOpeningSettings = false
         @State private var didLeaveForSettings = false
 
@@ -112,6 +118,8 @@
             let topPadding: CGFloat
             let footerBottomPadding: CGFloat
             let fixedContentHeight: CGFloat
+            let paperHeight: CGFloat
+            let trialPaperHeight: CGFloat
 
             init(size: CGSize, safeAreaInsets: EdgeInsets) {
                 horizontalPadding = size.width >= 430 ? 28 : 20
@@ -126,6 +134,14 @@
                     + (DTLayout.dotSize + 16)
                     + footerBottomPadding
                 fixedContentHeight = max(0, size.height - topPadding - fixedFooterHeight)
+                let footerHeight = DTLayout.footerTopSpacing + DTLayout.dotSize + 16 + DTLayout.dotsBottomSpacing
+                    + DTLayout.primaryButtonHeight + DTLayout.footerButtonSpacing + DTLayout.secondaryButtonHeight
+                    + footerBottomPadding
+                let printerHeight = min(mediaWidth, 356) * 78 / 356 - DTLayout.printerOverlap
+                let standardAvailable = size.height - topPadding - footerHeight - printerHeight - DTLayout.titleAreaHeight
+                let trialAvailable = size.height - topPadding - footerHeight - printerHeight - DTLayout.planAreaHeight
+                paperHeight = max(280, min(standardAvailable, size.height * 0.68))
+                trialPaperHeight = max(280, min(trialAvailable, size.height * 0.6))
             }
 
             func heroScale() -> CGFloat {
@@ -215,7 +231,24 @@
                 }
                 if phase == .active {
                     preferences.refreshFromDefaults()
+                    loadModelsIfNeeded()
+                    if !freeModels.isEmpty || (isMember && !premiumModels.isEmpty) {
+                        retryFailedActionPreviewIfNeeded()
+                    }
+                    if step == .success, !hasLoadedTrialEligibility,
+                       storeManager.products.isEmpty, !storeManager.isLoadingProducts
+                    {
+                        Task { await loadTrialProducts() }
+                    }
                 }
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .modelsCatalogDidUpdate, object: ModelsService.shared)
+                    .receive(on: RunLoop.main)
+            ) { _ in
+                guard let cached = ModelsService.shared.getCachedCloudModels(), !cached.isEmpty else { return }
+                applyCatalogModels(cached)
+                modelsLoadError = nil
             }
             .onChange(of: step) { _, newStep in
                 if newStep == .tryIt {
@@ -227,12 +260,24 @@
             }
             .task(id: actionPreview.requestID) {
                 guard let action = actionPreview.action, actionPreview.result == nil else { return }
+                var fetchError: Error?
                 if freeModels.isEmpty {
-                    await loadPremiumModels()
+                    fetchError = await loadPremiumModels()
                 }
                 guard !Task.isCancelled else { return }
-                guard let model = ModelConfig.onboardingFreeCloudModels(in: freeModels).first else {
-                    actionPreview.result = .failure(String(localized: "No models available"))
+                let previewModel = ModelConfig.onboardingFreeCloudModels(in: freeModels).first
+                    ?? (isMember ? premiumModels.first : nil)
+                    ?? (FoundationModelService.availability.isAvailable ? .foundationModel : nil)
+                guard let model = previewModel else {
+                    let error = fetchError ?? modelsLoadError
+                    let message = OnboardingNetworkError.userFacingMessage(
+                        for: error,
+                        fallback: String(localized: "No models available")
+                    )
+                    actionPreview.result = .failure(
+                        message,
+                        isConnectivityError: OnboardingNetworkError.isConnectivityError(error)
+                    )
                     return
                 }
                 let results = await LLMService.shared.perform(
@@ -258,8 +303,8 @@
                 guard isPremium, step == .success, premiumStage == .trialOffer else { return }
                 handlePremiumUnlocked()
             }
-            .task(id: step == .success && premiumStage == nil) {
-                guard step == .success, premiumStage == nil else { return }
+            .task(id: step == .success) {
+                guard step == .success else { return }
                 if premiumModels.isEmpty {
                     await loadPremiumModels()
                 }
@@ -363,34 +408,22 @@
             withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.42), change)
         }
 
-        private func navigate(forward: Bool, _ change: @escaping () -> Void) {
-            if isMovingForward == forward {
-                animateStep(change)
-            } else {
-                isMovingForward = forward
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-                    animateStep(change)
-                }
-            }
-        }
-
         private func goTo(_ newStep: Step) {
-            navigate(forward: newStep.rawValue >= step.rawValue) {
+            animateStep {
                 step = newStep
             }
         }
 
         private func loadModelsIfNeeded() {
-            if premiumModels.isEmpty, freeModels.isEmpty {
-                Task { await loadPremiumModels() }
-            }
+            guard !isLoadingPremiumModels, premiumModels.isEmpty, freeModels.isEmpty else { return }
+            Task { await loadPremiumModels() }
         }
 
         private func fixedLayout(metrics: LayoutMetrics) -> some View {
             VStack(spacing: 0) {
                 pageContent(metrics: metrics, fill: true)
                     .padding(.top, metrics.topPadding)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 progressDots
                     .padding(.top, DTLayout.footerTopSpacing)
@@ -429,56 +462,79 @@
                 scene(metrics: metrics, fill: fill)
                     .padding(.horizontal, metrics.horizontalPadding)
                     .frame(maxWidth: .infinity)
-                    .id(progressIndex)
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .move(edge: isMovingForward ? .trailing : .leading),
-                                removal: .move(edge: isMovingForward ? .leading : .trailing)
-                            )
-                    )
+                    .transition(.opacity)
             }
             .clipped()
         }
 
         @ViewBuilder
         private func scene(metrics: LayoutMetrics, fill: Bool) -> some View {
+            if step == .intro {
+                introPage(metrics: metrics)
+                    .frame(maxHeight: fill ? .infinity : nil)
+            } else if step == .success, premiumStage == .trialOffer {
+                trialOfferPage(metrics: metrics)
+            } else {
+                VStack(spacing: 28) {
+                    printerStage(height: metrics.paperHeight) {
+                        receiptContent
+                            .modifier(PaperFeed())
+                            .id(progressIndex)
+                            .transition(reduceMotion ? .opacity : .asymmetric(
+                                insertion: .identity,
+                                removal: .offset(y: -36).combined(with: .opacity)
+                                    .animation(.easeOut(duration: 0.18))
+                            ))
+                    }
+                    pageTitle(receiptTitle)
+                        .id(progressIndex)
+                        .transition(reduceMotion ? .opacity : .asymmetric(
+                            insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.15)),
+                            removal: .opacity.animation(.easeOut(duration: 0.12))
+                        ))
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+
+        private func printerStage(height: CGFloat, @ViewBuilder paper: () -> some View) -> some View {
+            VStack(spacing: -DTLayout.printerOverlap) {
+                ScrollView {
+                    paper()
+                        .frame(maxWidth: .infinity)
+                }
+                .defaultScrollAnchor(.bottom, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: height)
+                sharedPrinter
+            }
+        }
+
+        private var receiptTitle: LocalizedStringKey {
             switch step {
-            case .intro:
-                centeredContent(fill: fill) { introPage(metrics: metrics) }
-            case .provider:
-                centeredContent(fill: fill) { providerPage }
-            case .settings:
-                centeredContent(fill: fill) { settingsPage }
-            case .actions:
-                centeredContent(fill: fill) {
-                    receiptPage("Custom Action") { ActionSampler(preview: $actionPreview) }
-                }
-            case .tryIt:
-                centeredContent(fill: fill) { tryItPage }
-            case .success:
-                switch premiumStage {
-                case .none:
-                    centeredContent(fill: fill) { memberPage }
-                case .tryPremium:
-                    centeredContent(fill: fill) { tryPremiumPage }
-                case .trialOffer:
-                    centeredContent(fill: fill) { trialOfferPage }
-                }
+            case .intro: ""
+            case .tryIt: hasCompletedTranslationDemo ? "Ready" : "Try it now"
+            case .actions: "Custom Action"
+            case .settings: "Use TLingo in every app"
+            case .provider: "The latest models"
+            case .success: premiumStage == .tryPremium ? "Try Grammar Check" : "You're a TLingo Pro member"
             }
         }
 
         @ViewBuilder
-        private func centeredContent(fill: Bool, @ViewBuilder _ content: () -> some View) -> some View {
-            if fill {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    content()
-                    Spacer(minLength: 0)
+        private var receiptContent: some View {
+            switch step {
+            case .intro: EmptyView()
+            case .tryIt: tryItPage
+            case .actions: ActionSampler(preview: $actionPreview, onOpenSettings: openAppSettings)
+            case .settings: settingsPage
+            case .provider: providerPage
+            case .success:
+                if premiumStage == .tryPremium {
+                    tryPremiumPage
+                } else {
+                    memberPage
                 }
-            } else {
-                content()
             }
         }
 
@@ -524,7 +580,7 @@
         /// skipped.
         private func goToPage(_ index: Int) {
             guard index < progressIndex else { return }
-            navigate(forward: false) {
+            animateStep {
                 if index < premiumBaseIndex {
                     premiumStage = nil
                     step = Step(rawValue: index) ?? step
@@ -555,19 +611,9 @@
                 .fixedSize(horizontal: false, vertical: true)
         }
 
-        private func receiptPage(
-            _ title: LocalizedStringKey,
-            @ViewBuilder receipt: () -> some View
-        ) -> some View {
-            VStack(spacing: 28) {
-                VStack(spacing: -26) {
-                    receipt()
-                        .modifier(PaperFeed())
-                    ReceiptPrinter()
-                }
-                pageTitle(title)
-            }
-            .frame(maxWidth: .infinity)
+        private var sharedPrinter: some View {
+            ReceiptPrinter()
+                .matchedGeometryEffect(id: "printer", in: printerTransition, properties: reduceMotion ? [] : .frame)
         }
 
         private var modelsReceiptInsets: EdgeInsets {
@@ -575,42 +621,45 @@
         }
 
         private var providerPage: some View {
-            receiptPage("The latest models") {
-                ReceiptPaper(width: DTLayout.modelsWidth, spacing: 2, insets: modelsReceiptInsets) {
-                    ReceiptHeader(number: 5) {
-                        Text(verbatim: "MODELS")
-                    }
-                    ReceiptRule()
-                        .padding(.bottom, 4)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(verbatim: "Gracias por tu ayuda.")
-                            .fontWeight(.bold)
-                        ForEach(["Thanks for your help.", "I appreciate your help."], id: \.self) { text in
-                            HStack {
-                                Image(systemName: "arrow.turn.down.right")
-                                    .foregroundStyle(.indigo)
-                                Text(verbatim: text)
-                            }
+            ReceiptPaper(width: DTLayout.modelsWidth, spacing: 2, insets: modelsReceiptInsets) {
+                ReceiptHeader(number: 5) {
+                    Text(verbatim: "MODELS")
+                }
+                ReceiptRule()
+                    .padding(.bottom, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: "Gracias por tu ayuda.")
+                        .fontWeight(.bold)
+                    ForEach(["Thanks for your help.", "I appreciate your help."], id: \.self) { text in
+                        HStack {
+                            Image(systemName: "arrow.turn.down.right")
+                                .foregroundStyle(.indigo)
+                            Text(verbatim: text)
                         }
                     }
-                    .padding(.vertical, 10)
-                    ReceiptRule()
-                        .padding(.vertical, 4)
-                    if premiumModels.isEmpty, freeModels.isEmpty, isLoadingPremiumModels {
+                }
+                .padding(.vertical, 10)
+                ReceiptRule()
+                    .padding(.vertical, 4)
+                if premiumModels.isEmpty, freeModels.isEmpty {
+                    if isLoadingPremiumModels {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 20)
                     } else {
-                        ForEach(premiumModels, id: \.id) { model in
-                            modelRow(model, tag: "PRO", isPro: true)
-                        }
-                        if !premiumModels.isEmpty, !freeModels.isEmpty {
-                            ReceiptRule()
-                                .padding(.vertical, 4)
-                        }
-                        ForEach(freeModels, id: \.id) { model in
-                            modelRow(model, tag: "FREE", isPro: false)
-                        }
+                        modelsRecoveryView
+                            .padding(.vertical, 12)
+                    }
+                } else {
+                    ForEach(premiumModels, id: \.id) { model in
+                        modelRow(model, tag: "PRO", isPro: true)
+                    }
+                    if !premiumModels.isEmpty, !freeModels.isEmpty {
+                        ReceiptRule()
+                            .padding(.vertical, 4)
+                    }
+                    ForEach(freeModels, id: \.id) { model in
+                        modelRow(model, tag: "FREE", isPro: false)
                     }
                 }
             }
@@ -651,70 +700,66 @@
         }
 
         private var settingsPage: some View {
-            receiptPage("Use TLingo in every app") {
-                ReceiptPaper(width: 310) {
-                    ReceiptHeader(number: 4)
-                    ReceiptRule()
-                    Text("Settings › Apps › Default Apps")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(OnboardingPaperPalette.inkSecondary)
-                    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    Image("DefaultTranslationSettings")
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(shape)
-                        .overlay(shape.stroke(.black.opacity(0.06), lineWidth: 1))
-                        .accessibilityLabel(Text("Translation set to TLingo in Default Apps"))
-                }
+            ReceiptPaper(width: 310) {
+                ReceiptHeader(number: 4)
+                ReceiptRule()
+                Text("Settings › Apps › Default Apps")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(OnboardingPaperPalette.inkSecondary)
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                Image("DefaultTranslationSettings")
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(shape)
+                    .overlay(shape.stroke(.black.opacity(0.06), lineWidth: 1))
+                    .accessibilityLabel(Text("Translation set to TLingo in Default Apps"))
             }
         }
 
         private var tryItPage: some View {
-            receiptPage(hasCompletedTranslationDemo ? "Ready" : "Try it now") {
-                ReceiptPaper(width: 290) {
-                    ReceiptHeader(number: 2, leading: { EmptyView() }, trailing: {
-                        TrialWaitingDot(isDone: hasCompletedTranslationDemo)
-                    })
-                    ReceiptRule()
-                    let gifShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    TranslationDemo()
-                        .frame(width: 180, height: 240)
-                        .clipShape(gifShape)
-                        .overlay(gifShape.stroke(.black.opacity(0.08), lineWidth: 1))
-                        .shadow(color: paper.shadow, radius: 3, x: 0, y: 2)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityHidden(true)
-                    ReceiptRule()
-                    OnboardingTrialTextEditor(
-                        text: $practiceInputText,
-                        font: Self.practiceFont,
-                        textColor: UIColor(OnboardingPaperPalette.ink),
-                        isEditable: false,
-                        textContainerInset: .zero,
-                        lineFragmentPadding: 0,
-                        customActionTitle: String(localized: "Translate"),
-                        onCustomAction: { selectedText in
-                            Task { await presentTranslationTrialSheet(inputText: selectedText) }
-                        },
-                        onFeedback: {
-                            composeFeedbackEmail()
-                        },
-                        onSelect: {
-                            hasSelectedPracticeText = true
-                        }
-                    )
-                    .overlay(alignment: .topLeading) {
-                        if !hasCompletedTranslationDemo, !hasSelectedPracticeText {
-                            PracticeSelectionHint(phrase: "The quickest way", font: Self.practiceFont)
-                                .transition(.opacity)
-                        }
+            ReceiptPaper(width: 290) {
+                ReceiptHeader(number: 2, leading: { EmptyView() }, trailing: {
+                    TrialWaitingDot(isDone: hasCompletedTranslationDemo)
+                })
+                ReceiptRule()
+                let gifShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                TranslationDemo()
+                    .frame(width: 180, height: 240)
+                    .clipShape(gifShape)
+                    .overlay(gifShape.stroke(.black.opacity(0.08), lineWidth: 1))
+                    .shadow(color: paper.shadow, radius: 3, x: 0, y: 2)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+                ReceiptRule()
+                OnboardingTrialTextEditor(
+                    text: $practiceInputText,
+                    font: Self.practiceFont,
+                    textColor: UIColor(OnboardingPaperPalette.ink),
+                    isEditable: false,
+                    textContainerInset: .zero,
+                    lineFragmentPadding: 0,
+                    customActionTitle: String(localized: "Translate"),
+                    onCustomAction: { selectedText in
+                        Task { await presentTranslationTrialSheet(inputText: selectedText) }
+                    },
+                    onFeedback: {
+                        composeFeedbackEmail()
+                    },
+                    onSelect: {
+                        hasSelectedPracticeText = true
                     }
-                    .animation(.easeOut(duration: 0.2), value: hasSelectedPracticeText)
-                    if hasCompletedTranslationDemo {
-                        ReceiptStamp(title: "TRIED ✓")
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.vertical, 6)
+                )
+                .overlay(alignment: .topLeading) {
+                    if !hasCompletedTranslationDemo, !hasSelectedPracticeText {
+                        PracticeSelectionHint(phrase: "The quickest way", font: Self.practiceFont)
+                            .transition(.opacity)
                     }
+                }
+                .animation(.easeOut(duration: 0.2), value: hasSelectedPracticeText)
+                if hasCompletedTranslationDemo {
+                    ReceiptStamp(title: "TRIED ✓")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.vertical, 6)
                 }
             }
         }
@@ -726,67 +771,82 @@
         }
 
         private var memberPage: some View {
-            receiptPage("You're a TLingo Pro member") {
-                ReceiptPaper(width: DTLayout.modelsWidth, spacing: 6, insets: modelsReceiptInsets) {
-                    ReceiptHeader(number: 6) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(OnboardingPaperPalette.accent)
-                            .accessibilityLabel(Text("Premium Models"))
+            let visiblePremium = premiumModels.filter { $0.isPremium && !$0.hidden }
+            return ReceiptPaper(width: DTLayout.modelsWidth, spacing: 6, insets: modelsReceiptInsets) {
+                ReceiptHeader(number: 6) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(OnboardingPaperPalette.accent)
+                        .accessibilityLabel(Text("Premium Models"))
+                }
+                ReceiptRule()
+                    .padding(.bottom, 4)
+                if visiblePremium.isEmpty {
+                    if isLoadingPremiumModels {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 20)
+                    } else {
+                        modelsRecoveryView
+                            .padding(.vertical, 12)
                     }
-                    ReceiptRule()
-                        .padding(.bottom, 4)
-                    ForEach(premiumModels.filter { $0.isPremium && !$0.hidden }, id: \.id) { model in
+                } else {
+                    ForEach(visiblePremium, id: \.id) { model in
                         modelRow(model)
                     }
-                    ReceiptStamp(title: "UNLOCKED ✓", delay: PaperFeed.stampDelay)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.vertical, 8)
                 }
+                ReceiptStamp(title: "UNLOCKED ✓", delay: PaperFeed.stampDelay)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.vertical, 8)
             }
         }
 
         private var tryPremiumPage: some View {
-            receiptPage("Try Grammar Check") {
-                ReceiptPaper(width: 300) {
-                    ReceiptHeader(number: 6) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 13, weight: .semibold))
-                            .accessibilityHidden(true)
+            ReceiptPaper(width: 300) {
+                ReceiptHeader(number: 6) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                ReceiptRule()
+                OnboardingTrialTextEditor(
+                    text: $trialInputText,
+                    font: UIFontMetrics(forTextStyle: .body)
+                        .scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular)),
+                    textColor: UIColor(OnboardingPaperPalette.ink),
+                    customActionTitle: String(localized: "Grammar Check"),
+                    onCustomAction: { selectedText in
+                        presentTrialSheet(inputText: selectedText)
+                    },
+                    onFeedback: {
+                        composeFeedbackEmail()
                     }
-                    ReceiptRule()
-                    OnboardingTrialTextEditor(
-                        text: $trialInputText,
-                        font: UIFontMetrics(forTextStyle: .body)
-                            .scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular)),
-                        textColor: UIColor(OnboardingPaperPalette.ink),
-                        customActionTitle: String(localized: "Grammar Check"),
-                        onCustomAction: { selectedText in
-                            presentTrialSheet(inputText: selectedText)
-                        },
-                        onFeedback: {
-                            composeFeedbackEmail()
-                        }
-                    )
-                    .padding(.horizontal, -8)
-                    ReceiptRule()
-                    HStack {
-                        Text(verbatim: "Yesterday I")
-                        Text(verbatim: "go").strikethrough().foregroundStyle(.red)
-                        Image(systemName: "arrow.right")
-                        Text(verbatim: "went").bold().foregroundStyle(OnboardingPaperPalette.success)
+                )
+                .padding(.horizontal, -8)
+                ReceiptRule()
+                HStack {
+                    Text(verbatim: "Yesterday I")
+                    Text(verbatim: "go").strikethrough().foregroundStyle(.red)
+                    Image(systemName: "arrow.right")
+                    Text(verbatim: "went").bold().foregroundStyle(OnboardingPaperPalette.success)
+                }
+                if !trialModels.isEmpty {
+                    Button {
+                        presentTrialSheet(inputText: trialInputText)
+                    } label: {
+                        Label("Grammar Check", systemImage: "wand.and.stars")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
                     }
-                    if !trialModels.isEmpty {
-                        Button {
-                            presentTrialSheet(inputText: trialInputText)
-                        } label: {
-                            Label("Grammar Check", systemImage: "wand.and.stars")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(Color.orange.opacity(0.14), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trialInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
+                    .buttonStyle(.plain)
+                    .disabled(trialInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else if isLoadingPremiumModels {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                } else {
+                    modelsRecoveryView
+                        .padding(.vertical, 4)
                 }
             }
         }
@@ -844,16 +904,16 @@
         private func proReceiptPage(
             _ title: LocalizedStringKey,
             number: Int,
+            metrics: LayoutMetrics,
             @ViewBuilder receipt: () -> some View,
             @ViewBuilder below: () -> some View
         ) -> some View {
             let receiptContent = receipt()
             return VStack(spacing: 0) {
-                pageTitle(title)
-                    .padding(.top, 28)
-                    .padding(.bottom, 16)
-
-                VStack(spacing: -26) {
+                printerStage(height: metrics.trialPaperHeight) {
+                    pageTitle(title)
+                        .padding(.top, 28)
+                        .padding(.bottom, 16)
                     ReceiptPaper(
                         width: DTLayout.trialWidth,
                         spacing: 10,
@@ -866,7 +926,6 @@
                         receiptContent
                     }
                     .modifier(PaperFeed())
-                    ReceiptPrinter()
                 }
 
                 below()
@@ -874,8 +933,8 @@
             .frame(maxWidth: .infinity)
         }
 
-        private var trialOfferPage: some View {
-            proReceiptPage(trialOfferHeadline, number: 7) {
+        private func trialOfferPage(metrics: LayoutMetrics) -> some View {
+            proReceiptPage(trialOfferHeadline, number: 7, metrics: metrics) {
                 ReceiptRule()
                 ProBenefits(experiencedModels: experiencedModels)
                 if let product = activePlanProduct {
@@ -898,23 +957,52 @@
 
         private var trialPlansSection: some View {
             VStack(spacing: 8) {
-                if let annual = storeManager.annualProduct {
-                    annualPlanCard(product: annual)
-                }
+                if storeManager.products.isEmpty {
+                    if storeManager.isLoadingProducts {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                    } else {
+                        OnboardingInlineRecoveryView(
+                            message: String(localized: "Network error. Please try again."),
+                            showsOpenSettings: true,
+                            onPaper: false,
+                            onRetry: { Task { await loadTrialProducts() } },
+                            onOpenSettings: openAppSettings
+                        )
+                        .padding(.vertical, 8)
+                    }
+                } else {
+                    if let annual = storeManager.annualProduct {
+                        annualPlanCard(product: annual)
+                    }
 
-                let lifetime = storeManager.lifetimeProduct
-                let monthly = storeManager.monthlyProduct
-                if lifetime != nil || monthly != nil {
-                    HStack(spacing: 8) {
-                        if let lifetime {
-                            compactPlanCard(lifetime, title: "Lifetime", detail: "One-time purchase", identifier: "lifetime")
-                        }
-                        if let monthly {
-                            compactPlanCard(monthly, title: "Monthly", detail: "Billed monthly", identifier: "monthly")
+                    let lifetime = storeManager.lifetimeProduct
+                    let monthly = storeManager.monthlyProduct
+                    if lifetime != nil || monthly != nil {
+                        HStack(spacing: 8) {
+                            if let lifetime {
+                                compactPlanCard(lifetime, title: "Lifetime", detail: "One-time purchase", identifier: "lifetime")
+                            }
+                            if let monthly {
+                                compactPlanCard(monthly, title: "Monthly", detail: "Billed monthly", identifier: "monthly")
+                            }
                         }
                     }
                 }
             }
+        }
+
+        private var modelsRecoveryView: some View {
+            OnboardingInlineRecoveryView(
+                message: OnboardingNetworkError.userFacingMessage(
+                    for: modelsLoadError,
+                    fallback: String(localized: "No models available")
+                ),
+                showsOpenSettings: OnboardingNetworkError.isConnectivityError(modelsLoadError),
+                onRetry: { Task { await loadPremiumModels() } },
+                onOpenSettings: openAppSettings
+            )
         }
 
         private func isPlanSelected(_ product: Product) -> Bool {
@@ -1097,28 +1185,57 @@
             freeTrialPeriod(for: product)?.tlingoDurationText
         }
 
-        private func loadPremiumModels() async {
-            var models = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.hidden }
-            if models.isEmpty {
-                isLoadingPremiumModels = true
-                defer { isLoadingPremiumModels = false }
-                models = ((try? await ModelsService.shared.fetchModels()) ?? []).filter { !$0.hidden }
-            }
-            freeModels = models.filter { !$0.isPremium }
+        private func applyCatalogModels(_ models: [ModelConfig]) {
+            let visible = models.filter { $0.isCloudModel && !$0.hidden }
+            guard !visible.isEmpty else { return }
+            freeModels = visible.filter { !$0.isPremium }
             // The picker showcases "power" models, so exclude nano-tier models.
             // Matched by naming convention (id contains "nano") since the model
             // list is fetched dynamically and carries no explicit tier field.
-            let powerModels = models.filter { $0.isPremium && !$0.id.lowercased().contains("nano") }
+            let powerModels = visible.filter { $0.isPremium && !$0.id.lowercased().contains("nano") }
             premiumModels = powerModels
             if selectedPremiumIDs.isEmpty {
                 selectedPremiumIDs = Set(powerModels.prefix(4).map(\.id))
             }
+            retryFailedActionPreviewIfNeeded()
+        }
+
+        private func retryFailedActionPreviewIfNeeded() {
+            guard actionPreview.selection == nil,
+                  let action = actionPreview.action,
+                  case .failure = actionPreview.result
+            else { return }
+            actionPreview.run(action)
+        }
+
+        @discardableResult
+        private func loadPremiumModels() async -> Error? {
+            var models = (ModelsService.shared.getCachedCloudModels() ?? []).filter { !$0.hidden }
+            var fetchError: Error?
+            if models.isEmpty {
+                isLoadingPremiumModels = true
+                defer { isLoadingPremiumModels = false }
+                do {
+                    models = try await ModelsService.shared.fetchModels(forceRefresh: true)
+                        .filter { $0.isCloudModel && !$0.hidden }
+                } catch {
+                    fetchError = error
+                }
+            }
+            if !models.isEmpty {
+                applyCatalogModels(models)
+                modelsLoadError = nil
+            } else if let fetchError {
+                modelsLoadError = fetchError
+            }
+            return fetchError
         }
 
         private func loadTrialProducts() async {
             if storeManager.products.isEmpty {
                 await storeManager.loadProducts()
             }
+            guard !storeManager.products.isEmpty else { return }
 
             if selectedPlanProduct == nil {
                 selectedPlanProduct = storeManager.annualProduct
@@ -1141,7 +1258,7 @@
 
         private func advanceFromTryPremium() {
             if isMember {
-                navigate(forward: true) {
+                animateStep {
                     premiumStage = nil
                 }
                 return
@@ -1150,7 +1267,7 @@
                 if !hasLoadedTrialEligibility {
                     await loadTrialProducts()
                 }
-                navigate(forward: true) {
+                animateStep {
                     premiumStage = .trialOffer
                 }
             }
@@ -1204,19 +1321,20 @@
         private func subscriptionReceipt(metrics: LayoutMetrics) -> some View {
             VStack(spacing: 0) {
                 ViewThatFits(in: .vertical) {
-                    subscriptionPage
-                    ScrollView { subscriptionPage }
+                    subscriptionPage(metrics: metrics)
+                    ScrollView { subscriptionPage(metrics: metrics) }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, metrics.topPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 primaryButton("Start translating") { onFinished(.dismissed) }
                     .padding(.bottom, metrics.footerBottomPadding)
             }
             .padding(.horizontal, metrics.horizontalPadding)
         }
 
-        private var subscriptionPage: some View {
+        private func subscriptionPage(metrics: LayoutMetrics) -> some View {
             VStack(spacing: 28) {
-                VStack(spacing: -26) {
+                printerStage(height: metrics.paperHeight) {
                     ReceiptPaper(width: DTLayout.trialWidth, spacing: 14) {
                         ReceiptHeader(number: 8) {
                             Label("TLingo PRO", systemImage: "crown.fill")
@@ -1235,14 +1353,13 @@
                         .padding(.vertical, 8)
                     }
                     .modifier(PaperFeed())
-                    ReceiptPrinter()
                 }
                 pageTitle("Thank You for Subscribing!")
             }
         }
 
         private var footerControls: some View {
-            VStack(spacing: 10) {
+            VStack(spacing: DTLayout.footerButtonSpacing) {
                 switch step {
                 case .intro:
                     primaryButton("Continue") { goTo(.tryIt) }
@@ -1251,7 +1368,7 @@
                         Button("Skip for now") { goTo(.actions) }
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(paper.secondaryText)
-                            .frame(minHeight: 44)
+                            .frame(minHeight: DTLayout.secondaryButtonHeight)
                             .buttonStyle(.plain)
                             .transition(.opacity)
                     }
@@ -1278,7 +1395,7 @@
         }
 
         private func advanceFromProvider() {
-            navigate(forward: true) {
+            animateStep {
                 step = .success
                 if !isMember {
                     premiumStage = .tryPremium
@@ -1296,7 +1413,7 @@
             case .tryPremium:
                 primaryButton("Continue", action: advanceFromTryPremium)
                 secondaryButton("Back") {
-                    navigate(forward: false) {
+                    animateStep {
                         premiumStage = nil
                         step = .provider
                     }
@@ -1390,6 +1507,11 @@
 
             guard let settingsURL else { return }
             isOpeningSettings = true
+            UIApplication.shared.open(settingsURL)
+        }
+
+        private func openAppSettings() {
+            guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else { return }
             UIApplication.shared.open(settingsURL)
         }
 

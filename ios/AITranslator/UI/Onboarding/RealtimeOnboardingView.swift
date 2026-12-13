@@ -45,6 +45,8 @@
             case unsupported
         }
 
+        @Namespace private var languageTransition
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.colorScheme) private var colorScheme
         @Environment(\.scenePhase) private var scenePhase
         @ObservedObject private var preferences = AppPreferences.shared
@@ -491,12 +493,25 @@
             }
         }
 
+        private var languageCardBackground: some View {
+            RoundedRectangle(cornerRadius: OnboardingMetrics.cardRadius, style: .continuous)
+                .fill(colors.cardBackground)
+                .matchedGeometryEffect(id: "card", in: languageTransition, properties: reduceMotion ? [] : .frame)
+        }
+
+        private func languageName(isSource: Bool, size: CGFloat) -> some View {
+            Text(verbatim: isSource ? sourceLanguage.primaryLabel : targetLanguage.primaryLabel)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(colors.textPrimary)
+                .matchedGeometryEffect(id: isSource, in: languageTransition, properties: reduceMotion ? [] : .position)
+        }
+
         private var languageCard: some View {
             ZStack {
                 VStack(spacing: 0) {
                     languageRow(
                         label: "Spoken language:",
-                        value: sourceLanguage.primaryLabel,
+                        isSource: true,
                         identifier: "onboarding_realtime_source_language"
                     ) { isSourcePickerPresented = true }
 
@@ -504,7 +519,7 @@
 
                     languageRow(
                         label: "Target language:",
-                        value: targetLanguage.primaryLabel,
+                        isSource: false,
                         identifier: "onboarding_realtime_target_language"
                     ) { isTargetPickerPresented = true }
                 }
@@ -522,12 +537,12 @@
                 .accessibilityLabel(Text("Swap languages"))
                 .accessibilityIdentifier("onboarding_realtime_swap_languages")
             }
-            .onboardingCardBackground(colors: colors)
+            .background(languageCardBackground)
         }
 
         private func languageRow(
             label: LocalizedStringKey,
-            value: String,
+            isSource: Bool,
             identifier: String,
             action: @escaping () -> Void
         ) -> some View {
@@ -537,9 +552,7 @@
                         Text(label)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(colors.accent)
-                        Text(verbatim: value)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(colors.textPrimary)
+                        languageName(isSource: isSource, size: 17)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -650,9 +663,12 @@
             HStack(spacing: 12) {
                 iconTile("globe")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "\(sourceLanguage.primaryLabel) → \(targetLanguage.primaryLabel)")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(colors.textPrimary)
+                    HStack(spacing: 4) {
+                        languageName(isSource: true, size: 16)
+                        Text(verbatim: "→")
+                        languageName(isSource: false, size: 16)
+                    }
+                    .accessibilityElement(children: .combine)
                     switch packState {
                     case .ready:
                         Text("Downloaded")
@@ -684,7 +700,7 @@
             }
             .padding(16)
             .frame(maxWidth: .infinity)
-            .onboardingCardBackground(colors: colors)
+            .background(languageCardBackground)
         }
 
         // MARK: Permissions
@@ -1226,7 +1242,7 @@
         // MARK: - Actions
 
         private func goTo(_ newStep: Step) {
-            withAnimation(.easeInOut(duration: OnboardingMetrics.stepTransition)) {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeInOut(duration: OnboardingMetrics.stepTransition)) {
                 step = newStep
             }
         }

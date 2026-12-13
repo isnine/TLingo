@@ -183,46 +183,25 @@ struct PaywallAppStoreContent: View {
         let lifetime = activeLifetimeProduct(at: now).flatMap { isUpgrade($0) ? $0 : nil }
 
         return VStack(spacing: 8) {
-            if prioritizeLifetime, let lifetime {
-                lifetimeHeroRow(
-                    product: lifetime,
-                    regular: storeManager.lifetimeProduct,
-                    remaining: remaining,
-                    isOfferActive: isLifetimeOfferActive
-                )
+            if let annual {
+                annualHeroRow(product: annual)
+            }
 
-                if annual != nil || monthly != nil {
-                    HStack(spacing: 8) {
-                        if let annual {
-                            compactAnnualCard(product: annual)
-                        }
-                        if let monthly {
-                            compactMonthlyCard(product: monthly)
-                        }
+            if lifetime != nil || monthly != nil {
+                HStack(spacing: 8) {
+                    if let lifetime {
+                        compactLifetimeCard(
+                            product: lifetime,
+                            regular: storeManager.lifetimeProduct,
+                            remaining: remaining,
+                            isOfferActive: isLifetimeOfferActive
+                        )
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                if let annual {
-                    annualHeroRow(product: annual)
-                }
-
-                if lifetime != nil || monthly != nil {
-                    HStack(spacing: 8) {
-                        if let lifetime {
-                            compactLifetimeCard(
-                                product: lifetime,
-                                regular: storeManager.lifetimeProduct,
-                                remaining: remaining,
-                                isOfferActive: isLifetimeOfferActive
-                            )
-                        }
-                        if let monthly {
-                            compactMonthlyCard(product: monthly)
-                        }
+                    if let monthly {
+                        compactMonthlyCard(product: monthly)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 20)
@@ -260,11 +239,11 @@ struct PaywallAppStoreContent: View {
         .accessibilityIdentifier("paywall_plan_\(identifier)")
     }
 
-    private func radio(for product: Product, isOfferActive: Bool = false) -> some View {
+    private func radio(for product: Product) -> some View {
         let isSelected = selectedProduct?.id == product.id
         return Circle()
             .stroke(
-                isSelected ? (isOfferActive ? terracotta : selectedBorderColor) : unselectedBorderColor,
+                isSelected ? selectedBorderColor : unselectedBorderColor,
                 lineWidth: isSelected ? 6 : 1.5
             )
             .frame(width: 20, height: 20)
@@ -304,69 +283,6 @@ struct PaywallAppStoreContent: View {
             .font(.system(size: 17, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(primaryText)
-    }
-
-    private func lifetimeHeroRow(
-        product: Product,
-        regular: Product?,
-        remaining: TimeInterval,
-        isOfferActive: Bool
-    ) -> some View {
-        let percent = isOfferActive ? LifetimeOfferWindow.discountPercent(regular: regular, offer: product) : nil
-        let countdown = LifetimeOfferWindow.formattedCountdown(remaining)
-
-        return planButton(product, radius: 14, isOfferActive: isOfferActive, identifier: "lifetime") {
-            HStack(spacing: 12) {
-                radio(for: product, isOfferActive: isOfferActive)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        heroTitle("Lifetime")
-
-                        if isOfferActive {
-                            planBadge(
-                                Text(verbatim: percent.map { "-\($0)%" } ?? "OFFER"),
-                                fill: terracotta,
-                                foreground: .white
-                            )
-                        } else {
-                            planBadge(Text("BEST VALUE"), fill: selectedBorderColor, foreground: badgeForeground)
-                        }
-                    }
-
-                    if isOfferActive {
-                        Text("\(countdown) left")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(terracottaText)
-                            .lineLimit(1)
-                    } else {
-                        heroDetail(Text("One-time purchase"))
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                VStack(alignment: .trailing, spacing: 1) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if isOfferActive, let regular {
-                            Text(regular.displayPrice)
-                                .font(.system(size: 12, design: .rounded))
-                                .monospacedDigit()
-                                .strikethrough()
-                                .foregroundStyle(secondaryText)
-                        }
-                        heroPrice(product)
-                    }
-                    Text("forever")
-                        .font(.system(size: 11))
-                        .foregroundStyle(secondaryText)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-        }
     }
 
     private func annualHeroRow(product: Product) -> some View {
@@ -412,7 +328,6 @@ struct PaywallAppStoreContent: View {
         _ product: Product,
         title: LocalizedStringKey,
         identifier: String,
-        regular: Product? = nil,
         isOfferActive: Bool = false,
         @ViewBuilder detail: () -> some View
     ) -> some View {
@@ -435,13 +350,6 @@ struct PaywallAppStoreContent: View {
                         .layoutPriority(1)
                 }
 
-                if isOfferActive, let regular {
-                    Text(regular.displayPrice)
-                        .font(.system(size: 11, design: .rounded))
-                        .monospacedDigit()
-                        .strikethrough()
-                        .foregroundStyle(secondaryText)
-                }
                 detail()
             }
             .padding(.horizontal, 12)
@@ -457,13 +365,6 @@ struct PaywallAppStoreContent: View {
             .lineLimit(1)
     }
 
-    private func compactAnnualCard(product: Product) -> some View {
-        let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
-        return compactCard(product, title: "Annual", identifier: "annual") {
-            compactDetail(Text("\(perMonth)/mo"))
-        }
-    }
-
     private func compactLifetimeCard(
         product: Product,
         regular: Product?,
@@ -477,15 +378,41 @@ struct PaywallAppStoreContent: View {
             product,
             title: "Lifetime",
             identifier: "lifetime",
-            regular: regular,
             isOfferActive: isOfferActive
         ) {
             if isOfferActive {
-                Label(percent.map { "-\($0)% · \(countdown)" } ?? countdown, systemImage: "timer")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
+                HStack(alignment: .center, spacing: 4) {
+                    if let regular {
+                        Text(regular.displayPrice)
+                            .font(.system(size: 11, design: .rounded))
+                            .monospacedDigit()
+                            .strikethrough()
+                            .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+
+                        Spacer(minLength: 4)
+                    }
+
+                    HStack(spacing: 2.5) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 10, weight: .semibold))
+                        if let percent {
+                            Text(verbatim: "-\(percent)%")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                            Text(verbatim: "·")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        Text(verbatim: countdown)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                    }
                     .foregroundStyle(terracottaText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(1)
+                }
             } else {
                 compactDetail(Text("One-time purchase"))
             }

@@ -11,6 +11,7 @@
     import UIKit
 
     struct RealtimeView: View {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.colorScheme) private var colorScheme
         @Environment(\.openURL) private var openURL
         @Environment(\.scenePhase) private var scenePhase
@@ -269,7 +270,7 @@
             .frame(maxWidth: .infinity)
             .animation(.snappy, value: shouldShowSetupHint)
             .animation(.snappy, value: translationPack)
-            .animation(.smooth(duration: 0.35), value: isSessionActive)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: isSessionActive)
             .animation(.snappy, value: store.isPaused)
             .animation(.snappy, value: store.autoPauseDeadline)
             .sensoryFeedback(trigger: store.isRunning) { _, isRunning in
@@ -290,14 +291,18 @@
         private var dockRow: some View {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
-                    Group {
+                    ZStack {
                         if isSessionActive {
                             liveStatusCapsule
+                                .transition(.blurReplace)
                         } else {
                             languageCapsule
+                                .transition(.blurReplace)
                         }
                     }
-                    .transition(.blurReplace)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Self.dockHeight)
+                    .tlingoGlassCapsule(tint: dockCapsuleTint)
 
                     sessionControlButton
                 }
@@ -316,11 +321,6 @@
                 targetLanguageMenu
             }
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.dockHeight)
-            .tlingoGlassCapsule(
-                tint: dockCapsuleTint
-            )
         }
 
         /// Languages are locked while running, so the capsule shows level, status, and pause instead.
@@ -357,9 +357,16 @@
                             .foregroundStyle(.orange)
                             .monospacedDigit()
                     } else {
-                        Text(languageDirectionSummary)
-                            .font(.caption)
-                            .foregroundStyle(colors.textSecondary)
+                        HStack(spacing: 3) {
+                            Text(sourceLanguageDisplayName)
+                            if preferences.realtimeTranslationProvider.performsTranslation {
+                                Text(verbatim: "→")
+                                    .fixedSize()
+                                Text(targetLanguageDisplayName)
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(colors.textSecondary)
                     }
                 }
                 .lineLimit(1)
@@ -383,22 +390,10 @@
             }
             .padding(.leading, 18)
             .padding(.trailing, 6)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.dockHeight)
-            .tlingoGlassCapsule(
-                tint: dockCapsuleTint
-            )
         }
 
         private var recognitionModelPrewarmKey: String {
             "\(preferences.realtimeRecognitionModelID)|\(store.inputSource.rawValue)|\(scenePhase == .active)|\(usesGeminiLive)"
-        }
-
-        private var languageDirectionSummary: String {
-            guard preferences.realtimeTranslationProvider.performsTranslation else {
-                return sourceLanguageDisplayName
-            }
-            return "\(sourceLanguageDisplayName) → \(targetLanguageDisplayName)"
         }
 
         private var pauseButton: some View {

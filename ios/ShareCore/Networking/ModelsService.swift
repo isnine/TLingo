@@ -7,11 +7,22 @@
 
 import CryptoKit
 import Foundation
+import Network
+
+public extension Notification.Name {
+    static let modelsCatalogDidUpdate = Notification.Name("com.zanderwang.AITranslator.modelsCatalogDidUpdate")
+}
 
 public final class ModelsService: Sendable {
-    public static let shared = ModelsService()
+    public static let shared = ModelsService(
+        urlSession: NetworkSession.shared,
+        usesDiskCache: true,
+        monitorsConnectivity: true
+    )
 
     private let urlSession: URLSession
+    private let usesDiskCache: Bool
+    private let monitorsConnectivity: Bool
 
     // MARK: - Cache
 
@@ -20,6 +31,8 @@ public final class ModelsService: Sendable {
     /// This is used to avoid a blank UI when navigating to the Models screen.
     private var cachedModels: [ModelConfig]?
     private var inFlightTask: Task<[ModelConfig], Error>?
+    private var pathMonitor: NWPathMonitor?
+    private var lastObservedPathStatus: NWPath.Status?
     private let lock = NSLock()
 
     // MARK: - Disk cache
@@ -53,11 +66,23 @@ public final class ModelsService: Sendable {
         }
     }
 
-    public init(urlSession: URLSession = NetworkSession.shared) {
+    public convenience init(urlSession: URLSession = NetworkSession.shared) {
+        self.init(urlSession: urlSession, usesDiskCache: true, monitorsConnectivity: false)
+    }
+
+    init(urlSession: URLSession, usesDiskCache: Bool, monitorsConnectivity: Bool) {
         self.urlSession = urlSession
+        self.usesDiskCache = usesDiskCache
+        self.monitorsConnectivity = monitorsConnectivity
 
         // Best-effort: hydrate memory cache from disk so first launch can show something immediately.
-        loadDiskCacheIntoMemoryIfNeeded()
+        if usesDiskCache {
+            loadDiskCacheIntoMemoryIfNeeded()
+        }
+    }
+
+    deinit {
+        pathMonitor?.cancel()
     }
 
     /// Returns the cached models list if available (memory-first, then disk).
@@ -69,7 +94,7 @@ public final class ModelsService: Sendable {
         return cloudModels + customModels
     }
 
-    private func getCachedCloudModels() -> [ModelConfig]? {
+    public func getCachedCloudModels() -> [ModelConfig]? {
         lock.lock()
         let inMemory = cachedModels
         lock.unlock()
@@ -77,7 +102,9 @@ public final class ModelsService: Sendable {
             return inMemory
         }
 
-        loadDiskCacheIntoMemoryIfNeeded()
+        if usesDiskCache {
+            loadDiskCacheIntoMemoryIfNeeded()
+        }
 
         lock.lock()
         defer { lock.unlock() }
@@ -103,7 +130,7 @@ public final class ModelsService: Sendable {
     }
 
     private func persistToDisk(models: [ModelConfig]) {
-        guard let url = diskCacheURL else { return }
+        guard usesDiskCache, let url = diskCacheURL else { return }
         let payload = DiskCachePayload(models: models)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         try? data.write(to: url, options: [.atomic])
@@ -140,31 +167,78 @@ public final class ModelsService: Sendable {
 
     private func makeFetchTask() -> Task<[ModelConfig], Error> {
         Task { [urlSession] in
-            var url = CloudServiceConstants.endpoint.appendingPathComponent("models")
-            url.append(queryItems: [URLQueryItem(name: "premium", value: "1")])
-            var request = URLRequest(url: url)
-            request.httpMethod = "GET"
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            do {
+                var url = CloudServiceConstants.endpoint.appendingPathComponent("models")
+                url.append(queryItems: [URLQueryItem(name: "premium", value: "1")])
+                var request = URLRequest(url: url)
+                request.httpMethod = "GET"
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-            let (data, response) = try await urlSession.data(for: request)
+                let (data, response) = try await urlSession.data(for: request)
 
-            let httpResponse = try response.asHTTP(or: ModelsServiceError.invalidResponse)
+                let httpResponse = try response.asHTTP(or: ModelsServiceError.invalidResponse)
 
-            guard (200 ... 299).contains(httpResponse.statusCode) else {
-                let body = String(data: data, encoding: .utf8)
-                throw ModelsServiceError.httpError(statusCode: httpResponse.statusCode, body: body)
+                guard (200 ... 299).contains(httpResponse.statusCode) else {
+                    let body = String(data: data, encoding: .utf8)
+                    throw ModelsServiceError.httpError(statusCode: httpResponse.statusCode, body: body)
+                }
+
+                let modelsResponse = try JSONDecoder().decode(ModelsResponse.self, from: data)
+                let models = try Self.validatedModels(modelsResponse.models)
+
+                let monitor: NWPathMonitor? = self.lock.withLock {
+                    self.cachedModels = models
+                    self.lastObservedPathStatus = nil
+                    let active = self.pathMonitor
+                    self.pathMonitor = nil
+                    return active
+                }
+                monitor?.cancel()
+
+                self.persistToDisk(models: models)
+                NotificationCenter.default.post(name: .modelsCatalogDidUpdate, object: self)
+
+                return models
+            } catch {
+                if !(error is CancellationError) {
+                    self.startConnectivityRecoveryIfNeeded()
+                }
+                throw error
             }
+        }
+    }
 
-            let modelsResponse = try JSONDecoder().decode(ModelsResponse.self, from: data)
-            let models = try Self.validatedModels(modelsResponse.models)
+    private func startConnectivityRecoveryIfNeeded() {
+        guard monitorsConnectivity else { return }
+        let monitor: NWPathMonitor? = lock.withLock {
+            guard cachedModels == nil, pathMonitor == nil else { return nil }
+            let monitor = NWPathMonitor()
+            pathMonitor = monitor
+            lastObservedPathStatus = nil
+            return monitor
+        }
+        guard let monitor else { return }
 
-            self.lock.lock()
-            self.cachedModels = models
-            self.lock.unlock()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let previous: NWPath.Status? = self.lock.withLock {
+                let old = self.lastObservedPathStatus
+                self.lastObservedPathStatus = path.status
+                return old
+            }
+            guard path.status == .satisfied, previous == nil || previous != .satisfied else { return }
+            self.retryFetchAfterConnectivityRecovery(delayed: previous == nil)
+        }
+        monitor.start(queue: DispatchQueue(label: "com.zanderwang.AITranslator.models-connectivity"))
+    }
 
-            self.persistToDisk(models: models)
-
-            return models
+    private func retryFetchAfterConnectivityRecovery(delayed: Bool) {
+        Task { [weak self] in
+            if delayed {
+                try? await Task.sleep(for: .seconds(1.5))
+            }
+            guard let self, self.getCachedCloudModels() == nil else { return }
+            _ = try? await self.fetchModels(forceRefresh: true)
         }
     }
 

@@ -31,7 +31,9 @@ public struct HomeView: View {
     @Environment(\.homeInputRouteID) var homeInputRouteID
     @State var inputReceiverID = UUID()
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) var scenePhase
     @Environment(\.requestReview) var requestReview
+    @Namespace var comparisonTransition
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     #if os(iOS)
         @Environment(\.horizontalSizeClass) var horizontalSizeClass
@@ -60,6 +62,7 @@ public struct HomeView: View {
     @State var bottomComposerWordLookupHintHeight: CGFloat = 0
     @State var bottomComposerEditorContentHeight: CGFloat = 0
     @State var isComparingResults = false
+    @State var movingComparisonLabels = false
     /// Settled content height per result row, and the height held while a row reloads,
     /// so switching to sentence pairs never collapses the row before new content streams in.
     @State var resultContentHeights = ResultContentHeights()
@@ -77,6 +80,7 @@ public struct HomeView: View {
         @State var phoneComposerDockHeight: CGFloat = 0
         @State var phoneCollapsedResultsHeaderHeight: CGFloat = 0
         @State var selectedResult: SelectedResult?
+        @Namespace var detailTransition
         @State var resultDetailDetent: PresentationDetent = .medium
     #endif
     @State var appleTranslationConfig: TranslationSession.Configuration?
@@ -466,9 +470,16 @@ public struct HomeView: View {
             .erasedForLaunch()
         #if os(iOS)
             .sheet(item: $selectedResult) { selectedResult in
-                resultDetailSheet(for: selectedResult.id)
-                    .presentationDetents([.medium, .fraction(0.92)], selection: $resultDetailDetent)
-                    .presentationDragIndicator(.visible)
+                Group {
+                    if reduceMotion {
+                        resultDetailSheet(for: selectedResult.id)
+                    } else {
+                        resultDetailSheet(for: selectedResult.id)
+                            .navigationTransition(.zoom(sourceID: selectedResult.id, in: detailTransition))
+                    }
+                }
+                .presentationDetents([.medium, .fraction(0.92)], selection: $resultDetailDetent)
+                .presentationDragIndicator(.visible)
             }
             .sheet(item: $feedbackDraft) { draft in
                 FeedbackMailComposerView(draft: draft) {
@@ -540,6 +551,11 @@ public struct HomeView: View {
                 recentRecordsRefreshTask = nil
                 HomeInputRouter.shared.unregisterReceiver(id: inputReceiverID)
             }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    viewModel.loadModelsIfNeeded()
+                }
+            }
         #if DEBUG
             .task {
                 guard !openFromExtension else { return }
@@ -583,6 +599,7 @@ public struct HomeView: View {
             .sheet(
                 isPresented: $showModelSelectionSheet,
                 onDismiss: {
+                    viewModel.loadModelsIfNeeded()
                     presentPendingPremiumIfNeeded()
                 },
                 content: {
@@ -877,7 +894,7 @@ public struct HomeView: View {
 
     #if os(iOS)
         var exitComparisonButton: some View {
-            Button(action: collapseResultComparison) {
+            Button { setComparisonExpanded(false) } label: {
                 Label("Exit Full Screen", systemImage: "chevron.up")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.textPrimary)

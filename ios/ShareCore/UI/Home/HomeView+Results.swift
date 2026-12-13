@@ -33,16 +33,18 @@ extension HomeView {
 
         let panel = VStack(alignment: .leading, spacing: Self.flatResultCardSpacing) {
             if let primaryRun = runs.first {
-                flatResultRow(for: primaryRun, animatesStreamingText: true)
+                flatResultRow(for: primaryRun, isPrimary: true)
                     .id(primaryRun.id)
                 if runs.count > 1 {
                     let remainingRuns = Array(runs.dropFirst())
-                    Group {
+                    ZStack(alignment: .topLeading) {
                         if showsComparison {
                             VStack(alignment: .leading, spacing: Self.flatResultCardSpacing) {
                                 expandedComparison(remainingRuns)
                                 flatResultsFooter(showsResultOptions: showsResultOptions, showsResultOrder: true)
+                                    .opacity(movingComparisonLabels ? 0 : 1)
                             }
+                            .transition(.opacity)
                         } else {
                             let previews = Dictionary(
                                 uniqueKeysWithValues: remainingRuns.map { run in
@@ -56,10 +58,12 @@ extension HomeView {
                                     viewportHeight: viewportHeight
                                 )
                                 flatResultsFooter(showsResultOptions: showsResultOptions, showsResultOrder: true)
+                                    .opacity(movingComparisonLabels ? 0 : 1)
                             }
+                            .transition(.opacity)
                         }
                     }
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showsComparison)
+                    .allowsHitTesting(!movingComparisonLabels)
                 } else {
                     flatResultsFooter(showsResultOptions: showsResultOptions, showsResultOrder: false)
                 }
@@ -84,6 +88,35 @@ extension HomeView {
         #endif
     }
 
+    func setComparisonExpanded(_ expanded: Bool) {
+        guard !movingComparisonLabels else { return }
+        let generation = viewModel.activeRequestContext?.generation
+        let change = {
+            guard generation == viewModel.activeRequestContext?.generation else { return }
+            isComparingResults = expanded
+            #if os(iOS)
+                if !expanded {
+                    phoneComparisonMode = nil
+                } else if usesPhoneComposerChrome, usesBottomComposerLayout, !showsOnlyResults {
+                    phoneComparisonMode = .expanded
+                }
+            #endif
+        }
+        guard !reduceMotion else {
+            change()
+            return
+        }
+        withAnimation(.easeOut(duration: 0.08)) {
+            movingComparisonLabels = true
+        } completion: {
+            withAnimation(.easeInOut(duration: 0.22), change) {
+                withAnimation(.easeIn(duration: 0.1)) {
+                    movingComparisonLabels = false
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     func expandedComparison(_ runs: [HomeViewModel.ModelRunViewState]) -> some View {
         #if os(iOS)
@@ -100,29 +133,29 @@ extension HomeView {
     @ViewBuilder
     func expandedComparisonRows(_ runs: [HomeViewModel.ModelRunViewState]) -> some View {
         comparisonHeader(remainingModelCount: runs.count)
+            .opacity(movingComparisonLabels ? 0 : 1)
         ForEach(runs) { run in
-            flatResultRow(for: run, animatesStreamingText: false)
+            flatResultRow(for: run, isPrimary: false)
         }
     }
 
     @ViewBuilder
-    func flatResultRow(
-        for run: HomeViewModel.ModelRunViewState,
-        animatesStreamingText: Bool = true
-    ) -> some View {
+    func flatResultRow(for run: HomeViewModel.ModelRunViewState, isPrimary: Bool) -> some View {
+        let hidesContent = !isPrimary && movingComparisonLabels
         let runID = run.id
         let isLoading = isRunLoading(run)
         let row = VStack(alignment: .leading, spacing: 8) {
-            flatResultHeader(for: run)
+            flatResultHeader(for: run, hidesActions: hidesContent)
             content(
                 for: run,
                 textPreset: .compact,
                 showsInlineActions: false,
-                animatesStreamingText: animatesStreamingText
+                animatesStreamingText: isPrimary
             )
             .frame(maxWidth: .infinity, minHeight: heldResultHeights[runID], alignment: .topLeading)
             // Outgoing content fades inside the row instead of overlapping the next one.
             .clipped()
+            .opacity(hidesContent ? 0 : 1)
             .onHeightChange { height in
                 guard !isLoading, heldResultHeights[runID] == nil else { return }
                 updateMeasuredHeight(height, current: resultContentHeights.values[runID] ?? 0) {
@@ -132,7 +165,7 @@ extension HomeView {
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .flatResultCard(colors: colors)
+        .flatResultCard(colors: colors, showsBackground: !hidesContent)
         .onChange(of: isLoading) { _, loading in
             guard !loading, heldResultHeights[runID] != nil else { return }
             withAnimation(.smooth(duration: 0.35)) {
@@ -144,66 +177,80 @@ extension HomeView {
         #endif
 
         #if os(iOS)
-            row.modifier(ResultDetailInteraction(isEnabled: isSuccessfulRun(run)) {
-                presentResultDetail(runID: runID)
-            })
+            row
+                .matchedTransitionSource(id: runID, in: detailTransition)
+                .modifier(ResultDetailInteraction(isEnabled: isSuccessfulRun(run)) {
+                    presentResultDetail(runID: runID)
+                })
         #else
             // macOS has no result detail sheet; the text stays selectable in place.
             row
         #endif
     }
 
-    func flatResultHeader(for run: HomeViewModel.ModelRunViewState) -> some View {
+    private func comparisonLabel(for run: HomeViewModel.ModelRunViewState, compact small: Bool) -> some View {
+        HStack(spacing: small ? 4 : 5) {
+            Text(run.modelDisplayName)
+                .font(.system(size: small ? Self.collapsedPreviewLabelFontSize : 13, weight: .medium))
+                .foregroundStyle(colors.textPrimary)
+                .lineLimit(1)
+            if let evaluation = run.evaluation, evaluation.isRecommended {
+                RecommendedResultBadge(evaluation: evaluation, iconSize: small ? 11 : 12)
+            }
+        }
+        .matchedGeometryEffect(
+            id: run.id,
+            in: comparisonTransition,
+            properties: reduceMotion ? [] : .position,
+            anchor: .leading
+        )
+    }
+
+    func flatResultHeader(for run: HomeViewModel.ModelRunViewState, hidesActions: Bool) -> some View {
         HStack(spacing: 8) {
-            HStack(spacing: 5) {
-                Text(run.modelDisplayName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(colors.textPrimary)
-                    .lineLimit(1)
+            comparisonLabel(for: run, compact: hidesActions)
 
-                if let evaluation = run.evaluation, evaluation.isRecommended {
-                    RecommendedResultBadge(evaluation: evaluation, iconSize: 12)
-                }
-            }
-
-            switch run.status {
-            case .idle, .running, .streaming, .streamingSentencePairs:
-                ProgressView()
-                    .controlSize(.mini)
-            case .failure:
-                Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(run.status.isUnsupported ? colors.textPrimary : colors.error)
-            case .success:
-                EmptyView()
-            }
-
-            if DeveloperMode.isEnabled {
-                providerInfoButton(runID: run.id)
-            }
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 16) {
-                if viewModel.canShowSentencePairs(for: run) {
-                    sentencePairsToggle(for: run)
-                }
-
+            Group {
                 switch run.status {
-                case let .success(result):
-                    speakResultButton(text: result.copyText, runID: run.id)
-                    // On iPhone the conversation entry lives in the result detail sheet.
-                    actionButtons(
-                        copyText: result.copyText,
-                        runID: run.id,
-                        showsChat: !usesPhoneComposerChrome && (!showsOnlyResults || onResultConversation != nil)
-                    )
-                case .failure where !run.status.isUnsupported:
-                    retryButton(runID: run.id)
-                default:
+                case .idle, .running, .streaming, .streamingSentencePairs:
+                    ProgressView()
+                        .controlSize(.mini)
+                case .failure:
+                    Image(systemName: run.status.isUnsupported ? "nosign" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(run.status.isUnsupported ? colors.textPrimary : colors.error)
+                case .success:
                     EmptyView()
                 }
+
+                if DeveloperMode.isEnabled {
+                    providerInfoButton(runID: run.id)
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 16) {
+                    if viewModel.canShowSentencePairs(for: run) {
+                        sentencePairsToggle(for: run)
+                    }
+
+                    switch run.status {
+                    case let .success(result):
+                        speakResultButton(text: result.copyText, runID: run.id)
+                        // On iPhone the conversation entry lives in the result detail sheet.
+                        actionButtons(
+                            copyText: result.copyText,
+                            runID: run.id,
+                            showsChat: !usesPhoneComposerChrome && (!showsOnlyResults || onResultConversation != nil)
+                        )
+                    case .failure where !run.status.isUnsupported:
+                        retryButton(runID: run.id)
+                    default:
+                        EmptyView()
+                    }
+                }
             }
+            .opacity(hidesActions ? 0 : 1)
         }
     }
 
@@ -294,16 +341,7 @@ extension HomeView {
         #else
             let lineLimits = collapsedPreviewLineLimits(for: runs, previews: previews, viewportHeight: viewportHeight)
         #endif
-        let expandComparison = {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                isComparingResults = true
-                #if os(iOS)
-                    if usesPhoneComposerChrome, usesBottomComposerLayout, !showsOnlyResults {
-                        phoneComparisonMode = .expanded
-                    }
-                #endif
-            }
-        }
+        let expandComparison = { setComparisonExpanded(true) }
         let header = HStack(spacing: 4) {
             Text("\(runs.count) more models")
             if finishedCount < runs.count {
@@ -321,6 +359,7 @@ extension HomeView {
         }
         .font(.system(size: 14, weight: .medium))
         .foregroundStyle(colors.textPrimary)
+        .opacity(movingComparisonLabels ? 0 : 1)
         return VStack(alignment: .leading, spacing: Self.collapsedResultsRowSpacing) {
             #if os(iOS)
                 header
@@ -359,7 +398,7 @@ extension HomeView {
             collapsedResultsSize = size
         }
         // Outside the measurement so preview line limits see only the text columns.
-        .flatResultCard(colors: colors)
+        .flatResultCard(colors: colors, showsBackground: !movingComparisonLabels)
         .contentShape(Rectangle())
         .onTapGesture(perform: expandComparison)
         .accessibilityAddTraits(.isButton)
@@ -375,16 +414,8 @@ extension HomeView {
         let labelWidth = collapsedPreviewLabelWidth(for: runs)
         return ForEach(runs) { run in
             HStack(alignment: .firstTextBaseline, spacing: Self.collapsedPreviewColumnSpacing) {
-                HStack(spacing: 4) {
-                    Text(run.modelDisplayName)
-                        .font(.system(size: Self.collapsedPreviewLabelFontSize, weight: .medium))
-                        .foregroundStyle(colors.textPrimary)
-                        .lineLimit(1)
-                    if let evaluation = run.evaluation, evaluation.isRecommended {
-                        RecommendedResultBadge(evaluation: evaluation, iconSize: 11)
-                    }
-                }
-                .frame(width: labelWidth, alignment: .leading)
+                comparisonLabel(for: run, compact: true)
+                    .frame(width: labelWidth, alignment: .leading)
                 Group {
                     if isAwaitingFirstOutput(run) {
                         AnimatedEllipsis()
@@ -397,6 +428,7 @@ extension HomeView {
                         Text(previews[run.id] ?? AttributedString())
                     }
                 }
+                .opacity(movingComparisonLabels ? 0 : 1)
                 .font(.system(size: Self.collapsedPreviewFontSize))
                 .foregroundStyle(colors.textPrimary)
                 .lineLimit(lineLimit(run.id))
@@ -477,7 +509,7 @@ extension HomeView {
     }
 
     var collapseComparisonButton: some View {
-        Button(action: collapseResultComparison) {
+        Button { setComparisonExpanded(false) } label: {
             Image(systemName: "chevron.up")
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: 28, height: 28)
@@ -772,6 +804,7 @@ extension HomeView {
         #if os(iOS)
             cardContent
                 .background(providerResultCardBackground)
+                .matchedTransitionSource(id: runID, in: detailTransition)
             #if DEBUG
                 .background(TranslationFrameProbe(run: run))
             #endif

@@ -275,7 +275,7 @@ struct HomeRecentRecord: Identifiable, Equatable {
 
 extension View {
     /// Each flat result sits on its own card so results separate by spacing instead of dividers.
-    func flatResultCard(colors: AppColorPalette) -> some View {
+    func flatResultCard(colors: AppColorPalette, showsBackground: Bool = true) -> some View {
         padding(.horizontal, 14)
             .background(
                 RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
@@ -284,6 +284,7 @@ extension View {
                         RoundedRectangle(cornerRadius: TLingoRadius.medium, style: .continuous)
                             .stroke(colors.divider, lineWidth: 1)
                     )
+                    .opacity(showsBackground ? 1 : 0)
             )
     }
 }

@@ -423,6 +423,7 @@
 
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var progress = 0.0
+        @State private var feedTick = 0
 
         func body(content: Content) -> some View {
             let feed = reduceMotion ? 1 : progress
@@ -443,7 +444,11 @@
                             ? .linear(duration: step.duration)
                             : .easeOut(duration: step.duration)
                         withAnimation(animation) { progress = step.progress }
+                        feedTick += 1
                     }
+                }
+                .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.32), trigger: feedTick) { _, count in
+                    count > 0 && !reduceMotion
                 }
         }
     }
@@ -461,6 +466,8 @@
         @State private var key: Character?
         @State private var spoolAngle = 0.0
         @State private var seated = false
+        @State private var carriageTick = 0
+        @State private var keystrokeTick = 0
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         private func printReceipt() async throws {
@@ -472,18 +479,28 @@
             guard !reduceMotion else { return }
             withAnimation(.spring(duration: 0.52, bounce: 0.22)) { seated = true }
             try await Task.sleep(for: .milliseconds(320))
+            let clock = ContinuousClock()
+            var lastKeystrokeHaptic: ContinuousClock.Instant?
             for (index, line) in Self.lines.enumerated() {
                 withAnimation(.smooth(duration: 0.32)) {
                     row = index
                     column = 0
                     feedOffset = CGFloat(2 - index) * 34
                 }
+                carriageTick += 1
                 try await Task.sleep(for: .milliseconds(340))
                 for (position, character) in line.enumerated() {
                     key = character
                     try await Task.sleep(for: .milliseconds(24))
                     column = position + 1
                     withAnimation(.linear(duration: 0.065)) { spoolAngle += 9 }
+                    if !character.isWhitespace {
+                        let now = clock.now
+                        if lastKeystrokeHaptic.map({ $0.duration(to: now) >= .milliseconds(120) }) ?? true {
+                            keystrokeTick += 1
+                            lastKeystrokeHaptic = now
+                        }
+                    }
                     try await Task.sleep(for: .milliseconds(30))
                     key = nil
                     try await Task.sleep(for: .milliseconds(character == "," ? 96 : 18))
@@ -513,6 +530,15 @@
             .environment(\.colorScheme, .light)
             .accessibilityElement(children: .ignore)
             .task(id: reduceMotion) { try? await printReceipt() }
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: seated) { _, isSeated in
+                isSeated && !reduceMotion
+            }
+            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.42), trigger: carriageTick) { _, count in
+                count > 0 && !reduceMotion
+            }
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.35), trigger: keystrokeTick) { _, count in
+                count > 0 && !reduceMotion
+            }
             .accessibilityLabel(Text("A typewriter types English translations of a Spanish greeting from several AI models."))
         }
 
@@ -635,12 +661,123 @@
         }
     }
 
+    enum OnboardingNetworkError {
+        static func isConnectivityError(_ error: Error?) -> Bool {
+            guard let error else { return false }
+            if let urlError = error as? URLError {
+                return isConnectivityCode(urlError.code)
+            }
+            let nsError = error as NSError
+            if nsError.domain == NSURLErrorDomain {
+                return isConnectivityCode(URLError.Code(rawValue: nsError.code))
+            }
+            if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
+                return isConnectivityError(underlying)
+            }
+            return false
+        }
+
+        static func userFacingMessage(for error: Error?, fallback: String) -> String {
+            guard let error else { return fallback }
+            if isConnectivityError(error) {
+                return String(localized: "Network error. Please try again.")
+            }
+            return error.localizedDescription
+        }
+
+        private static func isConnectivityCode(_ code: URLError.Code) -> Bool {
+            switch code {
+            case .notConnectedToInternet,
+                 .networkConnectionLost,
+                 .timedOut,
+                 .cannotFindHost,
+                 .cannotConnectToHost,
+                 .dataNotAllowed,
+                 .internationalRoamingOff,
+                 .dnsLookupFailed,
+                 .callIsActive:
+                true
+            default:
+                false
+            }
+        }
+    }
+
+    struct OnboardingInlineRecoveryView: View {
+        let message: String
+        var accent: Color = OnboardingPaperPalette.accent
+        var alignment: HorizontalAlignment = .center
+        var showsOpenSettings: Bool = false
+        var onPaper: Bool = true
+        let onRetry: () -> Void
+        let onOpenSettings: () -> Void
+
+        @Environment(\.colorScheme) private var colorScheme
+
+        private var secondaryInk: Color {
+            onPaper ? OnboardingPaperPalette.inkSecondary : OnboardingPaperPalette(colorScheme: colorScheme).subtitle
+        }
+
+        private var secondarySurface: Color {
+            onPaper
+                ? OnboardingPaperPalette.ink.opacity(0.07)
+                : OnboardingPaperPalette(colorScheme: colorScheme).title.opacity(0.08)
+        }
+
+        var body: some View {
+            VStack(alignment: alignment, spacing: 10) {
+                Text(verbatim: message)
+                    .font(.footnote)
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(alignment == .leading ? .leading : .center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        actionButtons
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+
+                    VStack(alignment: alignment, spacing: 8) {
+                        actionButtons
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .center)
+        }
+
+        @ViewBuilder
+        private var actionButtons: some View {
+            Button(action: onRetry) {
+                Label("Retry", systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(accent.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            if showsOpenSettings {
+                Button(action: onOpenSettings) {
+                    Text("Open Settings")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(secondaryInk)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(secondarySurface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     struct ActionSampler: View {
         static let input = "Can you send me the files before the meeting start?"
 
         enum Output {
             case success(String)
-            case failure(String)
+            case failure(String, isConnectivityError: Bool = false)
 
             init(_ result: ModelExecutionResult?) {
                 switch result?.response {
@@ -649,7 +786,14 @@
                     let output = (pairs.isEmpty ? text : pairs).trimmingCharacters(in: .whitespacesAndNewlines)
                     self = output.isEmpty ? .failure(String(localized: "No response")) : .success(output)
                 case let .failure(error):
-                    self = .failure(error.localizedDescription)
+                    let isConnectivity = OnboardingNetworkError.isConnectivityError(error)
+                    self = .failure(
+                        OnboardingNetworkError.userFacingMessage(
+                            for: error,
+                            fallback: String(localized: "No response")
+                        ),
+                        isConnectivityError: isConnectivity
+                    )
                 case nil:
                     self = .failure(String(localized: "No response"))
                 }
@@ -699,13 +843,18 @@
         }
 
         @Binding var preview: Preview
+        let onOpenSettings: () -> Void
         @State private var creating = false
         @State private var pointing = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         private let violet = Color(rgb: 0x675293)
 
         var body: some View {
-            ReceiptPaper(width: 308, spacing: 16) {
+            ReceiptPaper(
+                width: 308,
+                spacing: 16,
+                insets: EdgeInsets(top: 14, leading: 18, bottom: 28, trailing: 18)
+            ) {
                 ReceiptHeader(number: 3) {
                     Image(systemName: "command")
                 }
@@ -836,15 +985,15 @@
                 Text(verbatim: text)
                     .font(.system(.body, design: .serif))
                     .fixedSize(horizontal: false, vertical: true)
-            case let .failure(message):
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: message)
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Retry") { preview.run(action) }
-                        .foregroundStyle(violet)
-                        .frame(minHeight: 44)
-                }
+            case let .failure(message, isConnectivityError):
+                OnboardingInlineRecoveryView(
+                    message: message,
+                    accent: violet,
+                    alignment: .leading,
+                    showsOpenSettings: isConnectivityError,
+                    onRetry: { preview.run(action) },
+                    onOpenSettings: onOpenSettings
+                )
             case nil:
                 ProgressView()
                     .tint(violet)

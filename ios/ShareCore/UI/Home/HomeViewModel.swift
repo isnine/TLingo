@@ -506,8 +506,10 @@ public final class HomeViewModel: ObservableObject {
 
     let configurationStore: AppConfigurationStore
     let llmService: LLMService
+    let modelsService: ModelsService
     let preferences: AppPreferences
     let premiumAccess: @MainActor () -> Bool
+    let syncsWithModelsService: Bool
     var cancellables = Set<AnyCancellable>()
     var currentRequestTask: Task<Void, Never>?
     var appleTranslateWatchdogTask: Task<Void, Never>?
@@ -586,6 +588,7 @@ public final class HomeViewModel: ObservableObject {
     init(
         configurationStore: AppConfigurationStore? = nil,
         llmService: LLMService = .shared,
+        modelsService: ModelsService = .shared,
         preferences: AppPreferences = .shared,
         ttsService: TTSPreviewService = .shared,
         supportsAppleTranslate: Bool = true,
@@ -596,8 +599,10 @@ public final class HomeViewModel: ObservableObject {
         let store = configurationStore ?? .shared
         self.configurationStore = store
         self.llmService = llmService
+        self.modelsService = modelsService
         self.preferences = preferences
         self.premiumAccess = premiumAccess
+        syncsWithModelsService = initialModels == nil
         self.ttsService = ttsService
         self.supportsAppleTranslate = supportsAppleTranslate
         self.onboardingTrialModels = onboardingTrialModels
@@ -614,6 +619,15 @@ public final class HomeViewModel: ObservableObject {
                 models = initialModels
                 isLoadingModels = false
             } else {
+                NotificationCenter.default.publisher(for: .modelsCatalogDidUpdate, object: modelsService)
+                    .receive(on: RunLoop.main)
+                    .sink { [weak self] _ in
+                        guard let self, let latest = self.modelsService.getCachedModels(), !latest.isEmpty else {
+                            return
+                        }
+                        self.applyFetchedModels(latest)
+                    }
+                    .store(in: &cancellables)
                 loadModels()
             }
 
@@ -630,6 +644,7 @@ public final class HomeViewModel: ObservableObject {
                 .receive(on: RunLoop.main)
                 .sink { [weak self] _ in
                     guard let self else { return }
+                    self.syncCachedModelsIfNeeded()
                     // The endpoint can be configured after this catalog was loaded.
                     self.models = self.models.filter { !$0.isCustomEndpoint }
                         + CustomEndpointService.shared.modelConfigs
@@ -858,9 +873,16 @@ public final class HomeViewModel: ObservableObject {
         return available
     }
 
+    public func loadModelsIfNeeded() {
+        guard syncsWithModelsService, !isLoadingModels else { return }
+        if !hasFetchedModels || !models.contains(where: \.isCloudModel) {
+            loadModels()
+        }
+    }
+
     func loadModels() {
         // Display cached models immediately if available, then refresh in background.
-        if let cached = ModelsService.shared.getCachedModels(), !cached.isEmpty {
+        if let cached = modelsService.getCachedModels(), !cached.isEmpty {
             models = cached
             logger.debug("loadModels: loaded \(cached.count, privacy: .public) cached models")
         } else {
@@ -871,20 +893,11 @@ public final class HomeViewModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let fetchedModels = try await ModelsService.shared.fetchModels(forceRefresh: true)
+                let fetchedModels = try await self.modelsService.fetchModels(forceRefresh: true)
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.isLoadingModels = false
-                    self.hasFetchedModels = true
-                    self.models = fetchedModels
                     logger.debug("loadModels: fetched \(fetchedModels.count, privacy: .public) models from network")
-                    self.updateEnabledModels(prunesMissing: true)
-
-                    // If a request was attempted before models loaded, trigger it now.
-                    if self.pendingAutoAction {
-                        self.pendingAutoAction = false
-                        self.performSelectedAction()
-                    }
+                    self.applyFetchedModels(fetchedModels)
                 }
             } catch {
                 logger.error("Failed to fetch models: \(error, privacy: .public)")
@@ -894,10 +907,50 @@ public final class HomeViewModel: ObservableObject {
                     self.isLoadingModels = false
                     if self.pendingAutoAction {
                         self.pendingAutoAction = false
-                        self.performSelectedAction()
+                        self.performSelectedAction(allowModelFallback: true)
                     }
                 }
             }
+        }
+    }
+
+    private func syncCachedModelsIfNeeded() {
+        guard syncsWithModelsService,
+              !models.contains(where: \.isCloudModel),
+              let cachedCloud = modelsService.getCachedCloudModels(),
+              !cachedCloud.isEmpty
+        else { return }
+        let combined = cachedCloud + CustomEndpointService.shared.modelConfigs
+        if models != combined {
+            models = combined
+        }
+    }
+
+    private func applyFetchedModels(_ fetchedModels: [ModelConfig]) {
+        isLoadingModels = false
+        hasFetchedModels = true
+        if models != fetchedModels {
+            models = fetchedModels
+        }
+        updateEnabledModels(prunesMissing: true)
+
+        if pendingAutoAction {
+            pendingAutoAction = false
+            performSelectedAction()
+        }
+    }
+
+    private var hasUnresolvedCloudSelection: Bool {
+        guard onboardingTrialModels.isEmpty, !models.contains(where: \.isCloudModel) else { return false }
+        let stored = preferences.enabledModelIDs
+        if stored.isEmpty {
+            return true
+        }
+        let loadedIDs = Set(models.map(\.id))
+        return stored.contains { id in
+            !ModelConfig.isDirectTranslationID(id)
+                && !ModelConfig.isFoundationModelID(id)
+                && !loadedIDs.contains(id)
         }
     }
 
@@ -998,6 +1051,16 @@ public final class HomeViewModel: ObservableObject {
 
         currentRequestInputText = text
         currentRequestImages = attachedImages
+
+        syncCachedModelsIfNeeded()
+        if syncsWithModelsService, !hasFetchedModels, !allowModelFallback, hasUnresolvedCloudSelection {
+            if !isLoadingModels {
+                loadModels()
+            }
+            pendingAutoAction = true
+            modelRuns = []
+            return
+        }
 
         let cachedIsPremium = premiumAccess()
         let modelsToUse = getEnabledModels(

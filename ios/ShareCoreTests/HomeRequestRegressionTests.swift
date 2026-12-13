@@ -1,4 +1,5 @@
 import Foundation
+import os
 @testable import ShareCore
 import Testing
 
@@ -135,7 +136,11 @@ struct HomeRequestRegressionTests {
         let model = harness.makeModel(models: [])
         #expect(model.createContextConversation(contextText: "Selected text") == nil)
         #expect(model.modelRuns.contains { run in
-            if case .failure = run.status { true } else { false }
+            if case .failure = run.status {
+                true
+            } else {
+                false
+            }
         })
     }
 
@@ -282,6 +287,65 @@ struct HomeRequestRegressionTests {
         model.updateEnabledModels(prunesMissing: true)
         #expect(harness.preferences.enabledModelIDs == [ModelConfig.microsoftTranslateID])
     }
+
+    @Test("Syncs cloud catalog after initial fetch failure so selected models run")
+    func syncsCloudCatalogAfterInitialFetchFailure() async throws {
+        let harness = try HomeRequestHarness()
+        defer { harness.cleanup() }
+
+        RecoveryModelsURLProtocol.configure(failCount: 1)
+        let modelsSession = URLSession(configuration: RecoveryModelsURLProtocol.configuration)
+        defer { modelsSession.invalidateAndCancel() }
+        let modelsService = ModelsService(
+            urlSession: modelsSession,
+            usesDiskCache: false,
+            monitorsConnectivity: false
+        )
+
+        let viewModel = HomeViewModel(
+            configurationStore: AppConfigurationStore(snapshot: true, preferences: harness.preferences),
+            llmService: LLMService(urlSession: harness.session, trialDeviceID: { _ in
+                throw LLMServiceError.trialUnavailable
+            }),
+            modelsService: modelsService,
+            preferences: harness.preferences,
+            supportsAppleTranslate: false,
+            initialModels: nil,
+            premiumAccess: { true }
+        )
+
+        try await waitUntil { RecoveryModelsURLProtocol.requestCount >= 1 && !viewModel.isLoadingModels }
+        #expect(viewModel.models.isEmpty)
+        #expect(!viewModel.hasFetchedModels)
+
+        // Another screen (e.g. ModelSelectionList) fetches models once network access is allowed,
+        // and the user enables Pro models alongside Microsoft Translate.
+        harness.preferences.setEnabledModelIDs([
+            ModelConfig.microsoftTranslateID,
+            "gemini-4-hydrogen",
+            "gpt-5.6",
+        ])
+        _ = try await modelsService.fetchModels(forceRefresh: true)
+
+        try await waitUntil { viewModel.hasFetchedModels && viewModel.models.contains(where: \.isCloudModel) }
+
+        let selectedIDs = Set(viewModel.getEnabledModels(cachedIsPremium: true).map(\.id))
+        #expect(selectedIDs == [ModelConfig.microsoftTranslateID, "gemini-4-hydrogen", "gpt-5.6"])
+    }
+
+    private func waitUntil(
+        timeout: Duration = .seconds(10),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            guard ContinuousClock.now < deadline else {
+                Issue.record("Timed out waiting for condition")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
 }
 
 @MainActor
@@ -325,5 +389,42 @@ private final class CoreBlockedURLProtocol: StubURLProtocol {
     override func startLoading() {
         Issue.record("Unexpected network request in isolated core regression")
         client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+}
+
+private final class RecoveryModelsURLProtocol: StubURLProtocol {
+    private static let state = OSAllocatedUnfairLock(initialState: (remainingFailures: 0, requestCount: 0))
+
+    static var requestCount: Int {
+        state.withLock(\.requestCount)
+    }
+
+    static func configure(failCount: Int) {
+        state.withLock {
+            $0.remainingFailures = failCount
+            $0.requestCount = 0
+        }
+    }
+
+    override func startLoading() {
+        let shouldFail = Self.state.withLock { state -> Bool in
+            state.requestCount += 1
+            guard state.remainingFailures > 0 else { return false }
+            state.remainingFailures -= 1
+            return true
+        }
+        if shouldFail {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        respond(body: Data(
+            """
+            {"models":[
+                {"id":"free-model","displayName":"Free Model","isDefault":true,"isPremium":false},
+                {"id":"gemini-4-hydrogen","displayName":"Gemini 4 Hydrogen","isDefault":false,"isPremium":true},
+                {"id":"gpt-5.6","displayName":"GPT-5.6","isDefault":false,"isPremium":true}
+            ]}
+            """.utf8
+        ))
     }
 }
