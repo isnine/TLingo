@@ -10,11 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Improved
 
 - [Both] Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card
+- [iOS] Suggest Voice Isolation for clearer realtime captions in noisy places
+- [iOS] Download Cohere Transcribe from its tip in place, then switch to it once the session ends
 
 ### Fixed
 
-- [iOS] Suggest Voice Isolation for clearer realtime captions in noisy places
-- [iOS] Download Cohere Transcribe from its tip in place, then switch to it once the session ends
 - [iOS] Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns
 - [Both] Reload the model list automatically after the connection recovers and keep selected Pro models in sync
 

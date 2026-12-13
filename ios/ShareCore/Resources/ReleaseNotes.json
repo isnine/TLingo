@@ -8,14 +8,14 @@
           "text": "Show Annual as the featured plan in the subscription screen, with the Lifetime offer countdown on its card"
         },
         {
-          "kind": "fixed",
+          "kind": "improved",
           "platforms": [
             "ios"
           ],
           "text": "Suggest Voice Isolation for clearer realtime captions in noisy places"
         },
         {
-          "kind": "fixed",
+          "kind": "improved",
           "platforms": [
             "ios"
           ],
