@@ -595,7 +595,7 @@ extension LLMService {
         "type": "function",
         "function": [
             "name": saveHistoryAnnotationToolName,
-            "description": "Save a Markdown annotation for the current non-realtime TLingo history record or one listed realtime cell.",
+            "description": "Save a Markdown annotation on the current TLingo history record or one of its transcript cells.",
             "strict": true,
             "parameters": [
                 "type": "object",
@@ -603,7 +603,7 @@ extension LLMService {
                 "properties": [
                     "target_id": [
                         "type": "string",
-                        "description": "Cell ID for realtime audio records, or History Record ID for non-realtime records.",
+                        "description": "Transcript cell number such as \"12\" for realtime records, or \"record\" for other records.",
                     ],
                     "markdown": [
                         "type": "string",

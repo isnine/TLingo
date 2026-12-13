@@ -15,6 +15,8 @@ public struct RecognitionModelDownloadStatus: Equatable, Sendable {
     public var errorMessage: String?
     public var requiresForeground = false
 
+    public init() {}
+
     public var isActive: Bool {
         switch phase {
         case .preparing, .downloading, .installing: true

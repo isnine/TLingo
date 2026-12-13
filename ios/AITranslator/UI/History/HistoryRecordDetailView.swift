@@ -239,8 +239,9 @@ struct HistoryRecordDetailView: View {
             messages: historyConversationMessages,
             annotationContext: HistoryAnnotationContext(
                 recordID: currentRecord.id,
-                targetIDs: currentRecord.annotationTargetIDs
-            )
+                targets: currentRecord.historyConversationTargets
+            ),
+            restoresChatModel: false
         )
     }
 
@@ -253,42 +254,39 @@ struct HistoryRecordDetailView: View {
         return [ChatMessage(role: "system", content: historyConversationContext)]
     }
 
+    /// The user's model order, with their usable enabled models first so the chat opens on the first of them.
     private var historyConversationModels: [ModelConfig] {
-        let cachedModels = (ModelsService.shared.getCachedModels() ?? []).filter { !$0.isDirectTranslation }
-        let defaultCachedModels = cachedModels.filter(\.isDefault)
-        let recordModels = activeRecord.modelResults
-            .filter {
-                !ModelConfig.isDirectTranslationID($0.modelID)
-                    && !ModelConfig.isFoundationModelID($0.modelID)
-            }
-            .map { result in
-                cachedModels.first { $0.id == result.modelID } ?? ModelConfig(
-                    id: result.modelID,
-                    displayName: result.modelDisplayName.isEmpty ? result.modelID : result.modelDisplayName
-                )
-            }
-
-        var models: [ModelConfig] = []
-        for model in defaultCachedModels + recordModels + cachedModels + [ModelConfig.nanoModel] {
-            guard !models.contains(where: { $0.id == model.id }) else { continue }
-            models.append(model)
-        }
-        return models
+        let preferences = AppPreferences.shared
+        let isPro = Entitlement.shared.isPro
+        let catalog = ModelListSections.resultOrder(
+            cloudModels: ModelsService.shared.getCachedModels() ?? [],
+            order: preferences.modelListOrder,
+            isPro: isPro
+        )
+        let enabledIDs = ModelSelectionPolicy.effectiveEnabledIDs(
+            enabledIDs: preferences.enabledModelIDs,
+            availableModels: catalog,
+            isPro: isPro
+        )
+        let chatModels = catalog.filter { !$0.isDirectTranslation && !$0.isFoundationModel }
+        let models = chatModels.filter { enabledIDs.contains($0.id) } + chatModels.filter { !enabledIDs.contains($0.id) }
+        return models.isEmpty ? [ModelConfig.nanoModel] : models
     }
 
     private var historyConversationContext: String {
-        """
-        The user is viewing a TLingo history record. Use only this record as context for the conversation.
-        When the user asks for a visual note or annotation, call save_history_annotation.
-        For realtime audio records, save annotations to the matching Cell ID for each sentence.
-        For non-realtime records, save annotations to the History Record ID.
-        Annotations are rendered as CommonMark Markdown. Prefer concise Markdown: **bold** for key points, \
-        - bullets or 1. steps for structure, `inline code` for terms, > block quotes for callouts, and links only when \
-        useful. \
-        Use short tables or task lists only when they add clarity; avoid images and large code blocks.
-        Do not repeat the original/source text inside annotations; the history cell already shows it.
+        let record = activeRecord
+        let annotationTarget = record.realtimeSession == nil
+            ? "set target_id to \"record\""
+            : "set target_id to the number of the cell it belongs to"
+        return """
+        You are TLingo's assistant. The user is reviewing one of their saved TLingo records. Answer their questions \
+        about it, such as summaries, explanations, or translations, based on the record below. If the record doesn't \
+        cover something, say so. Reply in the language the user writes in.
+        When the user asks for a note or annotation, call save_history_annotation and \(annotationTarget).
 
-        \(activeRecord.historyConversationContext)
+        <record>
+        \(record.historyConversationContext)
+        </record>
         """
     }
 

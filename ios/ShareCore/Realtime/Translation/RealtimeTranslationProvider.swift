@@ -4,8 +4,8 @@ import os
 public enum RealtimeTranslationProvider: String, CaseIterable, Codable, Identifiable, Sendable {
     case appleTranslator = "apple_translator"
     case appleTranslationRealtime = "apple_translation_realtime"
-    case transcriptionOnly = "none"
     case geminiLiveTranslate = "gemini_live_translate"
+    case transcriptionOnly = "none"
 
     public static let `default`: RealtimeTranslationProvider = .appleTranslator
 

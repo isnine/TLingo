@@ -50,7 +50,10 @@ public final class ConversationViewModel: ObservableObject {
         availableModels = session.availableModels
         // A saved premium choice must not make every new chat open on an unusable model.
         let isUsable = { (candidate: ModelConfig) in isPro || !candidate.isPremium }
-        model = session.availableModels.first { $0.id == preferences.chatModelID && isUsable($0) }
+        let savedModel = session.restoresChatModel
+            ? session.availableModels.first { $0.id == preferences.chatModelID && isUsable($0) }
+            : nil
+        model = savedModel
             ?? (isUsable(session.model) ? session.model : session.availableModels.first(where: isUsable))
             ?? session.model
         annotationContext = session.annotationContext
@@ -324,8 +327,8 @@ public final class ConversationViewModel: ObservableObject {
         _ request: HistoryAnnotationToolRequest,
         context: HistoryAnnotationContext
     ) -> HistoryAnnotationToolResult {
-        guard let targetID = UUID(uuidString: request.targetID), context.targetIDs.contains(targetID) else {
-            return .init(success: false, message: "Target ID is not part of this history record.")
+        guard let targetID = context.targets[request.targetID.trimmingCharacters(in: .whitespaces)] else {
+            return .init(success: false, message: "target_id is not part of this history record.")
         }
 
         do {

@@ -1318,14 +1318,7 @@ struct RealtimeHistoryDetailContent: View {
         in session: RealtimeHistorySession,
         source: RealtimeHistoryAudioSource
     ) -> UUID? {
-        let tracks = session.tracks.filter {
-            ($0.audioSource ?? session.primaryAudioSource) == source
-        }
-        return tracks.first(where: { $0.recognitionModelID == speakerRealtimeHistoryModelID })?.id
-            ?? tracks.first(where: { $0.recognitionModelID == mossRealtimeHistoryModelID })?.id
-            ?? tracks.first(where: { $0.recognitionModelID == cohereRealtimeHistoryModelID })?.id
-            ?? tracks.first(where: { $0.id == session.primaryTrackID })?.id
-            ?? tracks.first?.id
+        session.preferredTrackID(for: source)
     }
 
     private var selectedVersionTitle: String {

@@ -7,7 +7,7 @@
     struct CohereTranscribeTip: Tip {
         @Parameter static var isEligible: Bool = false
 
-        static let chooseModelActionID = "chooseModel"
+        static let downloadActionID = "download"
 
         var title: Text {
             Text("Try \(RecognitionModelDescriptor.cohereTranscribe2Nano.title)")
@@ -26,7 +26,7 @@
         }
 
         var actions: [Action] {
-            Action(id: Self.chooseModelActionID, title: String(localized: "Choose Model"))
+            Action(id: Self.downloadActionID, title: String(localized: "Download"))
         }
 
         static func updateEligibility(source: SourceLanguageOption, modelID: String, usesCloudModel: Bool) {

@@ -33,6 +33,9 @@
         @State private var isTargetLanguagePickerPresented = false
         @State private var controlDockHeight: CGFloat = 0
         private let cohereTranscribeTip = CohereTranscribeTip()
+        private let voiceIsolationTip = VoiceIsolationTip()
+        @State private var cohereDownload: RecognitionModelDownloadStatus?
+        @State private var switchesToCohereAfterSession = false
         @State private var translationPack: TranslationPackState = .ready
         @State private var translationPackDownloadConfiguration: TranslationSession.Configuration?
 
@@ -135,6 +138,11 @@
                     presentSettings(.recognitionModels)
                 }
                 .onAppear(perform: repairSameLanguageDirection)
+                .onChange(of: isSessionActive) { _, isActive in
+                    guard !isActive, switchesToCohereAfterSession else { return }
+                    switchesToCohereAfterSession = false
+                    useCohereTranscribe()
+                }
                 .task(id: cohereTranscribeTipKey) {
                     CohereTranscribeTip.updateEligibility(
                         source: preferences.realtimeSourceLanguage,
@@ -206,10 +214,19 @@
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if store.inputSource == .microphone && store.isRunning {
                     Button("Microphone Mode", systemImage: "mic") {
+                        voiceIsolationTip.invalidate(reason: .actionPerformed)
                         AVCaptureDevice.showSystemUserInterface(.microphoneModes)
                     }
                     .tint(.primary)
                     .accessibilityIdentifier("realtime_microphone_mode_button")
+                    .popoverTip(voiceIsolationTip) { action in
+                        guard action.id == VoiceIsolationTip.openMicrophoneModesActionID else { return }
+                        voiceIsolationTip.invalidate(reason: .actionPerformed)
+                        AVCaptureDevice.showSystemUserInterface(.microphoneModes)
+                    }
+                    .task {
+                        VoiceIsolationTip.updateEligibility()
+                    }
                 }
                 RealtimeCaptionModeMenu(store: store) {
                     presentSettings(.captionAppearance)
@@ -230,6 +247,46 @@
             isSettingsPresented = true
         }
 
+        /// Downloads Cohere from the tip in place, with progress above the dock, then switches to it.
+        private func tryCohereTranscribe() {
+            let model = RecognitionModelDescriptor.cohereTranscribe2Nano
+            cohereDownload = RecognitionModelDownloadStatus()
+            Task {
+                let progress = Task {
+                    while !Task.isCancelled {
+                        if let status = await RecognitionModelStore.shared.downloadStatus(for: model), status.isActive {
+                            cohereDownload = status
+                        }
+                        try? await Task.sleep(for: .milliseconds(250))
+                    }
+                }
+                defer { progress.cancel() }
+                do {
+                    if !(await RecognitionModelStore.shared.isModelCached(model)) {
+                        try await RecognitionModelStore.shared.downloadModel(model)
+                    }
+                    progress.cancel()
+                    cohereDownload = nil
+                    cohereTranscribeTip.invalidate(reason: .actionPerformed)
+                    if isSessionActive {
+                        switchesToCohereAfterSession = true
+                    } else {
+                        useCohereTranscribe()
+                    }
+                } catch {
+                    progress.cancel()
+                    let status = await RecognitionModelStore.shared.downloadStatus(for: model)
+                    cohereDownload = status?.phase == .failed ? status : nil
+                }
+            }
+        }
+
+        private func useCohereTranscribe() {
+            let model = RecognitionModelDescriptor.cohereTranscribe2Nano
+            guard model.supports(sourceLanguage: preferences.realtimeSourceLanguage) else { return }
+            preferences.setRealtimeRecognitionModelID(model.id)
+        }
+
         // MARK: - Control Dock
 
         private static let dockHeight: CGFloat = 56
@@ -247,7 +304,11 @@
         /// "what is happening" once a session starts, so the eye never has to leave this spot.
         private var controlDock: some View {
             VStack(spacing: 0) {
-                if shouldShowSetupHint, !isSessionActive {
+                if let cohereDownload, cohereDownload.isActive {
+                    cohereDownloadRow(cohereDownload)
+                } else if let message = cohereDownload?.errorMessage, !isSessionActive {
+                    dockHint(message, systemImage: "exclamationmark.circle.fill", color: .orange)
+                } else if shouldShowSetupHint, !isSessionActive {
                     dockHint(languageSelectionStatusText, systemImage: "exclamationmark.circle.fill", color: .orange)
                 } else if let hint = translationPackHint, !isSessionActive {
                     dockHint(
@@ -270,6 +331,7 @@
             .frame(maxWidth: .infinity)
             .animation(.snappy, value: shouldShowSetupHint)
             .animation(.snappy, value: translationPack)
+            .animation(.snappy, value: cohereDownload?.phase)
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: isSessionActive)
             .animation(.snappy, value: store.isPaused)
             .animation(.snappy, value: store.autoPauseDeadline)
@@ -286,6 +348,43 @@
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 10)
                 .transition(.opacity)
+        }
+
+        private func cohereDownloadRow(_ status: RecognitionModelDownloadStatus) -> some View {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(RecognitionModelDescriptor.cohereTranscribe2Nano.title)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        if status.phase != .preparing {
+                            Text(status.fractionCompleted, format: .percent.precision(.fractionLength(0)))
+                                .monospacedDigit()
+                                .contentTransition(.numericText(value: status.fractionCompleted))
+                        }
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.textSecondary)
+                    ProgressView(value: status.fractionCompleted)
+                        .tint(colors.accent)
+                }
+                .accessibilityElement(children: .combine)
+
+                Button("Cancel", systemImage: "xmark.circle.fill") {
+                    Task { await RecognitionModelStore.shared.cancelDownload(.cohereTranscribe2Nano) }
+                }
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .foregroundStyle(colors.textSecondary)
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 12)
+            .padding(.vertical, 10)
+            .tlingoGlassCapsule(tint: dockCapsuleTint)
+            .padding(.bottom, 10)
+            .transition(.opacity)
+            .animation(.default, value: status.fractionCompleted)
         }
 
         private var dockRow: some View {
@@ -916,13 +1015,14 @@
                             }
                             .fixedSize(horizontal: false, vertical: true)
 
-                            TipView(cohereTranscribeTip, arrowEdge: .top) { action in
-                                guard action.id == CohereTranscribeTip.chooseModelActionID else { return }
-                                cohereTranscribeTip.invalidate(reason: .actionPerformed)
-                                presentSettings(.recognitionModels)
+                            if cohereDownload?.isActive != true {
+                                TipView(cohereTranscribeTip, arrowEdge: .top) { action in
+                                    guard action.id == CohereTranscribeTip.downloadActionID else { return }
+                                    tryCohereTranscribe()
+                                }
+                                .tipBackground(colors.cardBackground)
+                                .frame(maxWidth: 320)
                             }
-                            .tipBackground(colors.cardBackground)
-                            .frame(maxWidth: 320)
                         }
                     }
                 }
@@ -977,7 +1077,7 @@
                     Menu {
                         Picker("Translator", selection: translationProviderBinding) {
                             ForEach(store.inputSource.supportedTranslationProviders) { provider in
-                                Text(provider.title)
+                                translationProviderLabel(provider)
                                     .tag(provider)
                             }
                         }
@@ -986,6 +1086,7 @@
                             emptyStateChevron
                         }
                     }
+                    .menuOrder(.fixed)
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, TLingoSpacing.md)
@@ -1075,10 +1176,11 @@
                             }
                             Picker("Translator", selection: translationProviderBinding) {
                                 ForEach(store.inputSource.supportedTranslationProviders) { provider in
-                                    Text(provider.title)
+                                    translationProviderLabel(provider)
                                         .tag(provider)
                                 }
                             }
+                            .menuOrder(.fixed)
                             .disabled(store.isRunning)
                             if usesGeminiLive, store.inputSource == .microphone {
                                 Toggle("Speak Translation", isOn: speechPlaybackBinding)
@@ -1198,6 +1300,15 @@
                 get: { preferences.realtimeSpeechPlaybackEnabled },
                 set: { preferences.setRealtimeSpeechPlaybackEnabled($0) }
             )
+        }
+
+        @ViewBuilder
+        private func translationProviderLabel(_ provider: RealtimeTranslationProvider) -> some View {
+            if provider.requiresPremium {
+                Label(provider.title, systemImage: "crown.fill")
+            } else {
+                Text(provider.title)
+            }
         }
 
         private var translationProviderBinding: Binding<RealtimeTranslationProvider> {

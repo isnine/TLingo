@@ -31,8 +31,8 @@ struct RealtimeAudioInputSourceTests {
             #expect(RealtimeAudioInputSource.microphone.supportedRecognitionModels == RecognitionModelStore.availableModels)
             #expect(RealtimeAudioInputSource.iphoneAudio.supportedTranslationProviders == [
                 .appleTranslator,
-                .transcriptionOnly,
                 .geminiLiveTranslate,
+                .transcriptionOnly,
             ])
             #expect(
                 RealtimeAudioInputSource.iphoneAudio.supportedRecognitionModels

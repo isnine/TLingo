@@ -2,14 +2,14 @@ import Foundation
 
 public struct HistoryAnnotationContext: Hashable, Sendable {
     public let recordID: UUID
-    public let targetIDs: Set<UUID>
+    public let targets: [String: UUID]
 
     public init(
         recordID: UUID,
-        targetIDs: Set<UUID>
+        targets: [String: UUID]
     ) {
         self.recordID = recordID
-        self.targetIDs = targetIDs
+        self.targets = targets
     }
 }
 
@@ -24,6 +24,8 @@ public struct ConversationSession: Identifiable {
     /// Pre-filled user input to send immediately when the conversation opens.
     public var pendingInput: String?
     public var annotationContext: HistoryAnnotationContext?
+    /// False opens on `model` instead of the last model picked in any chat.
+    public var restoresChatModel: Bool
 
     public init(
         id: UUID = UUID(),
@@ -34,7 +36,8 @@ public struct ConversationSession: Identifiable {
         isStreaming: Bool = false,
         streamingText: String = "",
         pendingInput: String? = nil,
-        annotationContext: HistoryAnnotationContext? = nil
+        annotationContext: HistoryAnnotationContext? = nil,
+        restoresChatModel: Bool = true
     ) {
         self.id = id
         self.model = model
@@ -45,5 +48,6 @@ public struct ConversationSession: Identifiable {
         self.streamingText = streamingText
         self.pendingInput = pendingInput
         self.annotationContext = annotationContext
+        self.restoresChatModel = restoresChatModel
     }
 }

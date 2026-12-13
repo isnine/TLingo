@@ -4,8 +4,8 @@ import Testing
 
 @Suite("History annotations")
 struct HistoryAnnotationTests {
-    @Test("History conversation context exposes stable record and cell IDs")
-    func historyConversationContextExposesStableRecordAndCellIDs() {
+    @Test("History conversation context numbers cells and maps them to target IDs")
+    func historyConversationContextNumbersCells() {
         let recordID = UUID(uuidString: "00000000-0000-0000-0000-000000000014")!
         let segmentID = UUID(uuidString: "00000000-0000-0000-0000-000000000015")!
         let session = RealtimeHistorySession(
@@ -31,10 +31,9 @@ struct HistoryAnnotationTests {
 
         let context = record.historyConversationContext
 
-        #expect(context.contains("History Record ID: \(recordID.uuidString)"))
-        #expect(context.contains("Cell ID: \(segmentID.uuidString)"))
-        #expect(context.contains("Original:"))
-        #expect(context.contains("Translation:"))
+        #expect(context.contains("[1] 00:00: Welcome.\n→ Bienvenido."))
+        #expect(!context.contains(segmentID.uuidString))
+        #expect(record.historyConversationTargets == ["1": segmentID])
         #expect(record.annotationTargetIDs == [segmentID])
     }
 

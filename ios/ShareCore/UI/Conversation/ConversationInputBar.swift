@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 /// Bottom input bar shared by all conversation surfaces.
@@ -19,10 +18,6 @@ public struct ConversationInputBar: View {
 
     @State private var editorHeight: CGFloat = 36
     @State private var showModelSelectionSheet = false
-    #if os(iOS)
-        @State private var isPhotoPickerPresented = false
-        @State private var selectedPhotoItems: [PhotosPickerItem] = []
-    #endif
 
     @ThemeColors private var colors: AppColorPalette
 
@@ -87,8 +82,8 @@ public struct ConversationInputBar: View {
             }
 
             HStack(alignment: .bottom, spacing: 8) {
-                if onAddImages != nil {
-                    addMenu
+                if !availableModels.isEmpty {
+                    modelSelectionButton
                 }
 
                 composerSurface
@@ -99,11 +94,6 @@ public struct ConversationInputBar: View {
     private var composerSurface: some View {
         HStack(alignment: .bottom, spacing: 4) {
             textEditor
-
-            if !availableModels.isEmpty {
-                modelSelectionButton
-                    .padding(.vertical, 4)
-            }
 
             actionButton
                 .padding(4)
@@ -165,54 +155,18 @@ public struct ConversationInputBar: View {
         editorHeight = min(max(height, 36), 92)
     }
 
-    private var addMenu: some View {
-        Menu {
-            imageMenuItem
+    private var modelSelectionButton: some View {
+        Button {
+            showModelSelectionSheet = true
         } label: {
-            Image(systemName: "plus")
+            Image(systemName: "cpu")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(colors.textPrimary)
                 .frame(width: 40, height: 40)
                 .tlingoGlassCircle(.control, interactive: true)
         }
         .buttonStyle(.plain)
-        .disabled(onAddImages == nil)
-        .help("Add Image")
-        .accessibilityLabel("Add Image")
-        #if os(iOS)
-            .photosPicker(
-                isPresented: $isPhotoPickerPresented,
-                selection: $selectedPhotoItems,
-                matching: .images,
-                photoLibrary: .shared()
-            )
-            .task(id: selectedPhotoItems) {
-                await loadSelectedPhotos()
-            }
-        #endif
-    }
-
-    private var modelSelectionButton: some View {
-        Button {
-            showModelSelectionSheet = true
-        } label: {
-            HStack(spacing: 5) {
-                Text(selectedModel.displayName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Image(systemName: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 7, weight: .semibold))
-                    .opacity(0.65)
-            }
-            .foregroundStyle(colors.textPrimary)
-            .frame(width: 132, alignment: .trailing)
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .help(selectedModel.displayName)
         .accessibilityLabel("Models")
         .accessibilityValue(selectedModel.displayName)
         .accessibilityIdentifier("conversation_model_picker")
@@ -224,49 +178,6 @@ public struct ConversationInputBar: View {
             )
         }
     }
-
-    @ViewBuilder
-    private var imageMenuItem: some View {
-        if onAddImages != nil {
-            #if os(macOS)
-                Button("Paste Image", systemImage: "photo.on.rectangle.angled", action: pasteImageFromClipboard)
-            #else
-                Button("Add Image", systemImage: "photo.on.rectangle.angled") {
-                    isPhotoPickerPresented = true
-                }
-            #endif
-        }
-    }
-
-    #if os(iOS)
-        private func loadSelectedPhotos() async {
-            let items = selectedPhotoItems
-            guard !items.isEmpty else { return }
-            for item in items {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data)
-                {
-                    guard !Task.isCancelled else { return }
-                    onAddImages?([image])
-                }
-            }
-            selectedPhotoItems = []
-        }
-    #endif
-
-    #if os(macOS)
-        private func pasteImageFromClipboard() {
-            let pb = NSPasteboard.general
-            if let image = pb.imageFromData() {
-                onAddImages?([image])
-                return
-            }
-            let images = pb.imagesFromFileURLs()
-            if !images.isEmpty {
-                onAddImages?(images)
-            }
-        }
-    #endif
 
     // MARK: - Send / Stop Button
 

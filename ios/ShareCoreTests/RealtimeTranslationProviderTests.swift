@@ -16,8 +16,8 @@ struct RealtimeTranslationProviderTests {
         #expect(RealtimeTranslationProvider.allCases == [
             .appleTranslator,
             .appleTranslationRealtime,
-            .transcriptionOnly,
             .geminiLiveTranslate,
+            .transcriptionOnly,
         ])
         #expect(RealtimeTranslationProvider.geminiLiveTranslate.requiresPremium)
         #expect(RealtimeTranslationProvider.geminiLiveTranslate.streamsSpeechTranslation)

@@ -581,6 +581,21 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
         tracks.first { $0.id == primaryTrackID } ?? tracks.first
     }
 
+    /// Improved transcripts outrank the live track, matching the history detail's default version.
+    public func preferredTrackID(for source: RealtimeHistoryAudioSource) -> UUID? {
+        let sourceTracks = tracks.filter { ($0.audioSource ?? primaryAudioSource) == source }
+        let improvedModelIDs = [
+            RealtimeHistorySpeakerIdentifier.modelID,
+            RecognitionModelDescriptor.mossTranscribeDiarize.id,
+            RecognitionModelDescriptor.cohereTranscribe2Nano.id,
+        ]
+        return improvedModelIDs.lazy
+            .compactMap { modelID in sourceTracks.first { $0.recognitionModelID == modelID }?.id }
+            .first
+            ?? sourceTracks.first { $0.id == primaryTrackID }?.id
+            ?? sourceTracks.first?.id
+    }
+
     public func transcriptionModel(for source: RealtimeHistoryAudioSource) -> RealtimeHistoryTranscriptionModel? {
         transcriptionModels.first { $0.source == source && !$0.modelDisplayName.isEmpty }
     }
@@ -646,40 +661,28 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
     }
 
     public var historyConversationContext: String {
-        var sections = [
-            "Action: \(TranslationRecord.realtimeActionName)",
-            "Started: \(startedAt.formatted(date: .abbreviated, time: .shortened))",
-            "Duration: \(clockDurationLabel)",
-            "Input Source: \(inputSource)",
-            "Languages: \(languageDirection)",
-        ]
-
-        if !modelDisplayName.isEmpty {
-            sections.append("Model: \(modelDisplayName)")
+        let header = """
+        Realtime transcript (\(languageDirection)), \(startedAt.formatted(date: .abbreviated, time: .shortened)), \
+        \(clockDurationLabel)
+        Each cell is "[number] time speaker: original", followed by "→ translation" when available.
+        """
+        let cells = historyContextCells.enumerated().map { index, cell in
+            let original = "[\(index + 1)] \(cell.label): \(cell.text)"
+            return cell.translatedText.isEmpty ? original : "\(original)\n→ \(cell.translatedText)"
         }
-
-        if !tracks.isEmpty {
-            sections.append(realtimeTracksConversationContext)
-        } else {
-            let transcriptItems = copyItems
-            if !transcriptItems.isEmpty {
-                sections.append(
-                    "Transcript Cells:\n" + transcriptItems.map { item in
-                        """
-                        Cell ID: \(item.id.uuidString)
-                        Time: \(item.offset.clockLabel)
-                        Source: \(item.source.title)
-                        Original:
-                        \(item.text)
-                        Translation:
-                        \(item.translatedText)
-                        """
-                    }.joined(separator: "\n\n")
-                )
-            }
+        var budget = Self.maxConversationContextLength
+        var kept: [String] = []
+        for cell in cells.reversed() {
+            budget -= cell.count + 1
+            guard budget >= 0 else { break }
+            kept.append(cell)
         }
+        let omitted = kept.count < cells.count ? ["[earlier cells omitted]"] : []
+        return ([header] + omitted + kept.reversed()).joined(separator: "\n")
+    }
 
-        return sections.joined(separator: "\n\n")
+    var historyConversationTargets: [String: UUID] {
+        Dictionary(uniqueKeysWithValues: historyContextCells.enumerated().map { ("\($0.offset + 1)", $0.element.id) })
     }
 
     public func displayTitle(fallback: String) -> String {
@@ -719,37 +722,41 @@ public struct RealtimeHistorySession: Codable, Hashable, Sendable {
 }
 
 private extension RealtimeHistorySession {
-    static let maxTrackConversationContextLength = 48000
+    static let maxConversationContextLength = 48000
 
-    var realtimeTracksConversationContext: String {
-        guard let track = primaryTrack ?? tracks.first else {
-            return "Realtime Tracks:"
+    struct HistoryContextCell {
+        let id: UUID
+        let label: String
+        let text: String
+        let translatedText: String
+    }
+
+    var historyContextCells: [HistoryContextCell] {
+        let trackID = preferredTrackID(for: primaryAudioSource)
+        if let track = tracks.first(where: { $0.id == trackID }) {
+            return track.segments.map { segment in
+                let speaker = segment.speakerID.map { rawID in
+                    let groupedID = track.conversationSpeakerID(for: rawID)
+                    return speakerNames[rawID] ?? speakerNames[groupedID] ?? groupedID
+                }
+                return HistoryContextCell(
+                    id: segment.id,
+                    label: [segment.offsetLabel, speaker].compactMap(\.self).joined(separator: " "),
+                    text: segment.sourceText,
+                    translatedText: segment.translatedText
+                )
+            }
         }
-        let header = """
-        Track ID: \(track.id.uuidString)
-        Audio Source: \((track.audioSource ?? primaryAudioSource).title)
-        Recognition: \(track.recognitionModelDisplayName)
-        Translation: \(track.translationProviderDisplayName)
-        """
-        let cells = track.segments.map { segment in
-            let speaker = segment.speakerID.map { "\nSpeaker: \($0)" } ?? ""
-            return """
-            Cell ID: \(segment.id.uuidString)
-            Time: \(segment.offsetLabel)-\(segment.endOffset.clockLabel)\(speaker)
-            Original:
-            \(segment.sourceText)
-            Translation:
-            \(segment.translatedText)
-            """
+        let items = copyItems
+        let showsSource = Set(items.map(\.source)).count > 1
+        return items.map { item in
+            HistoryContextCell(
+                id: item.id,
+                label: showsSource ? "\(item.offset.clockLabel) \(item.source.title)" : item.offset.clockLabel,
+                text: item.text,
+                translatedText: item.translatedText
+            )
         }
-        .joined(separator: "\n\n")
-        let full = "Realtime Tracks:\n\(header)\n\(cells)"
-        guard full.count > Self.maxTrackConversationContextLength else {
-            return full
-        }
-        let prefix = "Realtime Tracks:\n\(header)\n\n[... earlier transcript omitted ...]\n\n"
-        let tailBudget = max(0, Self.maxTrackConversationContextLength - prefix.count)
-        return prefix + String(cells.suffix(tailBudget))
     }
 }
 
@@ -765,14 +772,10 @@ private extension RealtimeHistoryConversationItem {
 public extension TranslationRecord {
     var historyConversationContext: String {
         if let realtimeSession {
-            return [
-                "History Record ID: \(id.uuidString)",
-                realtimeSession.historyConversationContext,
-            ].joined(separator: "\n\n")
+            return realtimeSession.historyConversationContext
         }
 
         var sections: [String] = [
-            "History Record ID: \(id.uuidString)",
             "Action: \(actionName.isEmpty ? "Unknown" : actionName)",
             "Timestamp: \(timestamp.formatted(date: .abbreviated, time: .shortened))",
             "Source:\n\(sourceText)",
@@ -945,6 +948,11 @@ public final class TranslationRecord {
     public func annotation(for targetID: UUID) -> String? {
         let trimmed = historyAnnotations[targetID.uuidString]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Short target_id values the history chat model sees, mapped to annotation target IDs.
+    public var historyConversationTargets: [String: UUID] {
+        realtimeSession?.historyConversationTargets ?? ["record": id]
     }
 
     public var annotationTargetIDs: Set<UUID> {
