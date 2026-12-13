@@ -12,6 +12,20 @@
           "platforms": [
             "ios"
           ],
+          "text": "Suggest Voice Isolation for clearer realtime captions in noisy places"
+        },
+        {
+          "kind": "fixed",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Download Cohere Transcribe from its tip in place, then switch to it once the session ends"
+        },
+        {
+          "kind": "fixed",
+          "platforms": [
+            "ios"
+          ],
           "text": "Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns"
         },
         {

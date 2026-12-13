@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [iOS] Suggest Voice Isolation for clearer realtime captions in noisy places
+- [iOS] Download Cohere Transcribe from its tip in place, then switch to it once the session ends
 - [iOS] Offer Retry and Open Settings when the introduction cannot load models or plans, and retry automatically when the connection returns
 - [Both] Reload the model list automatically after the connection recovers and keep selected Pro models in sync
 

@@ -4001,6 +4001,131 @@
         }
       }
     },
+    "Download Cohere Transcribe from its tip in place, then switch to it once the session ends" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نزّل Cohere Transcribe مباشرة من التلميح الخاص به، ثم بدّل إليه عند انتهاء الجلسة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Cohere Transcribe direkte fra tippet, og skift til den, når sessionen slutter"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lade Cohere Transcribe direkt über den Hinweis herunter und wechsle nach Ende der Sitzung dazu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Cohere Transcribe from its tip in place, then switch to it once the session ends"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga Cohere Transcribe directamente desde su consejo y cambia a él cuando termine la sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargez Cohere Transcribe directement depuis son astuce, puis basculez dessus une fois la session terminée"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unduh Cohere Transcribe langsung dari kiatnya, lalu beralih ke sana setelah sesi berakhir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica Cohere Transcribe direttamente dal suo suggerimento, poi passa a esso al termine della sessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その場のヒントからCohere Transcribeをダウンロードし、セッション終了後に切り替えます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 팁에서 바로 Cohere Transcribe를 다운로드한 다음 세션이 끝나면 전환하세요"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muat turun Cohere Transcribe terus daripada petuanya, kemudian bertukar kepadanya selepas sesi tamat"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last ned Cohere Transcribe direkte fra tipset, og bytt til den når økten er over"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Cohere Transcribe rechtstreeks vanuit de tip en schakel erop over zodra de sessie eindigt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobierz Cohere Transcribe bezpośrednio z podpowiedzi, a po zakończeniu sesji przełącz się na niego"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixe o Cohere Transcribe diretamente da dica e mude para ele quando a sessão terminar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämta Cohere Transcribe direkt från tipset och byt till den när sessionen är slut"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe'ı doğrudan ipucundan indirin, ardından oturum bittiğinde ona geçin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接從提示下載 Cohere Transcribe，並在工作階段結束後切換使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接从提示中下载 Cohere Transcribe，并在会话结束后切换使用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接從提示下載 Cohere Transcribe，並在工作階段結束後切換使用"
+          }
+        }
+      }
+    },
     "Download recognition models from an accelerated CDN and show where each download comes from" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18497,6 +18622,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "啟動英語即時字幕時建議使用 Parakeet Unified"
+          }
+        }
+      }
+    },
+    "Suggest Voice Isolation for clearer realtime captions in noisy places" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتراح عزل الصوت للحصول على تسميات توضيحية فورية أوضح في الأماكن الصاخبة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreslå Stemmeisolering for tydeligere undertekster i realtid på støjende steder"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmisolation für klarere Echtzeit-Untertitel in lauten Umgebungen vorschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest Voice Isolation for clearer realtime captions in noisy places"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir Aislamiento de voz para subtítulos en tiempo real más claros en lugares ruidosos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérer l’Isolement de la voix pour des sous-titres en temps réel plus clairs dans les lieux bruyants"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sarankan Isolasi Suara untuk teks real-time yang lebih jelas di tempat bising"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggerisci Isolamento vocale per sottotitoli in tempo reale più chiari in luoghi rumorosi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "騒がしい場所でリアルタイム字幕をより鮮明にするため「声を分離」を提案"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시끄러운 곳에서 더 선명한 실시간 자막을 위해 음성 분리 제안"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadangkan Pengasingan Suara untuk kapsyen masa nyata yang lebih jelas di tempat bising"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreslå Stemmeisolering for tydeligere sanntidsteksting i støyende omgivelser"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel Stemisolatie voor voor duidelijkere realtime ondertiteling op lawaaierige plekken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugeruj Izolację głosu, aby uzyskać wyraźniejsze napisy na żywo w głośnych miejscach"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir Isolamento de Voz para legendas em tempo real mais nítidas em locais barulhentos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Föreslå Röstisolering för tydligare realtidstextning i bullriga miljöer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gürültülü yerlerde daha net gerçek zamanlı altyazılar için Ses İzolasyonu öner"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在嘈雜環境中建議使用「語音隔離」，讓即時字幕更清晰"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在嘈杂环境中建议使用“语音突显”，让实时字幕更清晰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在吵雜環境中建議使用「語音隔離」，讓即時字幕更清晰"
           }
         }
       }
