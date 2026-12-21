@@ -273,17 +273,20 @@ public final class AppConfigurationStore: ObservableObject {
         // Copy bundled default to App Group if needed
         configFileManager.copyBundledDefaultIfNeeded(to: "Configuration")
 
-        if let savedName = preferences.currentConfigName,
-           savedName != "Configuration",
-           configFileManager.configurationExists(named: savedName),
-           tryLoadConfiguration(named: savedName)
-        {
+        let savedName = preferences.currentConfigName.flatMap { name in
+            name != "Configuration" && configFileManager.configurationExists(named: name) ? name : nil
+        }
+        if let savedName, tryLoadConfiguration(named: savedName) {
             logger.info("Restored active configuration '\(savedName, privacy: .private(mask: .hash))'")
             return
         }
 
         if tryLoadConfiguration(named: "Configuration") {
             logger.info("Loaded configuration — \(self.customActions.count, privacy: .public) custom actions")
+            if let savedName {
+                // The person's file is still there; try it again on the next launch unless they save another one.
+                preferences.setCurrentConfigName(savedName)
+            }
         } else {
             logger.error("Failed to load configuration, starting without custom actions")
             startEmptyConfiguration()

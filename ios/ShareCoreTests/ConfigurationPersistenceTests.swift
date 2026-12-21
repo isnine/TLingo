@@ -60,6 +60,21 @@ struct ConfigurationPersistenceTests {
     }
 
     @MainActor
+    @Test("A selected configuration that cannot be read stays selected for the next launch")
+    func unreadableSelectionStaysSelected() throws {
+        let harness = try TestHarness()
+        defer { harness.cleanup() }
+        try harness.save("Configuration", actions: [.init(name: "Fallback Action", prompt: "Fallback")])
+        try Data("{ not json".utf8).write(to: harness.manager.configurationURL(forName: "Work"))
+        harness.preferences.setCurrentConfigName("Work")
+
+        #expect(harness.makeStore().customActions.map(\.name) == ["Fallback Action"])
+
+        try harness.save("Work", actions: [.init(name: "Recovered", prompt: "Prompt")])
+        #expect(harness.makeStore().customActions.map(\.name) == ["Recovered"])
+    }
+
+    @MainActor
     @Test("Actions added after a failed load are kept on the next launch")
     func actionsAddedAfterFailedLoadPersist() throws {
         let harness = try TestHarness()
