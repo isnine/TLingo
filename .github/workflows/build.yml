@@ -1,0 +1,37 @@
+name: Build and test
+
+# Compiles the app and runs ShareCoreTests, which Xcode Cloud does not do.
+# Agent branches get this on every push, so a change can be verified without a local Xcode.
+on:
+  pull_request:
+  push:
+    branches: [main, "claude/**"]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [test, build-ios]
+    name: ${{ matrix.check }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Metal toolchain that MLX needs
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Run scripts/check.sh ${{ matrix.check }}
+        run: |
+          set -o pipefail
+          scripts/check.sh ${{ matrix.check }} | tee xcodebuild.log | grep -E "error:|warning: .*tlingo/ios|✘|failed|SUCCEEDED|FAILED|Test run" || true
+          exit "${PIPESTATUS[0]}"
+      - name: Upload the full log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-${{ matrix.check }}
+          path: xcodebuild.log
