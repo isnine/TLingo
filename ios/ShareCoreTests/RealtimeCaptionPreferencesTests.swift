@@ -99,7 +99,7 @@ struct RealtimeCaptionPreferencesTests {
             let preferences = AppPreferences(defaults: defaults)
             preferences.setRealtimeCaptionDisplayMode(.translationOnly)
             let store = RealtimeSessionStore(preferences: preferences)
-            func useTranslationProvider(_ provider: RealtimeTranslationProvider) {
+            @MainActor func useTranslationProvider(_ provider: RealtimeTranslationProvider) {
                 #if os(macOS)
                     let configuration = RealtimeLaneConfiguration(
                         recognitionModelID: RecognitionModelDescriptor.appleSpeech.id,
