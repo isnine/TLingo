@@ -1,8 +1,7 @@
 import AVFoundation
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 #if os(macOS)
     private let gib: UInt64 = 1024 * 1024 * 1024
@@ -551,7 +550,7 @@ import Testing
 
         @MainActor
         @Test("Preserves imported MOSS speaker metadata in source-only history")
-        func preservesMOSSSpeakerMetadata() throws {
+        func preservesMOSSSpeakerMetadata() {
             let runtime = makeRuntime(
                 lane(.mossTranscribeDiarize, .transcriptionOnly),
                 audioSource: .importedAudio,

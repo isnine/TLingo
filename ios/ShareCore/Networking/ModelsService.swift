@@ -15,7 +15,8 @@ public extension Notification.Name {
     static let modelsCatalogDidUpdate = Notification.Name("com.zanderwang.AITranslator.modelsCatalogDidUpdate")
 }
 
-public final class ModelsService: Sendable {
+/// Loads the cloud model list and keeps it in memory and on disk. `lock` guards every stored `var`.
+public final class ModelsService: @unchecked Sendable {
     public static let shared = ModelsService(
         urlSession: NetworkSession.shared,
         usesDiskCache: true,

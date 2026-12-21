@@ -196,11 +196,10 @@
                     if self?.stateLock.withLock({ self?.transcript.pendingTranslationEndsSentence }) == false {
                         try? await Task.sleep(for: RealtimeGeminiLiveTranscript.unfinishedSettleDelay)
                     }
-                    guard !Task.isCancelled else { return }
-                    self?.updateState { state in
-                        guard let self else { return }
-                        transcript.settle()
-                        applyTranscript(into: &state)
+                    guard !Task.isCancelled, let self else { return }
+                    updateState { state in
+                        self.transcript.settle()
+                        self.applyTranscript(into: &state)
                     }
                 }
             }

@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 @MainActor
 @Suite("TranslationHistoryService safety")

@@ -1,9 +1,8 @@
 #if os(macOS) && arch(arm64) && canImport(FluidAudio) && canImport(MLXAudioCore) && canImport(MLXAudioSTT)
     import Foundation
+    @testable import ShareCore
     import Speech
     import Testing
-
-    @testable import ShareCore
 
     @Suite("Realtime audio model comparison")
     struct RealtimeAudioModelComparisonTests {

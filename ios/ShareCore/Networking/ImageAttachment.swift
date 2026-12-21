@@ -6,15 +6,17 @@
 //
 
 import Foundation
-import SwiftUI
 import os
+import SwiftUI
 
 #if canImport(UIKit)
     import UIKit
+
     public typealias PlatformImage = UIImage
 #endif
 #if canImport(AppKit)
     import AppKit
+
     public typealias PlatformImage = NSImage
 #endif
 
@@ -49,7 +51,7 @@ public struct ImageAttachment: Identifiable, Sendable {
         self.id = id
         self.imageData = imageData
         self.originalSize = originalSize
-        self.base64DataURL = "data:image/jpeg;base64,\(imageData.base64EncodedString())"
+        base64DataURL = "data:image/jpeg;base64,\(imageData.base64EncodedString())"
     }
 
     #if canImport(AppKit)
@@ -77,7 +79,13 @@ public struct ImageAttachment: Identifiable, Sendable {
             let originalWidth = CGFloat(cgImage.width)
             let originalHeight = CGFloat(cgImage.height)
             let originalSize = CGSize(width: originalWidth, height: originalHeight)
-            logger.debug("Extracted CGImage: \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public), bitsPerComponent: \(cgImage.bitsPerComponent, privacy: .public), alphaInfo: \(cgImage.alphaInfo.rawValue, privacy: .public)")
+            logger.debug(
+                """
+                Extracted CGImage \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public) \
+                bitsPerComponent=\(cgImage.bitsPerComponent, privacy: .public) \
+                alphaInfo=\(cgImage.alphaInfo.rawValue, privacy: .public)
+                """
+            )
 
             let resizedImage = resizeIfNeeded(
                 cgImage: cgImage,
@@ -86,11 +94,21 @@ public struct ImageAttachment: Identifiable, Sendable {
             )
 
             guard let jpegData = jpegData(from: resizedImage) else {
-                logger.error("JPEG conversion failed for CGImage \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public)")
+                logger.error(
+                    """
+                    JPEG conversion failed for CGImage \
+                    \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public)
+                    """
+                )
                 return nil
             }
 
-            logger.debug("ImageAttachment created: \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public), JPEG size: \(String(format: "%.2f", Double(jpegData.count) / 1024), privacy: .public)KB")
+            logger.debug(
+                """
+                ImageAttachment created \(Int(originalWidth), privacy: .public)x\(Int(originalHeight), privacy: .public) \
+                bytes=\(jpegData.count, privacy: .public)
+                """
+            )
             return ImageAttachment(imageData: jpegData, originalSize: originalSize)
         }
     #endif

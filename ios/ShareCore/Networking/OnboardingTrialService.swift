@@ -15,8 +15,8 @@ private let logger = os.Logger(category: "OnboardingTrial")
 
 @MainActor
 enum OnboardingTrialService {
-    // Registration is idempotent on the Worker, so it is only cached for the
-    // current launch; a server-side reset recovers on the next launch.
+    /// Registration is idempotent on the Worker, so it is only cached for the
+    /// current launch; a server-side reset recovers on the next launch.
     private static var registeredDeviceID: String?
 
     /// Device ID to send as `X-Onboarding-Device`, registering it first if needed.

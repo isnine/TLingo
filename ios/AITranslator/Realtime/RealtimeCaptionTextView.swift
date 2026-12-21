@@ -273,6 +273,7 @@
                 var slack: CGFloat
                 var offset: CGFloat
             }
+
             /// Lines rewritten by the last `update`; `-` when layout ran without a content change.
             private var lastReplaced = "-"
 
@@ -506,7 +507,11 @@
             /// Bottom-aligns short content through the top inset, then pins to the bottom if following.
             private func applyLayout(reason: String) {
                 guard bounds.height > 0 else { return }
-                let before = layoutBaseline ?? LayoutSnapshot(height: laidOutContentHeight, slack: bottomSlack, offset: contentOffset.y)
+                let before = layoutBaseline ?? LayoutSnapshot(
+                    height: laidOutContentHeight,
+                    slack: bottomSlack,
+                    offset: contentOffset.y
+                )
                 let height = contentHeight
                 laidOutContentHeight = height
                 if reason == "content", isFollowingBottom, !isTracking, !isDecelerating {

@@ -135,7 +135,6 @@ extension SourceLanguageDetector {
                     lhs.weight == rhs.weight ? lhs.count > rhs.count : lhs.weight > rhs.weight
                 }
         }
-
     }
 
     // ICU `\b` treats Han/Kana/Hangul as word chars, so lookbehind avoids breaking URLs glued to CJK text.

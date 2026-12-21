@@ -486,7 +486,7 @@ public final class LLMService {
                 "Final stream output from \(model.displayName, privacy: .public): chars=\(finalText.count, privacy: .public)"
             )
 
-        /// A JSON-looking or unfinished stream that failed to parse is an error, not plain text.
+        // A JSON-looking or unfinished stream that failed to parse is an error, not plain text.
         func isUnparsableJSON() -> Bool {
             let unwrappedPayload = Self.unwrapJSONPayload(finalText)
             return !sawStreamCompletion || unwrappedPayload.hasPrefix("{") || unwrappedPayload.hasPrefix("[")

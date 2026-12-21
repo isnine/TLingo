@@ -229,12 +229,12 @@
             totalSampleCount += frameCount
             logStatsIfNeeded()
             guard let format = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: RealtimeAudioRelay.sampleRate,
-                channels: 1,
-                interleaved: false
-            ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)),
-            let channel = buffer.floatChannelData?[0]
+                      commonFormat: .pcmFormatFloat32,
+                      sampleRate: RealtimeAudioRelay.sampleRate,
+                      channels: 1,
+                      interleaved: false
+                  ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)),
+                  let channel = buffer.floatChannelData?[0]
             else { return nil }
             samples.withUnsafeBytes { raw in
                 _ = raw.copyBytes(to: UnsafeMutableRawBufferPointer(start: channel, count: frameCount * MemoryLayout<Float>.size))

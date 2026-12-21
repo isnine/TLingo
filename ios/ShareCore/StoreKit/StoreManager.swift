@@ -58,9 +58,9 @@ public final class StoreManager: ObservableObject {
         #endif
     }
 
-    // Cached because `isTestFlight` must stay synchronous, but the authoritative probe
-    // (`AppTransaction`) is async. Written once from the @MainActor init task; the Bool
-    // write is atomic on our target architectures.
+    /// Cached because `isTestFlight` must stay synchronous, but the authoritative probe
+    /// (`AppTransaction`) is async. Written once from the @MainActor init task; the Bool
+    /// write is atomic on our target architectures.
     private nonisolated(unsafe) static var isTestFlightEnvironmentCached: Bool = false
 
     /// App Group copy of the `AppTransaction` TestFlight probe for extensions and later launches.

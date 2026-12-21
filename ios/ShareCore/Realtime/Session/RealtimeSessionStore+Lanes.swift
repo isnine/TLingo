@@ -2,8 +2,8 @@
     import Foundation
 
     /// Mac sessions run several recognition and translation lanes side by side; the primary one feeds the captions.
-    extension RealtimeSessionStore {
-        public var canAddRealtimeLane: Bool {
+    public extension RealtimeSessionStore {
+        var canAddRealtimeLane: Bool {
             guard laneConfigurations.count < RealtimePipelineCoordinator.maximumLaneCount else {
                 return false
             }
@@ -15,23 +15,23 @@
             ).runtime.runsOutsideAppMemory
         }
 
-        public var primaryLaneConfiguration: RealtimeLaneConfiguration? {
+        var primaryLaneConfiguration: RealtimeLaneConfiguration? {
             laneConfigurations.first(where: { $0.id == primaryLaneID }) ?? laneConfigurations.first
         }
 
-        public var hasImportedAudio: Bool {
+        var hasImportedAudio: Bool {
             importedAudioURL != nil
         }
 
-        public var hasMOSSLane: Bool {
+        var hasMOSSLane: Bool {
             laneConfigurations.contains { $0.recognitionModel.isOfflineOnly }
         }
 
-        public var canPauseCurrentSession: Bool {
+        var canPauseCurrentSession: Bool {
             !hasMOSSLane
         }
 
-        public var laneConfigurationStartBlocker: RealtimeStartBlocker? {
+        var laneConfigurationStartBlocker: RealtimeStartBlocker? {
             Self.startConfigurationBlocker(
                 configurations: laneConfigurations,
                 hasImportedAudio: hasImportedAudio,
@@ -40,7 +40,7 @@
             )
         }
 
-        nonisolated static func startConfigurationBlocker(
+        internal nonisolated static func startConfigurationBlocker(
             configurations: [RealtimeLaneConfiguration],
             hasImportedAudio: Bool,
             memoryPressureLevel: RealtimeMemoryPressureLevel = .normal,
@@ -100,7 +100,7 @@
             }
         }
 
-        nonisolated static func shouldSerializeMOSS(
+        internal nonisolated static func shouldSerializeMOSS(
             configurations: [RealtimeLaneConfiguration],
             physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
         ) -> Bool {
@@ -109,11 +109,11 @@
                 configurations.contains { $0.recognitionModel.runtime.isLocalStreamingRuntime }
         }
 
-        public func refreshRealtimeMemoryPressure() {
+        func refreshRealtimeMemoryPressure() {
             realtimePipelineCoordinator.refreshMemoryPressure()
         }
 
-        public func setImportedAudioURL(_ url: URL?) {
+        func setImportedAudioURL(_ url: URL?) {
             guard !isRealtimeSessionBusy else { return }
             importedAudioURL = url
             if url == nil {
@@ -122,7 +122,7 @@
             statusText = String(localized: "Ready")
         }
 
-        public func addDefaultLane() async throws {
+        func addDefaultLane() async throws {
             let recognitionModelID = preferences.realtimeRecognitionModelID
             guard let translationProvider = RealtimeTranslationProvider.availableCases.first(where: { provider in
                 let key = RealtimeLaneConfiguration(recognitionModelID: recognitionModelID, translationProvider: provider)
@@ -137,7 +137,7 @@
             )
         }
 
-        public func addLane(
+        func addLane(
             recognitionModelID: String,
             translationProvider: RealtimeTranslationProvider
         ) async throws {
@@ -184,7 +184,7 @@
             persistLaneConfiguration()
         }
 
-        public func removeLane(id: UUID) async {
+        func removeLane(id: UUID) async {
             guard laneConfigurations.count > 1,
                   laneConfigurations.contains(where: { $0.id == id })
             else {
@@ -207,7 +207,7 @@
             projectPrimaryLane()
         }
 
-        public func setPrimaryLane(id: UUID) {
+        func setPrimaryLane(id: UUID) {
             guard laneConfigurations.contains(where: { $0.id == id }) else { return }
             primaryLaneID = id
             realtimePipelineCoordinator.setPrimaryLaneID(id)
@@ -221,7 +221,7 @@
             projectPrimaryLane()
         }
 
-        public func updateLane(
+        func updateLane(
             id: UUID,
             recognitionModelID: String,
             translationProvider: RealtimeTranslationProvider
@@ -262,11 +262,11 @@
             projectPrimaryLane()
         }
 
-        var isRealtimeSessionBusy: Bool {
+        internal var isRealtimeSessionBusy: Bool {
             isRunning || isStarting || isStopping
         }
 
-        func persistLaneConfiguration() {
+        internal func persistLaneConfiguration() {
             let persistentConfigurations = laneConfigurations.map { configuration in
                 guard configuration.recognitionModel.isOfflineOnly else {
                     return configuration
@@ -284,7 +284,7 @@
             )
         }
 
-        func restorePreMOSSRecognitionModels() {
+        internal func restorePreMOSSRecognitionModels() {
             guard !preMOSSRecognitionModelIDs.isEmpty else { return }
             for index in laneConfigurations.indices {
                 guard laneConfigurations[index].recognitionModel.isOfflineOnly else { continue }
@@ -298,7 +298,7 @@
             projectPrimaryLane()
         }
 
-        func applyLaneSnapshots(_ snapshots: [RealtimeLaneSnapshot]) {
+        internal func applyLaneSnapshots(_ snapshots: [RealtimeLaneSnapshot]) {
             var snapshotsByID = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.id, $0) })
             laneSnapshots = laneConfigurations.compactMap { configuration in
                 snapshotsByID.removeValue(forKey: configuration.id) ??
@@ -309,7 +309,7 @@
             autosaveRealtimeHistoryIfNeeded()
         }
 
-        func projectPrimaryLane() {
+        internal func projectPrimaryLane() {
             guard let lane = laneSnapshots.first(where: { $0.id == primaryLaneID }) ?? laneSnapshots.first else {
                 return
             }
@@ -332,7 +332,7 @@
             }
         }
 
-        func applyLaneSnapshotFixture(
+        internal func applyLaneSnapshotFixture(
             _ snapshots: [RealtimeLaneSnapshot],
             primaryLaneID: UUID
         ) {
@@ -343,7 +343,7 @@
             projectPrimaryLane()
         }
 
-        func refreshInactiveLaneCaptionPresentation() {
+        internal func refreshInactiveLaneCaptionPresentation() {
             let activeLaneIDs = Set(realtimePipelineCoordinator.snapshots.map(\.id))
             laneSnapshots = laneSnapshots.map { snapshot in
                 guard !activeLaneIDs.contains(snapshot.id) else { return snapshot }

@@ -300,7 +300,7 @@ enum FeedbackLogSanitizer {
             || sensitiveNameFragments.contains { normalizedName.contains($0) }
     }
 
-    // Compiled once: sanitizing runs for every log line and JSON string value.
+    /// Compiled once: sanitizing runs for every log line and JSON string value.
     private static let bearerTokenRegex = try? NSRegularExpression(
         pattern: #"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#
     )

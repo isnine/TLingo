@@ -117,8 +117,8 @@
     final class HotKeyManager: ObservableObject {
         static let shared = HotKeyManager()
 
-        /// Stored per app in standard defaults, not the App Group, so builds sharing the group do not share hotkeys.
-        /// Debug builds use their own key because they share the Direct build's bundle ID and preferences file.
+        // Stored per app in standard defaults, not the App Group, so builds sharing the group do not share hotkeys.
+        // Debug builds use their own key because they share the Direct build's bundle ID and preferences file.
         #if DEBUG
             private static let storageKey = "hotKeys.debug"
         #else
@@ -251,8 +251,8 @@
 
         /// Registers a specific hotkey with the system
         private func registerHotKey(for type: HotKeyType) {
-            guard eventHandler != nil, !isSuspended, HotKeyType.availableCases.contains(type) else { return }
-            guard registeredHotKeys[type] == nil else { return }
+            guard eventHandler != nil, !isSuspended, HotKeyType.availableCases.contains(type),
+                  registeredHotKeys[type] == nil else { return }
 
             let config = configuration(for: type)
             guard !config.isEmpty else { return }
@@ -348,7 +348,7 @@
         /// Toggles the main app window visibility
         private func toggleMainAppVisibility() {
             let hasVisibleWindow = NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized && $0.canBecomeMain }
-            if NSApp.isActive && hasVisibleWindow {
+            if NSApp.isActive, hasVisibleWindow {
                 NSApp.hide(nil)
             } else {
                 AppDelegate.shared?.openMainWindow()

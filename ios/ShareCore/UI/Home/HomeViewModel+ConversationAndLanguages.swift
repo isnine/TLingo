@@ -401,10 +401,8 @@ public extension HomeViewModel {
 
         Task { [weak self] in
             guard let self else { return }
-            await self.ttsService.speak(text: trimmed, textID: runID)
-            await MainActor.run { [weak self] in
-                self?.speakingModels.remove(runID)
-            }
+            await ttsService.speak(text: trimmed, textID: runID)
+            speakingModels.remove(runID)
         }
     }
 

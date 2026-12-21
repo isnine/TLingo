@@ -182,20 +182,17 @@
                 return String(localized: "Choose source and target languages before starting.")
             case .memoryPressure:
                 return String(
-                    localized:
-                    "Memory pressure is too high. Close memory-intensive apps, remove a view, or choose a lighter model."
+                    localized: "Memory pressure is too high. Close memory-intensive apps, remove a view, or choose a lighter model."
                 )
             case .tooManyLocalRecognitionModels:
                 return String(
-                    localized:
-                    "This Mac cannot run this many different local models. Remove a view or reuse the same recognition model."
+                    localized: "This Mac cannot run this many different local models. Remove a view or reuse the same recognition model."
                 )
             case .maximumLaneCount:
                 return String(localized: "Realtime supports up to three views. Remove an extra view before starting.")
             case .duplicateLane:
                 return String(
-                    localized:
-                    "Two views use the same recognition and translation models. Change a model or remove the duplicate view."
+                    localized: "Two views use the same recognition and translation models. Change a model or remove the duplicate view."
                 )
             case let .unsupportedRecognitionModel(modelName):
                 return String(localized: "\(modelName) is unavailable on this Mac. Choose another recognition model.")

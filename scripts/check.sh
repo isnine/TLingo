@@ -56,7 +56,12 @@ case "$command" in
         fi
         status=0
         swiftformat --lint "${files[@]}" || status=$?
-        swiftlint lint --strict "${files[@]}" || status=$?
+        if command -v swiftlint > /dev/null; then
+            swiftlint lint --strict "${files[@]}" || status=$?
+        else
+            # GitHub's Mac images come without it.
+            echo "SwiftLint is not installed; skipped."
+        fi
         exit "$status"
         ;;
     test)

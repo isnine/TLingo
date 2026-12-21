@@ -388,7 +388,7 @@ public actor RecognitionModelStore {
         downloadStatuses[model.id] = status
         #if os(iOS)
             if let activity = backgroundActivities[model.id] {
-                Task { @MainActor in activity.report(status) }
+                Task { @MainActor [status] in activity.report(status) }
             }
         #endif
     }

@@ -4,9 +4,8 @@
 //
 
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 private let firstSource = "I think people should talk about what has worked for them."
 private let firstTranslation = "我认为人们应该谈论什么对他们有用。"

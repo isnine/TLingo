@@ -52,7 +52,7 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                 }
                 self.floatConverter = floatConverter
                 self.targetFormat = targetFormat
-                self.conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: targetFormat.sampleRate)
+                conditioner = RealtimeMicrophoneSignalConditioner(sampleRate: targetFormat.sampleRate)
             }
         }
 

@@ -4,9 +4,8 @@
 //
 
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 /// Microphone echo of "Hello from the meeting." followed by a real microphone question.
 private var microphoneEchoAndQuestion: [RealtimeHistoryTranscriptSegment] {

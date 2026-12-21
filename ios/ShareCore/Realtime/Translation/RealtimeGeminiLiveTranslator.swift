@@ -451,8 +451,8 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
         let data = try await Self.requestToken(path: "/realtime/gemini-live/token", body: body)
         let credential = try JSONDecoder().decode(Credential.self, from: data)
         // The token locks the full setup; the server ignores anything else sent here.
-        return Connection(
-            url: try Self.socketURL(credential.websocketURL, token: credential.token),
+        return try Connection(
+            url: Self.socketURL(credential.websocketURL, token: credential.token),
             model: credential.model,
             setup: ["model": credential.model]
         )

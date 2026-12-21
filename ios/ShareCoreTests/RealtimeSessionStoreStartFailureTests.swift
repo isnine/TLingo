@@ -1,8 +1,7 @@
 import Foundation
+@testable import ShareCore
 import Testing
 import Translation
-
-@testable import ShareCore
 
 @Suite("RealtimeSessionStore start failure")
 struct RealtimeSessionStoreStartFailureTests {

@@ -512,7 +512,7 @@
             sessionID: UUID
         ) {
             let snapshot: RealtimeRecognitionSnapshot? = stateLock.withLock {
-                guard (!isStopping || isTerminal) && sessionID == activeSessionID,
+                guard !isStopping || isTerminal, sessionID == activeSessionID,
                       !transcriptState.stableSegments.isEmpty || transcriptState.pendingSegment != nil
                 else {
                     return nil

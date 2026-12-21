@@ -71,9 +71,9 @@
             let parsedActions = rawActions.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "all"
                 ? allActionIDs
                 : rawActions
-                    .split(separator: ",")
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
             guard !parsedActions.isEmpty else { return nil }
 
             let modelFilter = value(flag: "-TLingoDebugModels", envKey: "TLINGO_DEBUG_MODELS") ?? "all"

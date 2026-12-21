@@ -46,7 +46,12 @@
             for viewModel: HomeViewModel
         ) {
             let targetLocale = target.localeLanguage
-            logger.debug("requestTranslation source=\(source?.languageCode?.identifier ?? "nil (auto)", privacy: .public), target=\(targetLocale.languageCode?.identifier ?? "unknown", privacy: .public), viewModel=\(String(describing: ObjectIdentifier(viewModel)), privacy: .public)")
+            logger.debug(
+                """
+                requestTranslation source=\(source?.languageCode?.identifier ?? "auto", privacy: .public) \
+                target=\(targetLocale.languageCode?.identifier ?? "unknown", privacy: .public)
+                """
+            )
 
             // Capture a strong reference so the correct viewModel is used even if
             // another registration happens before the Task runs.
@@ -228,7 +233,7 @@
             win.setFrameOrigin(NSPoint(x: -9999, y: -9999))
             win.orderFront(nil)
 
-            self.window = win
+            window = win
             logger.debug("Hidden translation window created")
 
             // Register any viewModels that arrived before we were ready.

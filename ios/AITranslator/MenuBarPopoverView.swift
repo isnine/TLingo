@@ -23,8 +23,8 @@
         @State private var showHotkeyHint: Bool = true
         @State private var activeConversationSession: ConversationSession?
         @State private var showFeaturePaywall = false
-        // Focus is managed via AppKit's first responder, not SwiftUI's @FocusState,
-        // because @FocusState on NSViewRepresentable competes with AppKit's responder chain.
+        /// Focus is managed via AppKit's first responder, not SwiftUI's @FocusState,
+        /// because @FocusState on NSViewRepresentable competes with AppKit's responder chain.
         let onClose: () -> Void
 
         @ThemeColors private var colors: AppColorPalette
@@ -231,7 +231,10 @@
                     .keyboardShortcut("o", modifiers: .command)
 
                     Menu {
-                        ForEach(Array(MenuBarAction.sections(excluding: [.quickTranslate]).enumerated()), id: \.offset) { _, section in
+                        ForEach(
+                            Array(MenuBarAction.sections(excluding: [.quickTranslate]).enumerated()),
+                            id: \.offset
+                        ) { _, section in
                             if let title = section.title {
                                 Section(title) { menuButtons(for: section.actions) }
                             } else {
@@ -257,7 +260,6 @@
             }
         }
 
-        @ViewBuilder
         private func menuButtons(for actions: [MenuBarAction]) -> some View {
             ForEach(actions, id: \.self) { action in
                 Button(role: action == .quit ? .destructive : nil) {

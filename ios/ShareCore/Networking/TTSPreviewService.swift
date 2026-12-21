@@ -166,9 +166,9 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     }
 }
 
+@MainActor
 private extension TTSPreviewService {
     /// Hands the audio session back so music that speech interrupted can resume.
-    @MainActor
     func releaseAudioSession() {
         #if os(iOS)
             guard ownsAudioSession else { return }
