@@ -3,22 +3,19 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
 
 jobs:
   repo-checks:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The lint step compares with main; a shallow clone has no main to compare with.
+          fetch-depth: 0
       - name: Check whitespace and conflict markers
-        run: git diff --check
+        run: git diff --check "$(git merge-base origin/main HEAD)" HEAD
       - name: Run repository invariant checks
-        run: python3 scripts/verify_repo.py
+        run: scripts/check.sh repo
       - name: Lint Swift changes
-        if: github.event_name == 'pull_request'
-        run: |
-          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- '*.swift' || true)
-          if [ -n "$CHANGED" ]; then
-            echo "$CHANGED" | xargs swiftformat --lint
-            echo "$CHANGED" | xargs swiftlint lint --strict
-          fi
+        run: scripts/check.sh lint
