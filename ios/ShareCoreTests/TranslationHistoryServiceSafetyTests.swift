@@ -85,30 +85,6 @@ struct TranslationHistoryServiceSafetyTests {
         #expect(!deleted)
     }
 
-    @Test("Microphone progress cannot overwrite a newer realtime autosave")
-    func microphoneProgressMergesWithNewerAutosave() throws {
-        try withStore { open, _ in
-            let service = open()
-            let requestID = UUID()
-            let latest = session(requestID, "New primary", "New translation", duration: 20)
-            var staleProcessed = session(requestID, "Old primary", "Old translation", duration: 10)
-            staleProcessed.delayedTranscriptSegments = [
-                RealtimeHistoryTranscriptSegment(
-                    source: .microphone,
-                    offset: 3,
-                    duration: 2,
-                    text: "Microphone text"
-                ),
-            ]
-            try service.saveRealtimeSession(latest)
-            let merged = try service.saveMicrophonePostProcessing(staleProcessed)
-            #expect(merged.segments == latest.segments)
-            #expect(merged.duration == latest.duration)
-            #expect(merged.delayedTranscriptSegments == staleProcessed.delayedTranscriptSegments)
-            #expect(service.fetchAll().first?.realtimeSession == merged)
-        }
-    }
-
     @Test("Updating a realtime title preserves the latest session")
     func realtimeTitleUpdatePreservesSession() throws {
         try withStore { open, _ in

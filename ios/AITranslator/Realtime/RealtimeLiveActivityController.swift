@@ -5,7 +5,7 @@
     import os
     import ShareCore
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "RealtimeLiveActivity")
+    private let logger = os.Logger(category: "RealtimeLiveActivity")
 
     /// Mirrors the running realtime session into a Live Activity on the Lock Screen and Dynamic Island.
     @MainActor

@@ -15,7 +15,7 @@ import SwiftUI
 #endif
 
 #if os(macOS)
-    private let deepLinkLogger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "DeepLink")
+    private let deepLinkLogger = os.Logger(category: "DeepLink")
 #endif
 
 struct RootTabView: View {

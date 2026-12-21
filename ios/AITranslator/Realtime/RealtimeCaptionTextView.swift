@@ -250,7 +250,7 @@
 
         @MainActor
         final class CaptionTextView: UITextView, UITextViewDelegate {
-            private static let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "Realtime")
+            private static let logger = os.Logger(category: "Realtime")
             /// Distance from the bottom that still counts as "following" after the user scrolls.
             private static let followThreshold: CGFloat = 32
             /// Largest blank space kept under the last line when captions shrink, about one translation line plus a source line.

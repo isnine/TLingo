@@ -53,8 +53,6 @@ public actor RecognitionModelStore {
         .appleSpeech,
         .cohereTranscribe2Nano,
     ]
-    public static let localModels: [RecognitionModelDescriptor] = [.appleSpeech]
-    public static let experimentalModels = Array(selectableModels.dropFirst())
     public static var availableModels: [RecognitionModelDescriptor] {
         selectableModels.filter(\.isAvailableOnCurrentPlatform)
     }
@@ -71,7 +69,7 @@ public actor RecognitionModelStore {
     #if os(iOS)
         private var backgroundActivities: [String: BackgroundDownloadActivity] = [:]
     #endif
-    private var hasSelectedModelRegistry = false
+    private var modelRegistrySelection: Task<Void, Never>?
 
     public init(
         cacheDirectory: URL? = nil,
@@ -90,11 +88,15 @@ public actor RecognitionModelStore {
         var directory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("RecognitionModels", isDirectory: true)
         if !fileManager.fileExists(atPath: directory.path), fileManager.fileExists(atPath: legacyDirectory.path) {
-            try? fileManager.createDirectory(
-                at: directory.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try? fileManager.moveItem(at: legacyDirectory, to: directory)
+            do {
+                try fileManager.createDirectory(
+                    at: directory.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try fileManager.moveItem(at: legacyDirectory, to: directory)
+            } catch {
+                RealtimeLog.warn("model", "models not moved out of Caches error=\(error.logSummary)")
+            }
         }
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         var resourceValues = URLResourceValues()
@@ -259,12 +261,17 @@ public actor RecognitionModelStore {
             let url = try await task.value
             downloadStatuses[model.id]?.phase = .completed
             downloadStatuses[model.id]?.fractionCompleted = 1
+            RealtimeLog.log("model", "download completed id=\(model.id)")
             #if os(iOS)
                 await finishBackgroundActivity(for: model.id, success: true)
             #endif
             return url
         } catch {
-            let cancelled = RealtimeSessionStore.isCancellationError(error)
+            let cancelled = error.isCancellation
+            RealtimeLog.warn(
+                "model",
+                "download \(cancelled ? "cancelled" : "failed") id=\(model.id) error=\(error.logSummary)"
+            )
             downloadStatuses[model.id]?.phase = cancelled ? .cancelled : .failed
             downloadStatuses[model.id]?.errorMessage = cancelled ? nil : RecognitionModelDownloadStatus
                 .failureMessage(for: error)
@@ -570,8 +577,11 @@ private extension RecognitionModelStore {
                     }
                     return try assetPack.directoryURL().deletingLastPathComponent()
                 } catch {
-                    guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
-                    RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
+                    guard !error.isCancellation else { throw error }
+                    RealtimeLog.warn(
+                        "model",
+                        "asset pack unavailable id=\(assetPack.id) error=\(error.logSummary); using Hugging Face"
+                    )
                 }
                 await selectModelRegistryIfNeeded()
                 try await ModelHub.download(
@@ -601,8 +611,11 @@ private extension RecognitionModelStore {
                 }
                 return try assetPack.directoryURL()
             } catch {
-                guard !RealtimeSessionStore.isCancellationError(error) else { throw error }
-                RealtimeLog.warn("model", "asset pack unavailable id=\(assetPack.id) error=\(error); using Hugging Face")
+                guard !error.isCancellation else { throw error }
+                RealtimeLog.warn(
+                    "model",
+                    "asset pack unavailable id=\(assetPack.id) error=\(error.logSummary); using Hugging Face"
+                )
                 if var status = downloadStatuses[descriptor.id] {
                     status.source = .huggingFace
                     status.fractionCompleted = 0
@@ -618,19 +631,23 @@ private extension RecognitionModelStore {
         /// huggingface.co is unreliable from mainland China. hf-mirror.com serves the same
         /// files there and redirects to huggingface.co elsewhere, so it is safe as a fallback.
         /// Decided once, before any FluidAudio download is in flight, because the registry is global.
+        /// Downloads that start meanwhile wait for the same decision.
         func selectModelRegistryIfNeeded() async {
-            guard !hasSelectedModelRegistry else { return }
-            hasSelectedModelRegistry = true
-            var request = URLRequest(
-                url: URL(string: "https://huggingface.co/api/models/FluidInference/cohere-transcribe-2.0-nano-coreml")!,
-                timeoutInterval: 6
-            )
-            request.httpMethod = "HEAD"
-            let isReachable = await (try? URLSession.shared.data(for: request))
-                .map { ($0.1 as? HTTPURLResponse)?.statusCode == 200 } ?? false
-            if !isReachable {
-                ModelRegistry.baseURL = Self.mirrorRegistryURL
+            let selection = modelRegistrySelection ?? Task {
+                var request = URLRequest(
+                    url: URL(string: "https://huggingface.co/api/models/FluidInference/cohere-transcribe-2.0-nano-coreml")!,
+                    timeoutInterval: 6
+                )
+                request.httpMethod = "HEAD"
+                do {
+                    _ = try await URLSession.shared.successfulData(for: request)
+                } catch {
+                    RealtimeLog.warn("model", "huggingface.co unreachable error=\(error.logSummary); using mirror")
+                    ModelRegistry.baseURL = Self.mirrorRegistryURL
+                }
             }
+            modelRegistrySelection = selection
+            await selection.value
         }
     }
 #endif
@@ -682,7 +699,10 @@ private extension RecognitionModelStore {
                 guard isRegistered else { throw CocoaError(.featureUnsupported) }
                 try BGTaskScheduler.shared.submit(request)
             } catch {
-                RealtimeLog.warn("model", "continued download task unavailable error=\(error); using short background time")
+                RealtimeLog.warn(
+                    "model",
+                    "continued download task unavailable error=\(error.logSummary); using short background time"
+                )
                 fallbackIdentifier = UIApplication.shared
                     .beginBackgroundTask(withName: "RecognitionModelDownload") { [weak self] in
                         onExpire()

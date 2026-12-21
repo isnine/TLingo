@@ -309,7 +309,6 @@ public enum SnapshotCatalogError: Error, Equatable {
     case invalidRealtimeTranslations(String)
     case missingRequiredTerm(locale: String, translation: String)
     case missingRequiredConcept(locale: String, translation: String)
-    case missingMacScenes(String)
     case invalidMacRealtimeLanes(String)
     case invalidMacConversation(String)
     case invalidMacHistory(String)

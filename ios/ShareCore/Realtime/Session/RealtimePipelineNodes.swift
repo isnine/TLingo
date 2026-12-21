@@ -195,7 +195,7 @@
         var onFailure: ((UUID, Error) -> Void)?
 
         private let signposter = OSSignposter(
-            subsystem: "com.zanderwang.AITranslator",
+            subsystem: Logger.appSubsystem,
             category: "RealtimeRecognitionNode"
         )
         private let lock = NSLock()

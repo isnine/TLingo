@@ -72,17 +72,6 @@ public enum RealtimeCaptionDisplayMode: String, CaseIterable, Identifiable, Send
         }
     }
 
-    public func buttonTitle(sourceLanguageName: String, targetLanguageName: String) -> String? {
-        switch self {
-        case .sourceOnly:
-            return sourceLanguageName
-        case .translationOnly:
-            return targetLanguageName
-        case .bilingual:
-            return nil
-        }
-    }
-
     public var accessibilityLabel: String {
         switch self {
         case .sourceOnly:
@@ -209,76 +198,6 @@ public enum RealtimeCaptionDisplay {
                 showsUntranslatedSource: showsUntranslatedSource
             ),
             mode: mode
-        )
-    }
-
-    static func untranslatedSourceSignature(
-        pairs: [SentencePair],
-        translatedSource: String,
-        translatedText: String,
-        pendingSource: String,
-        pendingTranslation: String,
-        sourceText: String
-    ) -> String? {
-        untranslatedSourceSignature(
-            pairs: pairs,
-            translatedSourceSegments: sourceSegments(from: translatedSource),
-            translatedSource: translatedSource,
-            translatedText: translatedText,
-            pendingSource: pendingSource,
-            pendingTranslation: pendingTranslation,
-            sourceText: sourceText
-        )
-    }
-
-    static func untranslatedSourceSignature(
-        pairs: [SentencePair],
-        translatedSourceSegments: [String],
-        translatedSource: String,
-        translatedText: String,
-        pendingSource: String,
-        pendingTranslation: String,
-        sourceText: String
-    ) -> String? {
-        let sources = untranslatedSourceTexts(
-            pairs: pairs,
-            translatedSourceSegments: translatedSourceSegments,
-            translatedSource: translatedSource,
-            translatedText: translatedText,
-            pendingSource: pendingSource,
-            pendingTranslation: pendingTranslation,
-            sourceText: sourceText
-        )
-        let signature = sources
-            .map { normalized($0) }
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
-        return signature.isEmpty ? nil : signature
-    }
-
-    static func recentUntranslatedSourceSignature(
-        pairs: [SentencePair],
-        translatedSourceSegments: [String],
-        translatedText: String,
-        pendingSource: String,
-        pendingTranslation: String,
-        sourceText: String,
-        segmentLimit: Int
-    ) -> String? {
-        let limitedSegments = segmentLimit > 0
-            ? Array(translatedSourceSegments.suffix(segmentLimit))
-            : translatedSourceSegments
-        let limitedPairs = segmentLimit > 0
-            ? Array(pairs.suffix(segmentLimit * 2))
-            : pairs
-        return untranslatedSourceSignature(
-            pairs: limitedPairs,
-            translatedSourceSegments: limitedSegments,
-            translatedSource: limitedSegments.joined(separator: "\n\n"),
-            translatedText: translatedText,
-            pendingSource: pendingSource,
-            pendingTranslation: pendingTranslation,
-            sourceText: sourceText
         )
     }
 
@@ -518,53 +437,6 @@ public enum RealtimeCaptionDisplay {
             }
         }
         return lines
-    }
-
-    private static func untranslatedSourceTexts(
-        pairs: [SentencePair],
-        translatedSourceSegments: [String],
-        translatedSource: String,
-        translatedText: String,
-        pendingSource: String,
-        pendingTranslation: String,
-        sourceText: String
-    ) -> [String] {
-        let pending = pendingSource.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pendingTranslated = pendingTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
-        var sources: [String] = []
-
-        if pairs.isEmpty {
-            let source = translatedSource.trimmingCharacters(in: .whitespacesAndNewlines)
-            let translation = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !source.isEmpty, translation.isEmpty {
-                sources.append(source)
-            }
-        } else {
-            var pairsBySource = Dictionary(grouping: pairs) { normalized($0.original) }
-            for source in translatedSourceSegments {
-                let key = normalized(source)
-                if var matchingPairs = pairsBySource[key], !matchingPairs.isEmpty {
-                    matchingPairs.removeFirst()
-                    pairsBySource[key] = matchingPairs
-                } else {
-                    sources.append(source)
-                }
-            }
-        }
-
-        if !pending.isEmpty, pendingTranslated.isEmpty {
-            sources.append(pending)
-        }
-
-        if sources.isEmpty, translatedSourceSegments.isEmpty, pending.isEmpty {
-            let fallbackSource = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let fallbackTranslation = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !fallbackSource.isEmpty, fallbackTranslation.isEmpty {
-                sources.append(fallbackSource)
-            }
-        }
-
-        return sources
     }
 
     private static func pairedLines(_ pair: SentencePair, index: Int) -> [RealtimeCaptionLine] {

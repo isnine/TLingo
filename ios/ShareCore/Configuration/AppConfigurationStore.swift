@@ -9,7 +9,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ConfigStore")
+private let logger = os.Logger(category: "ConfigStore")
 
 @MainActor
 public final class AppConfigurationStore: ObservableObject {
@@ -43,12 +43,6 @@ public final class AppConfigurationStore: ObservableObject {
     /// Actions shown in the action bar, in order.
     @Published public private(set) var barActions: [ActionConfig] = []
     @Published public private(set) var currentConfigurationName: String?
-
-    /// Last validation result from loading or saving
-    @Published public private(set) var lastValidationResult: ConfigurationValidationResult?
-
-    /// Whether auto-save is currently suspended (to prevent save loops during file reload)
-    private var isSaveSuspended = false
 
     /// Timestamp of last file modification we initiated
     private var lastSaveTimestamp: Date?
@@ -134,13 +128,6 @@ public final class AppConfigurationStore: ObservableObject {
     // MARK: - Public Methods
 
     @discardableResult
-    public func updateCustomActions(
-        _ actions: [ActionConfig]
-    ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
-        commit(customActions: actions, actionBarNames: actionBarNames)
-    }
-
-    @discardableResult
     public func updateActionBar(
         _ actions: [ActionConfig]
     ) -> Result<ConfigurationValidationResult?, ConfigurationError> {
@@ -201,10 +188,9 @@ public final class AppConfigurationStore: ObservableObject {
         let validationResult = ConfigurationValidator.shared.validateInMemory(
             actions: adjusted
         )
-        lastValidationResult = validationResult
         // Apply changes even with warnings, but log them
         for warning in validationResult.warnings {
-            logger.warning("Validation warning: \(warning.message, privacy: .public)")
+            logger.warning("Validation warning: \(warning.message, privacy: .private)")
         }
         guard !validationResult.hasErrors else {
             return .failure(.validationFailed(validationResult))
@@ -229,55 +215,56 @@ public final class AppConfigurationStore: ObservableObject {
         BuiltInActionCatalog.isBuiltInAction(action)
     }
 
-    public func setCurrentConfigurationName(_ name: String?) {
-        let previousName = currentConfigurationName
-        guard previousName != name else { return }
-        if let previousName {
-            configFileManager.stopMonitoring(configurationNamed: previousName)
+    /// The current actions in the form that is saved, exported and shown in the editor.
+    public var configuration: AppConfiguration {
+        AppConfiguration(
+            version: AppConfiguration.currentVersion,
+            actionBar: actionBarNames,
+            actions: customActions.map(AppConfiguration.ActionEntry.from)
+        )
+    }
+
+    /// Makes the configuration saved as `name` the current one. Returns `false` when there is no such file.
+    @discardableResult
+    public func switchConfiguration(to name: String) -> Bool {
+        guard name != currentConfigurationName else { return true }
+        guard configFileManager.configurationExists(named: name) else {
+            logger.warning("Ignoring switch to a configuration that does not exist")
+            return false
+        }
+        if let currentConfigurationName {
+            configFileManager.stopMonitoring(configurationNamed: currentConfigurationName)
         }
         currentConfigurationName = name
         preferences.setCurrentConfigName(name)
-        if let name {
-            configFileManager.startMonitoring(configurationNamed: name)
-        }
+        configFileManager.startMonitoring(configurationNamed: name)
+        return true
     }
 
-    /// Apply actions directly without triggering the default-mode check
-    /// Used by ConfigurationService when loading a configuration
-    public func applyActionsDirectly(_ actions: [ActionConfig], actionBar: [String]? = nil) {
+    /// Saves an imported or edited configuration as `name` and makes it current.
+    public func adopt(_ config: AppConfiguration, named name: String) throws {
+        try configFileManager.saveConfiguration(config, name: name)
+        lastSaveTimestamp = Date()
+        switchConfiguration(to: name)
+        applyActions(config.actions.map { $0.toActionConfig() }, actionBar: config.actionBar)
+    }
+
+    /// Shows the actions without saving them, as part of a load.
+    func applyActions(_ actions: [ActionConfig], actionBar: [String]?) {
         customActions = Self.uniquelyNamed(Self.customActions(from: actions))
         actionBarNames = Self.normalizedActionBar(actionBar, customActions: customActions)
         rebuildActions()
-        // Don't save - this is part of a load operation
     }
 
     /// Reload the current configuration from disk
     public func reloadCurrentConfiguration() {
         guard let name = currentConfigurationName else { return }
 
-        // Suspend auto-save during reload to prevent loops
-        isSaveSuspended = true
-        defer { isSaveSuspended = false }
-
         if tryLoadConfiguration(named: name) {
-            logger.info("Reloaded '\(name, privacy: .public)' — \(self.actions.count, privacy: .public) actions")
+            logger.info("Reloaded '\(name, privacy: .private(mask: .hash))' — \(self.actions.count, privacy: .public) actions")
         } else {
-            logger.error("Failed to reload '\(name, privacy: .public)'")
+            logger.error("Failed to reload '\(name, privacy: .private(mask: .hash))'")
         }
-    }
-
-    /// Validate current in-memory configuration
-    public func validateCurrentConfiguration() -> ConfigurationValidationResult {
-        let result = ConfigurationValidator.shared.validateInMemory(
-            actions: customActions
-        )
-        lastValidationResult = result
-        return result
-    }
-
-    /// Force save current configuration (bypassing validation errors)
-    public func forceSaveConfiguration() -> Result<Void, ConfigurationError> {
-        saveConfiguration(force: true)
     }
 
     // MARK: - Persistence using ConfigurationFileManager
@@ -291,20 +278,15 @@ public final class AppConfigurationStore: ObservableObject {
            configFileManager.configurationExists(named: savedName),
            tryLoadConfiguration(named: savedName)
         {
-            logger.info("Restored active configuration '\(savedName, privacy: .public)'")
+            logger.info("Restored active configuration '\(savedName, privacy: .private(mask: .hash))'")
             return
         }
 
         if tryLoadConfiguration(named: "Configuration") {
-            let actionCount = actions.count
-            let actionNames = actions.map(\.name)
-            logger
-                .info(
-                    "Loaded configuration — \(actionCount, privacy: .public) actions: \(actionNames, privacy: .public)"
-                )
+            logger.info("Loaded configuration — \(self.customActions.count, privacy: .public) custom actions")
         } else {
-            logger.error("Failed to load configuration, creating empty")
-            createEmptyConfiguration()
+            logger.error("Failed to load configuration, starting without custom actions")
+            startEmptyConfiguration()
         }
     }
 
@@ -312,87 +294,52 @@ public final class AppConfigurationStore: ObservableObject {
         do {
             let config = try configFileManager.loadConfiguration(named: name)
             let validationResult = ConfigurationValidator.shared.validate(config)
-            lastValidationResult = validationResult
 
             if validationResult.hasErrors {
-                logger.error("Configuration '\(name, privacy: .public)' has validation errors:")
+                logger.error("Configuration '\(name, privacy: .private(mask: .hash))' has validation errors:")
                 for error in validationResult.errors {
-                    logger.error("  - \(error.message, privacy: .public)")
+                    logger.error("  - \(error.message, privacy: .private)")
                 }
                 // Still load with warnings, but fail on errors
                 return false
             }
 
             if validationResult.hasWarnings {
-                logger.warning("Configuration '\(name, privacy: .public)' has validation warnings:")
+                logger.warning("Configuration '\(name, privacy: .private(mask: .hash))' has validation warnings:")
                 for warning in validationResult.warnings {
-                    logger.warning("  - \(warning.message, privacy: .public)")
+                    logger.warning("  - \(warning.message, privacy: .private)")
                 }
             }
 
-            applyLoadedConfiguration(config)
+            applyActions(config.actions.map { $0.toActionConfig() }, actionBar: config.actionBar)
             currentConfigurationName = name
             preferences.setCurrentConfigName(name)
             configFileManager.startMonitoring(configurationNamed: name)
             return true
         } catch {
-            logger.error("Failed to load config '\(name, privacy: .public)': \(error, privacy: .public)")
+            logger.error("Failed to load config '\(name, privacy: .private(mask: .hash))': \(error, privacy: .public)")
             return false
         }
     }
 
-    private func createEmptyConfiguration() {
-        customActions = []
-        actionBarNames = nil
-        rebuildActions()
+    /// Starts without custom actions but leaves the file that failed to load, and the saved name, alone:
+    /// a file that was only temporarily unreadable is picked up again on the next launch.
+    private func startEmptyConfiguration() {
+        applyActions([], actionBar: nil)
         currentConfigurationName = "New Configuration"
-        preferences.setCurrentConfigName("New Configuration")
-        _ = saveConfiguration()
     }
 
-    private func applyLoadedConfiguration(_ config: AppConfiguration) {
-        let loadedActions = config.actions.map { $0.toActionConfig() }
-        logger.debug("Total loaded actions: \(loadedActions.count, privacy: .public)")
-
-        customActions = Self.uniquelyNamed(Self.customActions(from: loadedActions))
-        actionBarNames = Self.normalizedActionBar(config.actionBar, customActions: customActions)
-        rebuildActions()
-    }
-
-    private func saveConfiguration(force: Bool = false) -> Result<Void, ConfigurationError> {
-        // Skip if save is suspended (during reload)
-        guard !isSaveSuspended else {
-            logger.debug("Save suspended, skipping")
-            return .failure(.saveSuspended)
-        }
-
+    private func saveConfiguration() -> Result<Void, ConfigurationError> {
         guard let configName = currentConfigurationName else {
-            logger.debug("No current configuration name set, skipping save")
+            logger.error("No current configuration name set, skipping save")
             return .failure(.noActiveConfiguration)
         }
 
-        // Validate before saving (unless forcing)
-        if !force {
-            let validationResult = validateCurrentConfiguration()
-            if validationResult.hasErrors {
-                logger.error("Cannot save - validation errors:")
-                for error in validationResult.errors {
-                    logger.error("  - \(error.message, privacy: .public)")
-                }
-                return .failure(.validationFailed(validationResult))
-            }
-        }
-
-        let config = AppConfiguration(
-            version: AppConfiguration.currentVersion,
-            actionBar: actionBarNames,
-            actions: customActions.map(AppConfiguration.ActionEntry.from)
-        )
-
         do {
-            try configFileManager.saveConfiguration(config, name: configName)
+            try configFileManager.saveConfiguration(configuration, name: configName)
             lastSaveTimestamp = Date()
-            logger.info("Saved configuration to '\(configName, privacy: .public).json'")
+            preferences.setCurrentConfigName(configName)
+            logger.info("Saved configuration to '\(configName, privacy: .private(mask: .hash)).json'")
             return .success(())
         } catch {
             logger.error("Failed to save configuration: \(error, privacy: .public)")

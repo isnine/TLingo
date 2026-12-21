@@ -1387,7 +1387,7 @@ extension RealtimeSessionStore {
     }
 
     func handleRuntimeFailure(_ error: Error, context: String) async {
-        guard !Self.isCancellationError(error) else { return }
+        guard !error.isCancellation else { return }
         if isStarting, !isStopping {
             // start() surfaces it before marking the session running.
             pendingStartFailure = pendingStartFailure ?? error
@@ -1475,18 +1475,6 @@ extension RealtimeSessionStore {
             """
         }
     #endif
-
-    nonisolated static func isCancellationError(_ error: Error) -> Bool {
-        if error is CancellationError {
-            return true
-        }
-        if let urlError = error as? URLError, urlError.code == .cancelled {
-            return true
-        }
-
-        let nsError = error as NSError
-        return nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
-    }
 
     nonisolated static func startFailureAlert(for error: Error) -> RealtimeStartFailureAlert {
         RealtimeStartFailureAlert(

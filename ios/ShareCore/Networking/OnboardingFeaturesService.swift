@@ -12,10 +12,9 @@ public enum OnboardingFeaturesService {
 
     public static func fetch(urlSession: URLSession = NetworkSession.shared) async throws -> [OnboardingFeature] {
         let url = CloudServiceConstants.endpoint.appendingPathComponent("onboarding/features")
-        let (data, response) = try await urlSession.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200 ... 299).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-        return try JSONDecoder().decode(Response.self, from: data).features
+        return try await JSONDecoder().decode(
+            Response.self,
+            from: urlSession.successfulData(for: URLRequest(url: url))
+        ).features
     }
 }

@@ -10,7 +10,7 @@
     import SwiftUI
     import TranslationUIProvider
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ExtCompactView")
+    private let logger = os.Logger(category: "ExtCompactView")
 
     /// A compact view for iOS Translation Extension, mirroring the Mac MenuBarPopoverView style
     public struct ExtensionCompactView: View {

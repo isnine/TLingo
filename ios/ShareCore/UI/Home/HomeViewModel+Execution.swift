@@ -15,7 +15,7 @@ import Translation
     import AppKit
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HomeViewModel")
+private let logger = os.Logger(category: "HomeViewModel")
 
 @MainActor
 extension HomeViewModel {
@@ -178,7 +178,7 @@ extension HomeViewModel {
 
         guard action.supportsAppleTranslate else {
             // Unsupported action — show inline error immediately.
-            logger.error("Apple Translate: action '\(action.name, privacy: .public)' does not support Apple Translate")
+            logger.error("Apple Translate: action '\(action.logName, privacy: .public)' does not support Apple Translate")
             applyDirectFailure(.unsupportedAction, context: context, runToken: runToken)
             return
         }
@@ -740,11 +740,6 @@ extension HomeViewModel {
             }
 
         case let .failure(error):
-            let responseBody: String? = if case let .httpError(_, body) = error as? LLMServiceError {
-                body
-            } else {
-                nil
-            }
             let isUnsupported = if case .unsupportedLanguage = error as? LocalProviderError {
                 true
             } else {
@@ -753,7 +748,7 @@ extension HomeViewModel {
             modelRuns[index].status = .failure(
                 message: error.localizedDescription,
                 duration: result.duration,
-                responseBody: responseBody,
+                responseBody: (error as? HTTPStatusError)?.body,
                 isUnsupported: isUnsupported
             )
             modelRuns[index].timingTrace?.mark(.resultApplied)

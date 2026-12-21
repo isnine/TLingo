@@ -297,27 +297,6 @@ struct TranslationRecordRealtimeHistoryTests {
         [00:05] Microphone: Tengo una pregunta.
         """)
     }
-
-    @Test("Microphone post processor reports missing microphone recording before requesting speech")
-    func microphonePostProcessorReportsMissingMicrophoneRecording() async {
-        let session = makeHistorySession(
-            requestID: fixtureID(11),
-            duration: 12,
-            segments: [RealtimeHistorySegment(offset: 0, sourceText: "Hello.", translatedText: "Hola.")]
-        )
-
-        do {
-            _ = try await RealtimeHistoryAudioPostProcessor.processMicrophoneRecording(
-                session,
-                recognitionModelID: RecognitionModelDescriptor.cohereTranscribe2Nano.id
-            )
-            Issue.record("Expected missing microphone recording error")
-        } catch let error as RealtimeHistoryAudioPostProcessorError {
-            #expect(error == .microphoneRecordingUnavailable)
-        } catch {
-            Issue.record("Unexpected error type: \(error)")
-        }
-    }
 }
 
 private enum RealtimeHistoryTranslationTestError: Error {
@@ -334,7 +313,7 @@ struct RealtimeHistoryMicTranslationTests {
         }
         var attempts: [String: Int] = [:]
 
-        let translated = try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
+        let translated = try await RealtimeHistoryTranscriptTranslator.translate(
             segments,
             sourceLanguage: .english,
             targetLanguage: .spanish,
@@ -368,7 +347,7 @@ struct RealtimeHistoryMicTranslationTests {
         var published = false
 
         let task = Task {
-            try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
+            try await RealtimeHistoryTranscriptTranslator.translate(
                 [microphoneTranslationSegment("Cancel this.", offset: 0)],
                 sourceLanguage: .english,
                 targetLanguage: .spanish,
@@ -394,62 +373,6 @@ struct RealtimeHistoryMicTranslationTests {
             try await task.value
         }
         #expect(!published)
-    }
-
-    @Test("Out of order progress tokens cannot replace newer partial results")
-    func progressGateRejectsOutOfOrderUpdates() {
-        let gate = RealtimeHistoryProgressGate()
-        let phase = gate.currentPhase()
-        let older = gate.nextToken(for: phase)
-        let newer = gate.nextToken(for: phase)
-
-        #expect(gate.shouldPublish(newer))
-        #expect(!gate.shouldPublish(older))
-
-        gate.advance()
-        #expect(!gate.shouldPublish(newer))
-    }
-
-    @Test("Microphone processing merges owned fields into the latest session")
-    func microphoneProcessingMergesIntoLatestSession() {
-        let requestID = UUID()
-        let session = { (label: String, duration: TimeInterval) in
-            makeHistorySession(
-                requestID: requestID,
-                duration: duration,
-                inputSource: "Mac Audio",
-                inputSourceID: .macAudio,
-                segments: [
-                    RealtimeHistorySegment(
-                        offset: 0,
-                        sourceText: "\(label) primary",
-                        translatedText: "\(label) translation"
-                    ),
-                ]
-            )
-        }
-        var staleProcessed = session("Old", 10)
-        staleProcessed.delayedTranscriptSegments = [
-            microphoneTranslationSegment("Microphone text", offset: 3),
-        ]
-        staleProcessed.transcriptionModels = [
-            RealtimeHistoryTranscriptionModel(
-                source: .microphone,
-                modelID: "speech",
-                modelDisplayName: "Speech"
-            ),
-        ]
-
-        let latest = session("New", 20)
-        let merged = RealtimeHistoryAudioPostProcessor.mergingMicrophonePostProcessing(
-            staleProcessed,
-            into: latest
-        )
-
-        #expect(merged.segments == latest.segments)
-        #expect(merged.duration == 20)
-        #expect(merged.delayedTranscriptSegments == staleProcessed.delayedTranscriptSegments)
-        #expect(merged.transcriptionModels == staleProcessed.transcriptionModels)
     }
 }
 

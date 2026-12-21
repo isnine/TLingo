@@ -78,7 +78,7 @@
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             } catch {
-                RealtimeAudioRelay.warn("writer init failed session=\(sessionID) error=\(error)")
+                RealtimeAudioRelay.warn("writer init failed session=\(sessionID) error=\(error.logSummary)")
                 return nil
             }
             self.directory = directory
@@ -107,7 +107,16 @@
                     return level
                 }
                 let count = min(frameCount - offset, RealtimeAudioRelay.segmentSampleCount - segmentSampleCount)
-                handle.write(Data(bytes: channel + offset, count: count * MemoryLayout<Float>.size))
+                do {
+                    // `write(_:)` would raise an Objective-C exception on a full disk and end the broadcast.
+                    try handle.write(contentsOf: Data(bytes: channel + offset, count: count * MemoryLayout<Float>.size))
+                } catch {
+                    droppedBufferCount += 1
+                    if droppedBufferCount == 1 || droppedBufferCount.isMultiple(of: 50) {
+                        RealtimeAudioRelay.warn("write failed dropped=\(droppedBufferCount) error=\(error.logSummary)")
+                    }
+                    return level
+                }
                 offset += count
                 segmentSampleCount += count
                 totalSampleCount += count
@@ -250,7 +259,7 @@
                 segmentOffset += UInt64(usable)
                 return data
             } catch {
-                RealtimeAudioRelay.warn("segment read failed index=\(segmentIndex) error=\(error)")
+                RealtimeAudioRelay.warn("segment read failed index=\(segmentIndex) error=\(error.logSummary)")
                 return Data()
             }
         }

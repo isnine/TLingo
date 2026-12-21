@@ -5,7 +5,7 @@
     import ShareCore
     import WatchConnectivity
 
-    private nonisolated let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "WatchBridge")
+    private nonisolated let logger = os.Logger(category: "WatchBridge")
 
     /// Runs realtime sessions on audio streamed from the watch; every reply carries the latest captions.
     @MainActor

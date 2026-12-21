@@ -470,13 +470,8 @@ extension LLMService.JSONValue {
         case let .string(value):
             return value
         case let .number(value):
-            if value.isFinite {
-                let integer = Int64(value)
-                if Double(integer) == value {
-                    return String(integer)
-                }
-            }
-            return String(value)
+            // `Int64(value)` traps on numbers it cannot hold, which a model is free to write.
+            return Int64(exactly: value).map(String.init) ?? String(value)
         case let .bool(value):
             return value ? "true" : "false"
         case .object, .array:

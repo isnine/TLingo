@@ -9,7 +9,7 @@
     import SwiftUI
     import UIKit
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ImageTextInput")
+    private let logger = os.Logger(category: "ImageTextInput")
 
     /// Takes or picks a photo, runs OCR, and hands the recognized text to the input field.
     struct ImageTextInputButton: View {

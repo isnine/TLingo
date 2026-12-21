@@ -112,30 +112,18 @@ public final class TranslationEvaluationService: Sendable {
         targetLanguage: String,
         candidates: [TranslationEvaluationCandidate]
     ) async throws -> TranslationEvaluationResponse {
-        var request = URLRequest(
-            url: CloudServiceConstants.endpoint.appendingPathComponent("translate/evaluate")
-        )
-        request.httpMethod = "POST"
+        var request = URLRequest.cloudWorker("/translate/evaluate")
         request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        CloudAuthHelper.applyAuth(to: &request, path: "/translate/evaluate")
-
-        let body = RequestBody(
+        request.httpBody = try JSONEncoder().encode(RequestBody(
             sourceText: sourceText,
             sourceLanguage: sourceLanguage,
             targetLanguage: targetLanguage,
             candidates: candidates
+        ))
+        return try await JSONDecoder().decode(
+            TranslationEvaluationResponse.self,
+            from: session.successfulData(for: request)
         )
-        request.httpBody = try JSONEncoder().encode(body)
-
-        let (data, response) = try await session.data(for: request)
-        let http = try response.asHTTP(or: URLError(.badServerResponse))
-        guard http.statusCode == 200 else {
-            let bodyText = String(data: data, encoding: .utf8)
-            throw ModelsServiceError.httpError(statusCode: http.statusCode, body: bodyText)
-        }
-        return try JSONDecoder().decode(TranslationEvaluationResponse.self, from: data)
     }
 
     private struct RequestBody: Encodable {

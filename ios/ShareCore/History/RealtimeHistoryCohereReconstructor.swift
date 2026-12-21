@@ -204,18 +204,10 @@
             context: TrackTranslationContext,
             progress: @escaping @MainActor @Sendable (RealtimeHistoryCohereProgress) -> Void
         ) async throws -> [RealtimeHistoryTranscriptSegment] {
-            try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
+            try await RealtimeHistoryTranscriptTranslator.translate(
                 transcriptSegments,
                 sourceLanguage: context.sourceLanguage,
                 targetLanguage: context.targetLanguage,
-                translateText: { text in
-                    let result = try await AppleTranslationService.shared.translateRealtimeSentencesWithInstalledLanguages(
-                        text: text,
-                        source: context.sourceLanguage.localeLanguage,
-                        target: context.targetLanguage.localeLanguage
-                    )
-                    return try result.response.get()
-                },
                 onSegmentTranslated: { segment in
                     let completed = recognized.firstIndex(where: { $0.id == segment.id }).map { $0 + 1 } ?? 0
                     await self.reportProgress(

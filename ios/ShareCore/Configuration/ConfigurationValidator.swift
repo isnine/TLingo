@@ -102,10 +102,6 @@ public struct ConfigurationValidator: Sendable {
 public struct ConfigurationValidationResult: Sendable {
     public let issues: [ConfigurationValidationIssue]
 
-    public var isValid: Bool {
-        !hasErrors
-    }
-
     public var hasErrors: Bool {
         issues.contains { $0.severity == .error }
     }
@@ -125,9 +121,6 @@ public struct ConfigurationValidationResult: Sendable {
     public init(issues: [ConfigurationValidationIssue]) {
         self.issues = issues
     }
-
-    /// Empty result with no issues
-    public static let valid = ConfigurationValidationResult(issues: [])
 }
 
 // MARK: - Validation Issue

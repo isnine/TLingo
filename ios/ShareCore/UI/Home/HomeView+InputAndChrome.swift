@@ -12,7 +12,7 @@ import SwiftUI
     import AppKit
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HomeView")
+private let logger = os.Logger(category: "HomeView")
 
 extension HomeView {
     var header: some View {

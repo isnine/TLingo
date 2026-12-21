@@ -48,7 +48,7 @@
                     try await benchmark()
                 } catch {
                     progress = "Benchmark failed: \(error.localizedDescription)"
-                    Logger(subsystem: "com.zanderwang.AITranslator", category: "TextBenchmark")
+                    Logger(category: "TextBenchmark")
                         .error("\(progress, privacy: .public)")
                 }
             }

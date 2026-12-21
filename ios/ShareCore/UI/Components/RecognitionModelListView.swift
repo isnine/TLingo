@@ -376,7 +376,7 @@ public struct RecognitionModelListView: View {
             do {
                 try await RecognitionModelStore.shared.downloadModel(model)
             } catch {
-                if !RealtimeSessionStore.isCancellationError(error) {
+                if !error.isCancellation {
                     downloadErrors[model.id] = RecognitionModelDownloadStatus.failureMessage(for: error)
                 }
             }

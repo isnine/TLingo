@@ -12,7 +12,7 @@
     import os
     import ShareCore
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HotKey")
+    private let logger = os.Logger(category: "HotKey")
 
     extension HotKeyConfiguration {
         /// Returns the display string for modifier keys

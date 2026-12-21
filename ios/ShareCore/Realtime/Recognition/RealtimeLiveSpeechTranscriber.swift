@@ -411,7 +411,7 @@ final class RealtimeLiveSpeechTranscriber: @unchecked Sendable {
     }
 
     private func reportRuntimeFailure(_ error: Error, sessionID: UUID) {
-        guard !RealtimeSessionStore.isCancellationError(error) else { return }
+        guard !error.isCancellation else { return }
 
         stateLock.lock()
         let shouldReport = Self.shouldAcceptCallback(

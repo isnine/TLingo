@@ -162,7 +162,7 @@ public enum DiagnosticLogExporter {
             do {
                 let store = try OSLogStore(scope: .currentProcessIdentifier)
                 let position = store.position(date: Date().addingTimeInterval(-24 * 60 * 60))
-                let predicate = NSPredicate(format: "subsystem == %@", "com.zanderwang.AITranslator")
+                let predicate = NSPredicate(format: "subsystem == %@", Logger.appSubsystem)
                 return try store.getEntries(at: position, matching: predicate)
                     .compactMap { $0 as? OSLogEntryLog }
                     .map { entry in

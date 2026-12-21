@@ -98,10 +98,10 @@ struct RealtimeSessionStoreStartFailureTests {
 
     @Test("Runtime cancellation errors are ignored")
     func runtimeCancellationErrorsAreIgnored() {
-        #expect(RealtimeSessionStore.isCancellationError(CancellationError()))
-        #expect(RealtimeSessionStore.isCancellationError(URLError(.cancelled)))
-        #expect(RealtimeSessionStore.isCancellationError(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)))
-        #expect(!RealtimeSessionStore.isCancellationError(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)))
+        #expect(CancellationError().isCancellation)
+        #expect(URLError(.cancelled).isCancellation)
+        #expect(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled).isCancellation)
+        #expect(!NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut).isCancellation)
     }
 
     @Test("Apple Translate language pair without a downloaded pack blocks realtime")

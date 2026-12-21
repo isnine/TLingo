@@ -2,8 +2,9 @@
     import AVFoundation
     import Combine
     import os
+    import ShareCore
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "KeepAlive")
+    private let logger = os.Logger(category: "KeepAlive")
 
     /// iPhone Audio and Apple Watch audio are captured outside this process, so the host plays nothing and would be
     /// suspended in the background, freezing captions. A silent, mixable engine keeps it running.

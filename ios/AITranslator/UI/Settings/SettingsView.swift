@@ -10,7 +10,7 @@ import ShareCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ConfigEditor")
+private let logger = os.Logger(category: "ConfigEditor")
 #if os(macOS)
     import AppKit
     import Carbon
@@ -790,7 +790,7 @@ private extension SettingsView {
 // MARK: - Configuration Editor View
 
 struct ConfigurationEditorView: View {
-    let configInfo: ConfigurationFileInfo
+    let name: String
     let initialText: String
     let colors: AppColorPalette
     let onSave: (String) -> Void
@@ -805,13 +805,13 @@ struct ConfigurationEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     init(
-        configInfo: ConfigurationFileInfo,
+        name: String,
         initialText: String,
         colors: AppColorPalette,
         onSave: @escaping (String) -> Void,
         onDismiss: @escaping () -> Void
     ) {
-        self.configInfo = configInfo
+        self.name = name
         self.initialText = initialText
         self.colors = colors
         self.onSave = onSave
@@ -853,7 +853,7 @@ struct ConfigurationEditorView: View {
                 // Header
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(configInfo.name)
+                        Text(name)
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(colors.textPrimary)
                         Text("Edit JSON configuration")
@@ -926,7 +926,7 @@ struct ConfigurationEditorView: View {
                     .scrollContentBackground(.hidden)
                     .background(colors.background)
                     .padding(.horizontal, 12)
-                    .navigationTitle(configInfo.name)
+                    .navigationTitle(name)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -942,7 +942,7 @@ struct ConfigurationEditorView: View {
                                     Label("Reset to Default", systemImage: "arrow.counterclockwise")
                                 }
                             } label: {
-                                Text(configInfo.name)
+                                Text(name)
                                     .font(.headline)
                             }
                         }
@@ -971,14 +971,9 @@ struct ConfigurationEditorView: View {
               let data = try? Data(contentsOf: url)
         else { return }
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         // Re-encode to get consistent pretty-printed output
-        if let config = try? JSONDecoder().decode(AppConfiguration.self, from: data),
-           let formatted = try? encoder.encode(config),
-           let text = String(data: formatted, encoding: .utf8)
-        {
-            editableText = text
+        if let config = try? AppConfiguration(importing: data), let formatted = try? config.jsonData() {
+            editableText = String(decoding: formatted, as: UTF8.self)
             return
         }
         // Fall back to raw file content
@@ -1012,7 +1007,7 @@ struct ConfigurationEditorView: View {
             if validationResult.hasWarnings {
                 logger.warning("⚠️ Saving with warnings:")
                 for warning in validationResult.warnings {
-                    logger.warning("  - \(warning.message, privacy: .public)")
+                    logger.warning("  - \(warning.message, privacy: .private)")
                 }
             }
 
@@ -1047,7 +1042,7 @@ struct ConfigurationEditorView: View {
 
 struct ConfigEditorItem: Identifiable {
     let id = UUID()
-    let configInfo: ConfigurationFileInfo
+    let name: String
     let text: String
 }
 

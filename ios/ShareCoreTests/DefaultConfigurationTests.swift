@@ -128,7 +128,7 @@ struct DefaultConfigurationTests {
         ])
         let data = try JSONEncoder().encode(config)
 
-        let imported = try ConfigurationService.shared.importConfiguration(from: data).get()
+        let imported = try AppConfiguration(importing: data)
 
         #expect(imported.actions.count == 1)
         #expect(imported.actions[0].name == "Translate")
@@ -154,7 +154,7 @@ struct DefaultConfigurationTests {
     func legacyDuplicateNamesAreMigrated() {
         let store = AppConfigurationStore.makeSnapshotStore()
 
-        store.applyActionsDirectly(
+        store.applyActions(
             [
                 ActionConfig(name: "Email", prompt: "First"),
                 ActionConfig(name: " email ", prompt: "Second"),
@@ -181,14 +181,9 @@ struct DefaultConfigurationTests {
         let collision = ActionConfig(name: "Translate", prompt: "User edited translate", outputType: .markdown)
         let customAction = ActionConfig(name: "Custom Rewrite", prompt: "Rewrite this", outputType: .diff)
 
-        store.applyActionsDirectly([
-            builtIn,
-            collision,
-            customAction,
-        ])
+        store.applyActions([builtIn, collision, customAction], actionBar: nil)
 
-        let data = try #require(ConfigurationService.shared.exportConfiguration(from: store, preferences: .shared))
-        let configuration = try JSONDecoder().decode(AppConfiguration.self, from: data)
+        let configuration = try JSONDecoder().decode(AppConfiguration.self, from: store.configuration.jsonData())
 
         #expect(configuration.actions.map(\.name) == ["Translate 2", "Custom Rewrite"])
         #expect(configuration.actions[0].prompt == "User edited translate")

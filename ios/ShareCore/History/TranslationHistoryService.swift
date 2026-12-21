@@ -9,7 +9,7 @@ import Foundation
 import os
 import SwiftData
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "History")
+private let logger = os.Logger(category: "History")
 
 public extension Notification.Name {
     static let translationRecordSaved = Notification.Name("com.tlingo.translationRecordSaved")
@@ -330,14 +330,6 @@ public final class TranslationHistoryService {
         merged.tracks = (incomingOrder + preservedOrder).compactMap { mergedTracksByID[$0] }
         merged.primaryTrackID = merged.primaryTrackID ?? current.primaryTrackID
         return merged
-    }
-
-    public func saveMicrophonePostProcessing(
-        _ processedSession: RealtimeHistorySession
-    ) throws -> RealtimeHistorySession {
-        try updateRealtimeSession(requestID: processedSession.requestID) {
-            $0 = RealtimeHistoryAudioPostProcessor.mergingMicrophonePostProcessing(processedSession, into: $0)
-        }
     }
 
     public func saveAnnotation(

@@ -27,6 +27,7 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
     private var currentSegmentFrames: AVAudioFramePosition = 0
     private var currentConverter: AVAudioConverter?
     private var currentConverterInputFormat: AVAudioFormat?
+    private var failedWriteCount = 0
     private var isActive = false
     private var isPaused = false
 
@@ -49,7 +50,12 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
         ) else {
             return
         }
-        try? fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        do {
+            try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        } catch {
+            RealtimeLog.warn("audio", "history recording off: no directory error=\(error.logSummary)")
+            return
+        }
         self.directoryURL = directoryURL
         isActive = true
     }
@@ -143,7 +149,11 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
                 return true
             }
         } catch {
-            RealtimeLog.warn("audio", "history write failed error=\(error.localizedDescription)")
+            failedWriteCount += 1
+            // One buffer arrives every few milliseconds; a full disk would flood the log.
+            if failedWriteCount == 1 || failedWriteCount.isMultiple(of: 500) {
+                RealtimeLog.warn("audio", "history write failed count=\(failedWriteCount) error=\(error.logSummary)")
+            }
         }
         return false
     }
@@ -264,6 +274,7 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
         currentSegmentIndex = 0
         currentSegmentOffset = 0
         currentSegmentFrames = 0
+        failedWriteCount = 0
         isActive = false
         isPaused = false
     }

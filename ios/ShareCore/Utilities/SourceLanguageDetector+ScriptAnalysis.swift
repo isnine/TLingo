@@ -116,14 +116,6 @@ extension SourceLanguageDetector {
             counts[.kana, default: 0]
         }
 
-        var hangulCount: Int {
-            counts[.hangul, default: 0]
-        }
-
-        var latinCount: Int {
-            counts[.latin, default: 0]
-        }
-
         var distinctActiveFamilies: Int {
             familyCounts.values.count { $0 >= SourceLanguageDetector.scriptFallbackMinimumHanScalars }
         }
@@ -144,9 +136,6 @@ extension SourceLanguageDetector {
                 }
         }
 
-        var dominantFamily: RankedScriptFamily? {
-            rankedFamilies.first
-        }
     }
 
     // ICU `\b` treats Han/Kana/Hangul as word chars, so lookbehind avoids breaking URLs glued to CJK text.

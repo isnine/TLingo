@@ -43,17 +43,16 @@ struct RealtimeCaptionDisplayTests {
         #expect(group([]).isEmpty)
     }
 
-    @Test("Cycles through modes, picks distinct icons and language button titles")
+    @Test("Cycles through modes, picks distinct icons")
     func captionModePresentation() {
-        let cases: [(RealtimeCaptionDisplayMode, RealtimeCaptionDisplayMode, String, String?)] = [
-            (.sourceOnly, .translationOnly, "quote.bubble", "English"),
-            (.translationOnly, .bilingual, "quote.bubble", "日本語"),
-            (.bilingual, .sourceOnly, "translate", nil),
+        let cases: [(RealtimeCaptionDisplayMode, RealtimeCaptionDisplayMode, String)] = [
+            (.sourceOnly, .translationOnly, "quote.bubble"),
+            (.translationOnly, .bilingual, "quote.bubble"),
+            (.bilingual, .sourceOnly, "translate"),
         ]
-        for (mode, next, icon, title) in cases {
+        for (mode, next, icon) in cases {
             #expect(mode.next == next, "\(mode)")
             #expect(mode.systemImageName == icon, "\(mode)")
-            #expect(mode.buttonTitle(sourceLanguageName: "English", targetLanguageName: "日本語") == title, "\(mode)")
         }
     }
 
@@ -132,26 +131,6 @@ struct RealtimeCaptionDisplayTests {
 
         #expect(lines.map(\.kind) == [.source, .translation])
         #expect(lines.map(\.text) == ["Hello world.", "你好。"])
-    }
-
-    @Test("Recent untranslated signature ignores older untranslated segments")
-    func recentUntranslatedSignatureIgnoresOlderUntranslatedSegments() {
-        let signature = RealtimeCaptionDisplay.recentUntranslatedSourceSignature(
-            pairs: [
-                SentencePair(original: "Translated latest.", translation: "最新译文。"),
-            ],
-            translatedSourceSegments: [
-                "Old untranslated.",
-                "Translated latest.",
-            ],
-            translatedText: "最新译文。",
-            pendingSource: "",
-            pendingTranslation: "",
-            sourceText: "Old untranslated.\n\nTranslated latest.",
-            segmentLimit: 1
-        )
-
-        #expect(signature == nil)
     }
 
     @Test("Shows an ellipsis instead of pending source in translation-only mode until translation arrives")

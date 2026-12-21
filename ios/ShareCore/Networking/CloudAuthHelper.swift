@@ -32,3 +32,17 @@ enum CloudAuthHelper {
         #endif
     }
 }
+
+extension URLRequest {
+    /// A signed request to the cloud Worker. `path` starts with "/" and is exactly what the signature covers.
+    static func cloudWorker(_ path: String, method: String = "POST") -> URLRequest {
+        var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent(String(path.dropFirst())))
+        request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if method == "POST" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        CloudAuthHelper.applyAuth(to: &request, path: path)
+        return request
+    }
+}

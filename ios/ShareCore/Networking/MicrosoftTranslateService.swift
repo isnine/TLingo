@@ -1,4 +1,7 @@
 import Foundation
+import os
+
+private let logger = os.Logger(category: "MicrosoftTranslate")
 
 public final class MicrosoftTranslateService: Sendable {
     public static let shared = MicrosoftTranslateService()
@@ -49,27 +52,20 @@ public final class MicrosoftTranslateService: Sendable {
     ) async -> ModelExecutionResult {
         let start = Date()
         do {
-            var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent("translate/microsoft"))
-            request.httpMethod = "POST"
+            var request = URLRequest.cloudWorker("/translate/microsoft")
             request.timeoutInterval = 20
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             if let timingTrace {
                 request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
             }
-            CloudAuthHelper.applyAuth(to: &request, path: "/translate/microsoft")
             var body = ["text": text, "targetCode": targetCode]
             body["sourceCode"] = sourceCode
             request.httpBody = try JSONEncoder().encode(body)
             timingTrace?.mark(.requestPrepared)
             let (data, response) = try await session.data(for: request)
-            let http = try response.asHTTP(or: URLError(.badServerResponse))
+            let http = try response.asHTTP()
             timingTrace?.receiveHeaders(http)
             timingTrace?.mark(.streamFinished)
-            guard http.statusCode == 200 else {
-                let bodyText = String(data: data, encoding: .utf8)
-                throw ModelsServiceError.httpError(statusCode: http.statusCode, body: bodyText)
-            }
+            guard http.isSuccess else { throw HTTPStatusError(statusCode: http.statusCode, body: data) }
             let translated = try JSONDecoder().decode(TranslationResponse.self, from: data).text
             guard !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw URLError(.cannotParseResponse)
@@ -84,6 +80,9 @@ public final class MicrosoftTranslateService: Sendable {
                 clientToAzureLatency: timingTrace?.clientHeaderOverhead
             )
         } catch {
+            if !Task.isCancelled {
+                logger.error("Translation failed: \(error.logSummary, privacy: .public)")
+            }
             return ModelExecutionResult(
                 modelID: ModelConfig.microsoftTranslateID,
                 duration: Date().timeIntervalSince(start), response: .failure(error)

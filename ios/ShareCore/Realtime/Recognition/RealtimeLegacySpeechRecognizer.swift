@@ -75,7 +75,7 @@ final class RealtimeLegacySpeechRecognizer: @unchecked Sendable {
                 self.handle(result)
             }
             if let error {
-                guard !RealtimeSessionStore.isCancellationError(error) else { return }
+                guard !error.isCancellation else { return }
                 RealtimeLog.warn(
                     "asr",
                     "SFSpeech failed locale=\(recognizer.locale.identifier) error=\(String(describing: error))"

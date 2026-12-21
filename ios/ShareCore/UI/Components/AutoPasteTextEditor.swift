@@ -1,11 +1,8 @@
 import os
 import SwiftUI
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ImagePaste")
-private let languageShortcutLogger = os.Logger(
-    subsystem: "com.zanderwang.AITranslator",
-    category: "LanguageShortcut"
-)
+private let logger = os.Logger(category: "ImagePaste")
+private let languageShortcutLogger = os.Logger(category: "LanguageShortcut")
 #if canImport(AppKit)
     import AppKit
 #endif

@@ -236,3 +236,10 @@ enum BuiltInActionCatalog {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }
+
+extension ActionConfig {
+    /// For logs and request headers. Custom actions carry a name the user typed, so they are only "custom".
+    var logName: String {
+        BuiltInActionCatalog.isBuiltInAction(self) ? id : "custom"
+    }
+}

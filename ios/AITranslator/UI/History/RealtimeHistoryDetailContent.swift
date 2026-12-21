@@ -1565,13 +1565,7 @@ struct RealtimeHistoryDetailContent: View {
             for speakerID: String,
             track: RealtimeHistoryTrack?
         ) {
-            historyDetailLogger.debug(
-                """
-                Speaker rename tapped \
-                id=\(speakerID, privacy: .public) \
-                name=\(currentSession.speakerNames[speakerID] ?? "-", privacy: .public)
-                """
-            )
+            historyDetailLogger.debug("Speaker rename tapped id=\(speakerID, privacy: .public)")
             speakerNameDrafts = currentSession.speakerNames
             speakerEditorTrackID = track?.id
             pendingSpeakerFocusID = speakerID

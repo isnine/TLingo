@@ -5,9 +5,11 @@
 //  Created by Codex on 2025/01/27.
 //
 
-import CryptoKit
 import Foundation
 import Network
+import os
+
+private let logger = os.Logger(category: "ModelsService")
 
 public extension Notification.Name {
     static let modelsCatalogDidUpdate = Notification.Name("com.zanderwang.AITranslator.modelsCatalogDidUpdate")
@@ -131,9 +133,11 @@ public final class ModelsService: Sendable {
 
     private func persistToDisk(models: [ModelConfig]) {
         guard usesDiskCache, let url = diskCacheURL else { return }
-        let payload = DiskCachePayload(models: models)
-        guard let data = try? JSONEncoder().encode(payload) else { return }
-        try? data.write(to: url, options: [.atomic])
+        do {
+            try JSONEncoder().encode(DiskCachePayload(models: models)).write(to: url, options: .atomic)
+        } catch {
+            logger.error("Model cache not written: \(error.logSummary, privacy: .public)")
+        }
     }
 
     /// Fetches models from the server, with optional cache usage.
@@ -174,17 +178,8 @@ public final class ModelsService: Sendable {
                 request.httpMethod = "GET"
                 request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-                let (data, response) = try await urlSession.data(for: request)
-
-                let httpResponse = try response.asHTTP(or: ModelsServiceError.invalidResponse)
-
-                guard (200 ... 299).contains(httpResponse.statusCode) else {
-                    let body = String(data: data, encoding: .utf8)
-                    throw ModelsServiceError.httpError(statusCode: httpResponse.statusCode, body: body)
-                }
-
-                let modelsResponse = try JSONDecoder().decode(ModelsResponse.self, from: data)
-                let models = try Self.validatedModels(modelsResponse.models)
+                let data = try await urlSession.successfulData(for: request)
+                let models = try Self.validatedModels(JSONDecoder().decode(ModelsResponse.self, from: data).models)
 
                 let monitor: NWPathMonitor? = self.lock.withLock {
                     self.cachedModels = models
@@ -201,6 +196,7 @@ public final class ModelsService: Sendable {
                 return models
             } catch {
                 if !(error is CancellationError) {
+                    logger.error("Model list failed to load: \(error.logSummary, privacy: .public)")
                     self.startConnectivityRecoveryIfNeeded()
                 }
                 throw error
@@ -242,11 +238,6 @@ public final class ModelsService: Sendable {
         }
     }
 
-    /// Backwards-compatible entry point (always refresh).
-    public func fetchModels() async throws -> [ModelConfig] {
-        try await fetchModels(forceRefresh: true)
-    }
-
     static func validatedModels(_ models: [ModelConfig]) throws -> [ModelConfig] {
         let reservedIDs = Set([
             ModelConfig.appleTranslateID,
@@ -270,21 +261,12 @@ public final class ModelsService: Sendable {
 }
 
 public enum ModelsServiceError: Error, LocalizedError {
-    case invalidResponse
     case invalidCatalog
-    case httpError(statusCode: Int, body: String?)
 
     public var errorDescription: String? {
         switch self {
-        case .invalidResponse:
-            return String(localized: "Invalid response from server")
         case .invalidCatalog:
             return String(localized: "Invalid model catalog")
-        case let .httpError(statusCode, body):
-            if let body {
-                return String(localized: "HTTP \(statusCode): \(body)")
-            }
-            return String(localized: "HTTP error \(statusCode)")
         }
     }
 }

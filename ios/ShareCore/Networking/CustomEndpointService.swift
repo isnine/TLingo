@@ -7,6 +7,8 @@ import Foundation
 import os
 import Security
 
+private let logger = os.Logger(category: "CustomEndpoint")
+
 public struct CustomEndpointModel: Codable, Hashable, Sendable {
     public let id: String
     public let displayName: String
@@ -105,26 +107,35 @@ public final class CustomEndpointService: Sendable {
             return cached
         }
 
-        let loaded = loadFromKeychain()
+        // A Keychain that cannot be read yet, such as before the first unlock, must be asked again later.
+        guard let loaded = loadFromKeychain() else { return nil }
         cacheLock.withLock { state in
             if case .uncached = state {
-                state = loaded.map(CachedEndpointState.loaded) ?? .empty
+                state = loaded
             }
         }
-        return loaded
+        if case let .loaded(endpoint) = loaded { return endpoint }
+        return nil
     }
 
-    private func loadFromKeychain() -> StoredEndpoint? {
+    /// What the Keychain holds, or `nil` when it could not be read.
+    private func loadFromKeychain() -> CachedEndpointState? {
         var query = Self.keychainQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data
-        else {
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        guard status != errSecItemNotFound else { return .empty }
+        guard status == errSecSuccess, let data = item as? Data else {
+            logger.error("Endpoint could not be read from the Keychain: \(status, privacy: .public)")
             return nil
         }
-        return try? JSONDecoder().decode(StoredEndpoint.self, from: data)
+        do {
+            return try .loaded(JSONDecoder().decode(StoredEndpoint.self, from: data))
+        } catch {
+            logger.error("Stored endpoint could not be decoded: \(error.logSummary, privacy: .public)")
+            return .empty
+        }
     }
 
     public func save(_ configuration: CustomEndpointConfiguration, token: String) throws {
@@ -146,7 +157,10 @@ public final class CustomEndpointService: Sendable {
     }
 
     public func remove() {
-        SecItemDelete(Self.keychainQuery as CFDictionary)
+        let status = SecItemDelete(Self.keychainQuery as CFDictionary)
+        if status != errSecSuccess, status != errSecItemNotFound {
+            logger.error("Endpoint could not be removed from the Keychain: \(status, privacy: .public)")
+        }
         cacheLock.withLock { $0 = .empty }
     }
 
@@ -180,7 +194,7 @@ public final class CustomEndpointService: Sendable {
             do {
                 let (body, response) = try await urlSession.data(for: request)
                 data = body
-                statusCode = try response.asHTTP(or: URLError(.badServerResponse)).statusCode
+                statusCode = try response.asHTTP().statusCode
             } catch {
                 try Task.checkCancellation()
                 attempts.append("GET \(url.absoluteString)\n\(error.localizedDescription)")

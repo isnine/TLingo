@@ -9,12 +9,7 @@ import Combine
 import Foundation
 import os
 
-/// Notification posted when a configuration file changes externally
-public extension Notification.Name {
-    static let configurationFileDidChange = Notification.Name("configurationFileDidChange")
-}
-
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ConfigFileManager")
+private let logger = os.Logger(category: "ConfigFileManager")
 
 /// Manages multiple configuration files stored in Application Support (or iCloud)
 public final class ConfigurationFileManager: @unchecked Sendable {
@@ -22,9 +17,6 @@ public final class ConfigurationFileManager: @unchecked Sendable {
 
     private let fileManager: FileManager
     private let configurationsDirectoryOverride: URL?
-
-    /// Tracks directories we've already verified exist to avoid repeated filesystem checks
-    private var ensuredDirectories: Set<String> = []
 
     /// App Group identifier for shared container
     private static let appGroupIdentifier = AppPreferences.appGroupSuiteName
@@ -82,12 +74,12 @@ public final class ConfigurationFileManager: @unchecked Sendable {
     }
 
     private func ensureDirectoryExists(_ url: URL) {
-        let path = url.path
-        guard !ensuredDirectories.contains(path) else { return }
-        if !fileManager.fileExists(atPath: path) {
-            try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+        guard !fileManager.fileExists(atPath: url.path) else { return }
+        do {
+            try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+        } catch {
+            logger.error("Failed to create configurations directory: \(error, privacy: .public)")
         }
-        ensuredDirectories.insert(path)
     }
 
     /// Locates the bundled DefaultConfiguration.json, searching ShareCore's bundle first then main.
@@ -115,7 +107,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
         do {
             ensureDirectoryExists(configurationsDirectory)
             try fileManager.copyItem(at: bundledURL, to: targetURL)
-            logger.info("Copied bundled default to '\(name, privacy: .public).json'")
+            logger.info("Copied bundled default to '\(name, privacy: .private(mask: .hash)).json'")
             return true
         } catch {
             logger.error("Failed to copy bundled config: \(error, privacy: .public)")
@@ -136,10 +128,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
         _ config: AppConfiguration,
         name: String
     ) throws {
-        let fileURL = configurationURL(forName: name)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(config).write(to: fileURL, options: .atomic)
+        try config.jsonData().write(to: configurationURL(forName: name), options: .atomic)
     }
 
     /// Load a configuration from the given URL
@@ -150,10 +139,7 @@ public final class ConfigurationFileManager: @unchecked Sendable {
     /// Load a configuration by name
     public func loadConfiguration(named name: String) throws -> AppConfiguration {
         let fileURL = configurationURL(forName: name)
-        logger
-            .debug(
-                "loadConfiguration(named: '\(name, privacy: .public)') → \(fileURL.path, privacy: .public), exists: \(self.fileManager.fileExists(atPath: fileURL.path), privacy: .public)"
-            )
+        logger.debug("Loading \(fileURL.path, privacy: .private)")
         return try loadConfiguration(from: fileURL)
     }
 
@@ -169,22 +155,6 @@ public final class ConfigurationFileManager: @unchecked Sendable {
             .components(separatedBy: invalidCharacters)
             .joined()
             .whitespaceTrimmed
-    }
-}
-
-// MARK: - Configuration File Info
-
-public struct ConfigurationFileInfo: Identifiable, Sendable {
-    public let id: URL
-    public let name: String
-    public let url: URL
-    public let modifiedDate: Date
-
-    public init(name: String, url: URL, modifiedDate: Date) {
-        id = url
-        self.name = name
-        self.url = url
-        self.modifiedDate = modifiedDate
     }
 }
 
@@ -230,7 +200,7 @@ public extension ConfigurationFileManager {
 
         let fileDescriptor = open(url.path, O_EVTONLY)
         guard fileDescriptor >= 0 else {
-            logger.error("Failed to open file for monitoring: \(url.path, privacy: .public)")
+            logger.error("Failed to open file for monitoring: errno \(errno, privacy: .public)")
             return
         }
 
@@ -269,13 +239,6 @@ public extension ConfigurationFileManager {
 
             let event = ConfigurationFileChangeEvent(name: name, url: url, changeType: changeType)
             self.fileChangePublisher.send(event)
-
-            // Also post a notification for backward compatibility
-            NotificationCenter.default.post(
-                name: .configurationFileDidChange,
-                object: self,
-                userInfo: ["event": event]
-            )
         }
 
         source.setCancelHandler {
@@ -285,7 +248,7 @@ public extension ConfigurationFileManager {
         fileSources[url] = source
         source.resume()
 
-        logger.debug("Started monitoring: \(url.lastPathComponent, privacy: .public)")
+        logger.debug("Started monitoring: \(url.lastPathComponent, privacy: .private)")
     }
 
     /// Stop monitoring a specific file
@@ -294,7 +257,7 @@ public extension ConfigurationFileManager {
         defer { sourcesLock.unlock() }
         if let source = fileSources.removeValue(forKey: url) {
             source.cancel()
-            logger.debug("Stopped monitoring: \(url.lastPathComponent, privacy: .public)")
+            logger.debug("Stopped monitoring: \(url.lastPathComponent, privacy: .private)")
         }
     }
 
@@ -325,10 +288,5 @@ public extension ConfigurationFileManager {
     /// Check if a configuration file exists
     func configurationExists(named name: String) -> Bool {
         fileManager.fileExists(atPath: configurationURL(forName: name).path)
-    }
-
-    /// Get the modification date of a configuration file
-    func modificationDate(forName name: String) -> Date? {
-        (try? fileManager.attributesOfItem(atPath: configurationURL(forName: name).path))?[.modificationDate] as? Date
     }
 }

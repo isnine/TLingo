@@ -6,7 +6,7 @@ import os
 ///
 /// Stages: session, audio, asr, fluid, src, tx, align, caption, broadcast, relay.
 public enum RealtimeLog {
-    private static let logger = Logger(subsystem: "com.zanderwang.AITranslator", category: "Realtime")
+    private static let logger = Logger(category: "Realtime")
 
     public static func log(_ stage: String, _ message: String) {
         logger.notice("[RT][\(stage, privacy: .public)] \(message, privacy: .public)")

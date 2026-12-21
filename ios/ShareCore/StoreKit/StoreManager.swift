@@ -10,7 +10,7 @@ import Foundation
 import os
 import StoreKit
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "StoreManager")
+private let logger = os.Logger(category: "StoreManager")
 
 /// Manages StoreKit 2 subscription state and purchasing.
 @MainActor

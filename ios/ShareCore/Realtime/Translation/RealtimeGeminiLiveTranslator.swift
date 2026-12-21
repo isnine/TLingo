@@ -55,6 +55,7 @@ private enum RealtimeGeminiSocketLimits {
     /// Gemini only flushes a translation's tail while audio keeps arriving.
     static let silenceHoldFrameCount = 16000 * 5
     static let maximumReconnectAttempts = 3
+    static let stableConnectionDuration: TimeInterval = 60
 }
 
 /// Streams 16 kHz microphone audio to a Gemini Live socket opened with a single-use token minted by
@@ -90,6 +91,7 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
     private var isStopped = true
     private var isReconnecting = false
     private var reconnectAttempts = 0
+    private var connectedAt = Date.distantPast
 
     init(logTag: String, logsGoAway: Bool = false) {
         self.logTag = logTag
@@ -114,6 +116,10 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
         lock.withLock {
             self.sessionID = sessionID
             isStopped = false
+            isReconnecting = false
+            reconnectAttempts = 0
+            silentFrameCount = 0
+            isStreamPaused = false
             bufferedAudio.removeAll()
             reset()
         }
@@ -217,6 +223,7 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
             guard !isStopped, self.sessionID == sessionID else { return false }
             socket = task
             isReconnecting = false
+            connectedAt = Date()
             return true
         }
         guard isCurrent else {
@@ -230,6 +237,7 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
     }
 
     private func receive(on task: URLSessionWebSocketTask, sessionID: UUID) async {
+        var hasLoggedUnreadableMessage = false
         while true {
             let message: URLSessionWebSocketTask.Message
             do {
@@ -238,7 +246,13 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
                 await handleDisconnect(of: task, sessionID: sessionID, error: Self.closeError(of: task) ?? error)
                 return
             }
-            guard let decoded = Self.decode(message) else { continue }
+            guard let decoded = Self.decode(message) else {
+                if !hasLoggedUnreadableMessage {
+                    hasLoggedUnreadableMessage = true
+                    RealtimeLog.warn(logTag, "server sent a message this version cannot read")
+                }
+                continue
+            }
             if decoded.goAway != nil {
                 if logsGoAway {
                     RealtimeLog.log(logTag, "goAway received; reconnecting")
@@ -253,27 +267,53 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
         }
     }
 
-    /// Gemini Live ends connections periodically; a fresh token resumes the stream.
+    /// Gemini Live ends connections periodically; a fresh token resumes the stream. A failed attempt, such as
+    /// a short network drop, is retried before the session is given up.
     private func handleDisconnect(of task: URLSessionWebSocketTask, sessionID: UUID, error: Error?) async {
-        let shouldReconnect = lock.withLock { () -> Bool? in
-            guard !isStopped, self.sessionID == sessionID, socket === task else { return nil }
+        let isCurrent = lock.withLock { () -> Bool in
+            guard !isStopped, self.sessionID == sessionID, socket === task else { return false }
             socket = nil
             isReconnecting = true
+            // Gemini also ends connections nobody spoke on, so a long pause must not use up the retries.
+            if Date().timeIntervalSince(connectedAt) > RealtimeGeminiSocketLimits.stableConnectionDuration {
+                reconnectAttempts = 0
+            }
+            return true
+        }
+        guard isCurrent else { return }
+        var lastError: Error = error ?? RealtimeGeminiLiveError.connectionClosed(nil)
+        while let attempt = nextReconnectAttempt(sessionID: sessionID) {
+            RealtimeLog.warn(logTag, "disconnected error=\(Self.logDescription(of: lastError)); reconnecting attempt=\(attempt)")
+            do {
+                try await Task.sleep(for: .seconds(attempt - 1))
+                try await connect(sessionID: sessionID)
+                return
+            } catch RealtimeGeminiLiveError.premiumRequired {
+                lastError = RealtimeGeminiLiveError.premiumRequired
+                break
+            } catch {
+                lastError = error
+            }
+        }
+        guard lock.withLock({ !isStopped && self.sessionID == sessionID }) else { return }
+        RealtimeLog.warn(logTag, "gave up reconnecting error=\(Self.logDescription(of: lastError))")
+        reportFailure(lastError, sessionID: sessionID)
+    }
+
+    /// Counts attempts since the last content or stable connection; `nil` ends the retries.
+    private func nextReconnectAttempt(sessionID: UUID) -> Int? {
+        lock.withLock {
+            guard !isStopped, self.sessionID == sessionID,
+                  reconnectAttempts < RealtimeGeminiSocketLimits.maximumReconnectAttempts
+            else { return nil }
             reconnectAttempts += 1
-            return reconnectAttempts <= RealtimeGeminiSocketLimits.maximumReconnectAttempts
+            return reconnectAttempts
         }
-        guard let shouldReconnect else { return }
-        guard shouldReconnect else {
-            reportFailure(error ?? RealtimeGeminiLiveError.connectionClosed(nil), sessionID: sessionID)
-            return
-        }
-        RealtimeLog.warn(logTag, "disconnected error=\(error.map { String(describing: $0) } ?? "-"); reconnecting")
-        do {
-            try await connect(sessionID: sessionID)
-        } catch {
-            guard lock.withLock({ !isStopped && self.sessionID == sessionID }) else { return }
-            reportFailure(error, sessionID: sessionID)
-        }
+    }
+
+    /// Socket errors carry the URL, and with it the access token, in their full description.
+    private static func logDescription(of error: Error) -> String {
+        (error as? RealtimeGeminiLiveError).map { String(describing: $0) } ?? error.logSummary
     }
 
     private static func audioMessage(_ chunk: Data) -> String {
@@ -300,12 +340,8 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
 
     /// POSTs `body` to the Worker's token endpoint at `path` and returns the 200 response body.
     static func requestToken(path: String, body: Data, timeout: TimeInterval = 15) async throws -> Data {
-        var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent(String(path.dropFirst())))
-        request.httpMethod = "POST"
+        var request = URLRequest.cloudWorker(path)
         request.timeoutInterval = timeout
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        CloudAuthHelper.applyAuth(to: &request, path: path)
         CloudAuthHelper.applyPremiumProof(to: &request)
         #if DEBUG
             // Local StoreKit transactions are not App Store signed; the Worker accepts development builds instead.
@@ -314,15 +350,12 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
             }
         #endif
         request.httpBody = body
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let http = try response.asHTTP(or: URLError(.badServerResponse))
-        switch http.statusCode {
-        case 200:
-            return data
-        case 403:
-            throw RealtimeGeminiLiveError.premiumRequired
-        default:
-            throw RealtimeGeminiLiveError.unavailable
+        do {
+            // Not `NetworkSession`: its request log would keep the token this returns.
+            return try await URLSession.shared.successfulData(for: request)
+        } catch let error as HTTPStatusError {
+            RealtimeLog.warn("gemini", "token request failed path=\(path) status=\(error.statusCode)")
+            throw error.statusCode == 403 ? RealtimeGeminiLiveError.premiumRequired : .unavailable
         }
     }
 

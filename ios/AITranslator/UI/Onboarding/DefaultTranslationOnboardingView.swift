@@ -19,10 +19,7 @@
         case upgrade
     }
 
-    private let defaultTranslationOnboardingLogger = os.Logger(
-        subsystem: "com.zanderwang.AITranslator",
-        category: "DefaultTranslationOnboarding"
-    )
+    private let defaultTranslationOnboardingLogger = os.Logger(category: "DefaultTranslationOnboarding")
 
     private enum DTLayout {
         static let footerTopSpacing: CGFloat = 20

@@ -12,10 +12,7 @@
     import ShareCore
     import SwiftUI
 
-    private let languageShortcutLogger = os.Logger(
-        subsystem: "com.zanderwang.AITranslator",
-        category: "LanguageShortcut"
-    )
+    private let languageShortcutLogger = os.Logger(category: "LanguageShortcut")
 
     /// A compact popover view for menu bar quick translation
     struct MenuBarPopoverView: View {

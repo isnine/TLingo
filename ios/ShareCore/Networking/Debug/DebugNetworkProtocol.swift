@@ -50,9 +50,6 @@ public final class DebugNetworkProtocol: URLProtocol, URLSessionDataDelegate {
         request = mutable as URLRequest
     }
 
-    @MainActor
-    public static func refreshLoggingEnabled() {}
-
     override public class func canonicalRequest(for request: URLRequest) -> URLRequest {
         return request
     }

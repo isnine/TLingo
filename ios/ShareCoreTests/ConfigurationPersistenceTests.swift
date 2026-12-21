@@ -42,6 +42,53 @@ struct ConfigurationPersistenceTests {
         #expect(harness.preferences.currentConfigName == "Configuration")
     }
 
+    @MainActor
+    @Test("An unreadable configuration is left alone and picked up again once it can be read")
+    func unreadableConfigurationIsNotReplaced() throws {
+        let harness = try TestHarness()
+        defer { harness.cleanup() }
+        let fileURL = harness.manager.configurationURL(forName: "Configuration")
+        let broken = Data("{ not json".utf8)
+        try broken.write(to: fileURL)
+
+        let store = harness.makeStore()
+        #expect(store.customActions.isEmpty)
+        #expect(try Data(contentsOf: fileURL) == broken)
+
+        try harness.save("Configuration", actions: [.init(name: "Recovered", prompt: "Prompt")])
+        #expect(harness.makeStore().customActions.map(\.name) == ["Recovered"])
+    }
+
+    @MainActor
+    @Test("Actions added after a failed load are kept on the next launch")
+    func actionsAddedAfterFailedLoadPersist() throws {
+        let harness = try TestHarness()
+        defer { harness.cleanup() }
+        try Data("{ not json".utf8).write(to: harness.manager.configurationURL(forName: "Configuration"))
+
+        let store = harness.makeStore()
+        _ = try store.saveCustomAction(
+            ActionConfig(name: "Added", prompt: "Prompt"),
+            replacing: nil,
+            showsInActionBar: false
+        ).get()
+
+        #expect(harness.makeStore().customActions.map(\.name) == ["Added"])
+    }
+
+    @MainActor
+    @Test("A link cannot switch to a configuration that does not exist")
+    func switchingToMissingConfigurationIsIgnored() throws {
+        let harness = try TestHarness()
+        defer { harness.cleanup() }
+        try harness.save("Configuration", actions: [.init(name: "Mine", prompt: "Prompt")])
+        let store = harness.makeStore()
+
+        #expect(!store.switchConfiguration(to: "Missing"))
+        #expect(store.currentConfigurationName == "Configuration")
+        #expect(harness.preferences.currentConfigName == "Configuration")
+    }
+
     @Test("Configuration files round-trip through an atomic save")
     func configurationFilesRoundTripAtomically() throws {
         let harness = try TestHarness()
@@ -131,21 +178,15 @@ struct ConfigurationPersistenceTests {
         defer { harness.cleanup() }
         let store = harness.makeStore()
 
-        switch store.forceSaveConfiguration() {
+        let action = ActionConfig(name: "Unsaved", prompt: "Prompt")
+        switch store.saveCustomAction(action, replacing: nil, showsInActionBar: false) {
         case .success:
-            Issue.record("Expected the blocked configuration directory to fail")
+            Issue.record("Expected the action update to report the save failure")
         case let .failure(error):
             guard case .fileWriteFailed = error else {
                 Issue.record("Expected fileWriteFailed, got \(error)")
                 return
             }
-        }
-
-        let action = ActionConfig(name: "Unsaved", prompt: "Prompt")
-        switch store.updateCustomActions([action]) {
-        case .success:
-            Issue.record("Expected the action update to report the save failure")
-        case .failure:
             #expect(store.customActions.isEmpty)
         }
     }

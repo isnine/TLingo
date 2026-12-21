@@ -1,5 +1,6 @@
 #if os(macOS) && arch(arm64) && canImport(FluidAudio) && canImport(MLXAudioCore) && canImport(MLXAudioSTT)
     import Foundation
+    import Speech
     import Testing
 
     @testable import ShareCore
@@ -39,11 +40,7 @@
                         {
                             _ = try await RecognitionModelStore.shared.downloadModel(model)
                         }
-                        text = try await RealtimeHistoryAudioPostProcessor.transcribeAudioFile(
-                            at: inputURL,
-                            model: model,
-                            sourceLanguage: sourceLanguage
-                        )
+                        text = try await Self.transcript(of: inputURL, model: model, language: sourceLanguage)
                     }
                     try text
                         .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -66,6 +63,37 @@
                     atomically: true,
                     encoding: .utf8
                 )
+        }
+
+        private static func transcript(
+            of url: URL,
+            model: RecognitionModelDescriptor,
+            language: SourceLanguageOption
+        ) async throws -> String {
+            guard model.runtime == .appleSpeech else {
+                return try await CohereTranscribeService.shared.transcribeAudioFile(
+                    at: url,
+                    language: language,
+                    transcriptMode: .clean,
+                    includeWordTimestamps: false
+                ).text
+            }
+            let recognizer = try #require(SFSpeechRecognizer(locale: Locale(identifier: language.rawValue)))
+            let request = SFSpeechURLRecognitionRequest(url: url)
+            request.shouldReportPartialResults = false
+            return try await withCheckedThrowingContinuation { continuation in
+                var isFinished = false
+                recognizer.recognitionTask(with: request) { result, error in
+                    guard !isFinished else { return }
+                    if let result, result.isFinal {
+                        isFinished = true
+                        continuation.resume(returning: result.bestTranscription.formattedString)
+                    } else if let error {
+                        isFinished = true
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
         }
 
         private var comparisonModels: [RecognitionModelDescriptor] {

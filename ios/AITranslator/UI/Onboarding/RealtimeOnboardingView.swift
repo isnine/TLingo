@@ -19,10 +19,7 @@
     import Translation
     import UIKit
 
-    private let realtimeOnboardingLogger = os.Logger(
-        subsystem: "com.zanderwang.AITranslator",
-        category: "RealtimeOnboarding"
-    )
+    private let realtimeOnboardingLogger = os.Logger(category: "RealtimeOnboarding")
 
     struct RealtimeOnboardingView: View {
         private enum Step: Int, CaseIterable {

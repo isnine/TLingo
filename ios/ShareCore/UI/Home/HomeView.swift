@@ -19,7 +19,7 @@ import Translation
     import TranslationUIProvider
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HomeView")
+private let logger = os.Logger(category: "HomeView")
 
 #if os(iOS)
     public typealias AppTranslationContext = TranslationUIProviderContext

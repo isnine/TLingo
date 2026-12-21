@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "NetworkRequestLogger")
+private let logger = os.Logger(category: "NetworkRequestLogger")
 
 @MainActor
 public final class NetworkRequestLogger: ObservableObject {

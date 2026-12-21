@@ -9,7 +9,7 @@ import ShareCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-let historyDetailLogger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HistoryDetail")
+let historyDetailLogger = os.Logger(category: "HistoryDetail")
 
 struct HistoryRecordDetailView: View {
     let record: TranslationRecord

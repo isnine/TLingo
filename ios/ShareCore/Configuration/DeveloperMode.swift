@@ -40,7 +40,6 @@ public enum DeveloperMode {
         guard StoreManager.isTestFlight else { return false }
         let enabled = !AppPreferences.sharedDefaults.bool(forKey: testFlightDeveloperModeKey)
         AppPreferences.sharedDefaults.set(enabled, forKey: testFlightDeveloperModeKey)
-        DebugNetworkProtocol.refreshLoggingEnabled()
         return enabled
     }
 

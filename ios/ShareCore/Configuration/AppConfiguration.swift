@@ -28,6 +28,26 @@ public struct AppConfiguration: Codable, Sendable {
         self.actionBar = actionBar
         self.actions = actions
     }
+
+    /// Decodes a configuration the user imported or edited, rejecting it on validation errors.
+    public init(importing data: Data) throws {
+        let config: AppConfiguration
+        do {
+            config = try JSONDecoder().decode(AppConfiguration.self, from: data)
+        } catch {
+            throw ConfigurationError.decodingFailed(error)
+        }
+        let result = ConfigurationValidator.shared.validate(config)
+        guard !result.hasErrors else { throw ConfigurationError.validationFailed(result) }
+        self = config
+    }
+
+    /// The JSON written to disk, exported and shown in the editor.
+    public func jsonData() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(self)
+    }
 }
 
 // MARK: - Action

@@ -25,9 +25,7 @@ struct RecognitionModelStoreTests {
             .mossTranscribeDiarize,
             .geminiTranscribeLive,
         ])
-        #expect(RecognitionModelStore.localModels == [.appleSpeech])
         #expect(RecognitionModelStore.descriptor(for: .appleSpeech) == .appleSpeech)
-        #expect(RecognitionModelStore.experimentalModels == [.cohereTranscribe2Nano])
         #expect(RecognitionModelDescriptor.cohereTranscribe2Nano.download != nil)
         #expect(
             RecognitionModelStore.isSelectable(.cohereTranscribe2Nano) ==

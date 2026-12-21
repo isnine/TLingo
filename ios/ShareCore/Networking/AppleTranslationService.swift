@@ -10,7 +10,7 @@ import os
 import SwiftUI
 import Translation
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "AppleTranslation")
+private let logger = os.Logger(category: "AppleTranslation")
 
 public enum AppleTranslationAvailabilityStrategy: Hashable, Sendable {
     case automatic

@@ -4,10 +4,7 @@
     import Foundation
     import os
 
-    let realtimePipelineLogger = Logger(
-        subsystem: "com.zanderwang.AITranslator",
-        category: "RealtimePipeline"
-    )
+    let realtimePipelineLogger = Logger(category: "RealtimePipeline")
 
     @MainActor
     final class RealtimePipelineCoordinator {

@@ -18,7 +18,7 @@ jobs:
       matrix:
         check: [test, build-ios]
     name: ${{ matrix.check }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +30,9 @@ jobs:
           scripts/check.sh ${{ matrix.check }} 2>&1 | tee xcodebuild.log \
             | grep -E "error:|TLingo/ios/.*warning:|✘|\*\* |Test run"
           exit "${PIPESTATUS[0]}"
+      - name: Show each error with its context
+        if: failure()
+        run: grep -n -A8 -E "error:|✘" xcodebuild.log | head -400
       - name: Upload the full log
         if: always()
         uses: actions/upload-artifact@v4

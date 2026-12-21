@@ -9,6 +9,9 @@
 
 import DeviceCheck
 import Foundation
+import os
+
+private let logger = os.Logger(category: "OnboardingTrial")
 
 @MainActor
 enum OnboardingTrialService {
@@ -28,26 +31,25 @@ enum OnboardingTrialService {
     }
 
     private static func register(deviceID: String, using session: URLSession) async throws {
-        guard DCDevice.current.isSupported,
-              let token = try? await DCDevice.current.generateToken()
-        else {
+        guard DCDevice.current.isSupported else { throw LLMServiceError.trialUnavailable }
+        let token: Data
+        do {
+            token = try await DCDevice.current.generateToken()
+        } catch {
+            logger.error("DeviceCheck token failed: \(error.logSummary, privacy: .public)")
             throw LLMServiceError.trialUnavailable
         }
 
-        let path = "/onboarding/trial"
-        var request = URLRequest(url: CloudServiceConstants.endpoint.appendingPathComponent("onboarding/trial"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        CloudAuthHelper.applyAuth(to: &request, path: path)
+        var request = URLRequest.cloudWorker("/onboarding/trial")
         request.httpBody = try JSONEncoder().encode([
             "deviceID": deviceID,
             "deviceToken": token.base64EncodedString(),
         ])
-
-        let (data, response) = try await session.data(for: request)
-        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200 ... 299).contains(statusCode) else {
-            throw LLMServiceError.httpError(statusCode: statusCode, body: String(decoding: data, as: UTF8.self))
+        do {
+            _ = try await session.successfulData(for: request)
+        } catch {
+            logger.error("Trial registration failed: \(error.logSummary, privacy: .public)")
+            throw error
         }
     }
 }

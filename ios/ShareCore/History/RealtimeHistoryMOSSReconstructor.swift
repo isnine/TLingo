@@ -169,18 +169,10 @@
                 .translating(completed: 0, total: recognized.count, segments: previewSegments),
                 callback: progress
             )
-            let translated = try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
+            let translated = try await RealtimeHistoryTranscriptTranslator.translate(
                 recognized.map(\.transcriptSegment),
                 sourceLanguage: sourceLanguage,
                 targetLanguage: targetLanguage,
-                translateText: { text in
-                    let result = try await AppleTranslationService.shared.translateRealtimeSentencesWithInstalledLanguages(
-                        text: text,
-                        source: sourceLanguage.localeLanguage,
-                        target: targetLanguage.localeLanguage
-                    )
-                    return try result.response.get()
-                },
                 onSegmentTranslated: { segment in
                     let completed = recognized.firstIndex(where: { $0.id == segment.id }).map { $0 + 1 } ?? 0
                     await self.reportProgress(

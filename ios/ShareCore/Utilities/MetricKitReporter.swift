@@ -2,7 +2,7 @@ import Foundation
 import MetricKit
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "MetricKit")
+private let logger = os.Logger(category: "MetricKit")
 
 /// Keeps recent MetricKit payloads on disk so feedback and diagnostic logs carry field crashes, hangs and launch metrics.
 public final class MetricKitReporter: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {

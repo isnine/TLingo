@@ -6,7 +6,7 @@
         import UIKit
     #endif
 
-    private let debugTimingLogger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "DebugTiming")
+    private let debugTimingLogger = os.Logger(category: "DebugTiming")
 
     public struct DebugLaunchTestConfig: Sendable {
         public enum ExecutionMode: String, Codable, Sendable {

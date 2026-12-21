@@ -86,19 +86,6 @@ public enum ModelSelectionPolicy {
         return effective
     }
 
-    public static func firstCallableCloudModelID(
-        enabledIDs: Set<String>,
-        availableModels: [ModelConfig],
-        isPro: Bool
-    ) -> String? {
-        let effectiveIDs = effectiveEnabledIDs(enabledIDs: enabledIDs, availableModels: availableModels, isPro: isPro)
-        return availableModels.first {
-            effectiveIDs.contains($0.id)
-                && $0.isCloudModel
-                && (isPro || !$0.isPremium)
-        }?.id
-    }
-
     private static func premiumIDs(in availableModels: [ModelConfig]) -> Set<String> {
         Set(availableModels.filter(\.isPremium).map(\.id))
     }

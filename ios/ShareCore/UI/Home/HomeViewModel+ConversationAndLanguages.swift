@@ -15,7 +15,7 @@ import Translation
     import AppKit
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HomeViewModel")
+private let logger = os.Logger(category: "HomeViewModel")
 
 @MainActor
 public extension HomeViewModel {

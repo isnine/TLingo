@@ -76,17 +76,10 @@ public enum RealtimeHistorySpeakerIdentifier {
 
         await progress(.translating(completed: 0, total: segments.count))
         let indexes = Dictionary(uniqueKeysWithValues: segments.enumerated().map { ($1.transcript.id, $0) })
-        let translated = try await RealtimeHistoryAudioPostProcessor.translateTranscriptSegments(
+        let translated = try await RealtimeHistoryTranscriptTranslator.translate(
             segments.map(\.transcript),
             sourceLanguage: sourceLanguage,
             targetLanguage: targetLanguage,
-            translateText: { text in
-                try await AppleTranslationService.shared.translateRealtimeSentencesWithInstalledLanguages(
-                    text: text,
-                    source: sourceLanguage.localeLanguage,
-                    target: targetLanguage.localeLanguage
-                ).response.get()
-            },
             onSegmentTranslated: { segment in
                 await progress(.translating(completed: (indexes[segment.id] ?? 0) + 1, total: segments.count))
             }

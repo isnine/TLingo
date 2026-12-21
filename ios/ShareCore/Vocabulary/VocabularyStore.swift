@@ -9,7 +9,7 @@ import Foundation
 import os
 import SwiftData
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "Vocabulary")
+private let logger = os.Logger(category: "Vocabulary")
 
 public enum VocabularyStoreError: LocalizedError {
     case unavailable

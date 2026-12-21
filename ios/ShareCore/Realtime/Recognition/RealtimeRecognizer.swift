@@ -81,7 +81,7 @@ final class RealtimeRecognizerSlot: @unchecked Sendable {
 
     func append(_ sampleBuffer: CMSampleBuffer) {
         let recognizer = lock.withLock {
-            if recognizer != nil, !isPaused {
+            if self.recognizer != nil, !isPaused {
                 let duration = CMSampleBufferGetDuration(sampleBuffer).seconds
                 appendedDuration += duration.isFinite ? duration : 0
             }

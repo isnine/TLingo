@@ -2,16 +2,6 @@
     import Foundation
 
     extension RealtimePipelineCoordinator {
-        nonisolated static func distinctRecognitionModelIDs(
-            in configurations: [RealtimeLaneConfiguration]
-        ) -> [String] {
-            var seen = Set<String>()
-            return configurations.compactMap { configuration in
-                let modelID = configuration.recognitionModel.id
-                return seen.insert(modelID).inserted ? modelID : nil
-            }
-        }
-
         nonisolated static func validated(
             _ configurations: [RealtimeLaneConfiguration],
             physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory

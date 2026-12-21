@@ -531,7 +531,7 @@
         }
 
         func reportRuntimeFailure(_ error: Error, sessionID: UUID) {
-            guard !RealtimeSessionStore.isCancellationError(error) else { return }
+            guard !error.isCancellation else { return }
             let shouldReport = stateLock.withLock { () -> Bool in
                 let shouldReport = !isStopping &&
                     sessionID == activeSessionID &&

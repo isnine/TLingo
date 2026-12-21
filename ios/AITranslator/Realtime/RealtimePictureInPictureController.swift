@@ -8,7 +8,7 @@
     import Synchronization
     import UIKit
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "RealtimePiP")
+    private let logger = os.Logger(category: "RealtimePiP")
 
     /// Mirrors realtime captions into a Picture in Picture window when the app moves to the background.
     /// PiP only shows video, so each caption change is drawn into a frame and enqueued on a sample buffer layer.

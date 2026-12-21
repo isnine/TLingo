@@ -7,7 +7,7 @@
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "LLMService")
+private let logger = os.Logger(category: "LLMService")
 
 /// Represents a streaming update that can be either plain text or sentence pairs.
 public enum StreamingUpdate: Sendable {
@@ -180,9 +180,15 @@ public final class LLMService {
                             timingTrace: timingTraces[model.id] ?? TranslationTimingTrace(),
                             partialHandler: partialHandler
                         )
-                    } catch is CancellationError {
-                        return nil
                     } catch {
+                        // URLSession reports a cancelled task as URLError.cancelled, not CancellationError.
+                        guard !Task.isCancelled, !(error is CancellationError) else { return nil }
+                        logger.error(
+                            """
+                            Request failed model=\(model.id, privacy: .public) \
+                            action=\(action.logName, privacy: .public) \(error.logSummary, privacy: .public)
+                            """
+                        )
                         return ModelExecutionResult(
                             modelID: model.id,
                             duration: Date().timeIntervalSince(start),
@@ -208,14 +214,7 @@ public final class LLMService {
 
     /// A signed POST to the cloud Worker's chat completions route for `model`.
     private static func makeCloudChatRequest(model: ModelConfig) -> URLRequest {
-        let requestURL = CloudServiceConstants.endpoint
-            .appendingPathComponent(model.id)
-            .appendingPathComponent("chat/completions")
-        var request = URLRequest(url: requestURL)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        CloudAuthHelper.applyAuth(to: &request, path: "/\(model.id)/chat/completions")
-        return request
+        .cloudWorker("/\(model.id)/chat/completions")
     }
 
     private func sendModelRequest(
@@ -238,11 +237,7 @@ public final class LLMService {
             request = try CustomEndpointService.shared.makeChatRequest()
         } else {
             request = Self.makeCloudChatRequest(model: model)
-            // Custom action IDs are user-defined, so only built-in IDs are reported.
-            request.setValue(
-                BuiltInActionCatalog.isBuiltInAction(action) ? action.id : "custom",
-                forHTTPHeaderField: "X-TLingo-Action"
-            )
+            request.setValue(action.logName, forHTTPHeaderField: "X-TLingo-Action")
             if onboardingTrial, model.isPremium {
                 // The Worker spends this device's trial quota instead of checking
                 // premium. Skip premium proof so the trial path is unambiguous in logs.
@@ -275,93 +270,80 @@ public final class LLMService {
             [LLMRequestPayload.Message(role: "system", content: $0), userMessage]
         } ?? [userMessage]
 
-        do {
-            let payload = LLMRequestPayload(
-                messages: messages,
-                stream: enableStreaming ? true : nil,
-                reasoningEffort: Self.reasoningEffort(for: model, action: action)
-            )
-            var payloadData = try JSONEncoder().encode(payload)
-            if let rawSchema = structuredOutputConfig?.validatedRawJSONSchema, payloadData.last == 0x7D {
-                // Preserve exact schema property order (e.g. revised_text before additional_text).
-                payloadData.removeLast()
-                payloadData.append(Data(#","response_format":{"type":"json_schema","json_schema":"#.utf8))
-                payloadData.append(Data(rawSchema.utf8))
-                payloadData.append(Data("}}".utf8))
-            }
+        let payload = LLMRequestPayload(
+            messages: messages,
+            stream: enableStreaming ? true : nil,
+            reasoningEffort: Self.reasoningEffort(for: model, action: action)
+        )
+        var payloadData = try JSONEncoder().encode(payload)
+        if let rawSchema = structuredOutputConfig?.validatedRawJSONSchema, payloadData.last == 0x7D {
+            // Preserve exact schema property order (e.g. revised_text before additional_text).
+            payloadData.removeLast()
+            payloadData.append(Data(#","response_format":{"type":"json_schema","json_schema":"#.utf8))
+            payloadData.append(Data(rawSchema.utf8))
+            payloadData.append(Data("}}".utf8))
+        }
 
-            request.httpBody = try CustomEndpointService.requestBody(payloadData, for: model)
-            DebugNetworkProtocol.preserveBodyForDebug(in: &request)
+        request.httpBody = try CustomEndpointService.requestBody(payloadData, for: model)
+        DebugNetworkProtocol.preserveBodyForDebug(in: &request)
 
-            logger.debug(
-                """
-                Request: model=\(model.displayName, privacy: .public) \
-                url=\(request.url?.path ?? "", privacy: .public) \
-                action=\(action.name, privacy: .public) \
-                bytes=\(payloadData.count, privacy: .public)
-                """
-            )
+        logger.debug(
+            """
+            Request: model=\(model.displayName, privacy: .public) \
+            url=\(request.url?.path ?? "", privacy: .public) \
+            action=\(action.logName, privacy: .public) \
+            bytes=\(payloadData.count, privacy: .public)
+            """
+        )
 
-            try Task.checkCancellation()
-            timingTrace.mark(.requestPrepared)
+        try Task.checkCancellation()
+        timingTrace.mark(.requestPrepared)
 
-            if let partialHandler {
-                return try await handleModelStreamingRequest(
-                    start: start,
-                    request: request,
-                    model: model,
-                    structuredOutputConfig: structuredOutputConfig,
-                    timingTrace: timingTrace,
-                    partialHandler: partialHandler
-                )
-            }
-            let (data, response) = try await urlSession.data(for: request)
-
-            let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
-            timingTrace.receiveHeaders(httpResponse)
-            timingTrace.mark(.streamFinished)
-
-            logger.debug("Response from \(model.displayName, privacy: .public): bytes=\(data.count, privacy: .public)")
-
-            guard (200 ... 299).contains(httpResponse.statusCode) else {
-                throw LLMServiceError.httpError(
-                    statusCode: httpResponse.statusCode,
-                    body: String(data: data, encoding: .utf8) ?? ""
-                )
-            }
-
-            let parsed = try parseResponsePayload(
-                data: data,
-                structuredOutput: structuredOutputConfig
-            )
-            let trimmed = parsed.message.whitespaceTrimmed
-            guard !trimmed.isEmpty else { throw LLMServiceError.emptyContent }
-            let cleanedText = Self.strippingSuggestionMarkers(from: trimmed)
-            timingTrace.receiveContent()
-            timingTrace.mark(.firstUsefulContent)
-            timingTrace.recordOutputCharacters(cleanedText.count)
-            let duration = Date().timeIntervalSince(start)
-            let upstreamTTFB: TimeInterval? = httpResponse.value(forHTTPHeaderField: "X-Upstream-TTFB")
-                .flatMap { Double($0) }
-                .flatMap { $0.isFinite && $0 >= 0 ? $0 / 1000 : nil }
-            return ModelExecutionResult(
-                modelID: model.id,
-                duration: duration,
-                response: .success(cleanedText),
-                diffSource: parsed.diffSource?.whitespaceTrimmed,
-                supplementalTexts: parsed.supplementalTexts,
-                sentencePairs: parsed.sentencePairs,
-                upstreamTTFB: upstreamTTFB
-            )
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            return ModelExecutionResult(
-                modelID: model.id,
-                duration: Date().timeIntervalSince(start),
-                response: .failure(error)
+        if let partialHandler {
+            return try await handleModelStreamingRequest(
+                start: start,
+                request: request,
+                model: model,
+                structuredOutputConfig: structuredOutputConfig,
+                timingTrace: timingTrace,
+                partialHandler: partialHandler
             )
         }
+        let (data, response) = try await urlSession.data(for: request)
+
+        let httpResponse = try response.asHTTP()
+        timingTrace.receiveHeaders(httpResponse)
+        timingTrace.mark(.streamFinished)
+
+        logger.debug("Response from \(model.displayName, privacy: .public): bytes=\(data.count, privacy: .public)")
+
+        guard httpResponse.isSuccess else {
+            throw HTTPStatusError(statusCode: httpResponse.statusCode, body: data)
+        }
+
+        let parsed = try parseResponsePayload(
+            data: data,
+            structuredOutput: structuredOutputConfig
+        )
+        let trimmed = parsed.message.whitespaceTrimmed
+        guard !trimmed.isEmpty else { throw LLMServiceError.emptyContent }
+        let cleanedText = Self.strippingSuggestionMarkers(from: trimmed)
+        timingTrace.receiveContent()
+        timingTrace.mark(.firstUsefulContent)
+        timingTrace.recordOutputCharacters(cleanedText.count)
+        let duration = Date().timeIntervalSince(start)
+        let upstreamTTFB: TimeInterval? = httpResponse.value(forHTTPHeaderField: "X-Upstream-TTFB")
+            .flatMap { Double($0) }
+            .flatMap { $0.isFinite && $0 >= 0 ? $0 / 1000 : nil }
+        return ModelExecutionResult(
+            modelID: model.id,
+            duration: duration,
+            response: .success(cleanedText),
+            diffSource: parsed.diffSource?.whitespaceTrimmed,
+            supplementalTexts: parsed.supplementalTexts,
+            sentencePairs: parsed.sentencePairs,
+            upstreamTTFB: upstreamTTFB
+        )
     }
 
     private func handleModelStreamingRequest(
@@ -376,19 +358,13 @@ public final class LLMService {
 
         try Task.checkCancellation()
 
-        let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
+        let httpResponse = try response.asHTTP()
         timingTrace.receiveHeaders(httpResponse)
 
         let upstreamTTFB = timingTrace.snapshot().upstreamHeaderMilliseconds.map { $0 / 1000.0 }
 
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            let errorData = try await Self.collect(bytes)
-            logger
-                .debug("Error response from \(model.displayName, privacy: .public): bytes=\(errorData.count, privacy: .public)")
-            throw LLMServiceError.httpError(
-                statusCode: httpResponse.statusCode,
-                body: String(data: errorData, encoding: .utf8) ?? ""
-            )
+        guard httpResponse.isSuccess else {
+            throw try await HTTPStatusError(statusCode: httpResponse.statusCode, body: Self.collect(bytes))
         }
 
         func success(
@@ -500,6 +476,9 @@ public final class LLMService {
 
         let finalText = aggregatedText.whitespaceTrimmed
         try Task.checkCancellation()
+        if !sawStreamCompletion {
+            logger.warning("Stream from \(model.id, privacy: .public) ended without a finish signal; the text may be cut short")
+        }
         guard !finalText.isEmpty else { throw LLMServiceError.emptyContent }
 
         logger
@@ -605,13 +584,7 @@ public final class LLMService {
             for: model
         )
         DebugNetworkProtocol.preserveBodyForDebug(in: &request)
-        let (data, response) = try await urlSession.data(for: request)
-        let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            let responseString = String(data: data, encoding: .utf8) ?? ""
-            throw LLMServiceError.httpError(statusCode: httpResponse.statusCode, body: responseString)
-        }
-        return try decodeConversationResponse(data).content
+        return try await decodeConversationResponse(urlSession.successfulData(for: request)).content
     }
 
     private func makeContinuationRequest(model: ModelConfig, acceptsSSE: Bool) async throws -> URLRequest {
@@ -710,13 +683,9 @@ public final class LLMService {
         try Task.checkCancellation()
         let (bytes, response) = try await urlSession.bytes(for: request)
         try Task.checkCancellation()
-        let httpResponse = try response.asHTTP(or: URLError(.badServerResponse))
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            let errorData = try await Self.collect(bytes)
-            throw LLMServiceError.httpError(
-                statusCode: httpResponse.statusCode,
-                body: String(data: errorData, encoding: .utf8) ?? ""
-            )
+        let httpResponse = try response.asHTTP()
+        guard httpResponse.isSuccess else {
+            throw try await HTTPStatusError(statusCode: httpResponse.statusCode, body: Self.collect(bytes))
         }
 
         let contentType = (httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()

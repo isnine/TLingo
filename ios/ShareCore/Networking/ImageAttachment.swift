@@ -18,7 +18,7 @@ import os
     public typealias PlatformImage = NSImage
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "ImageAttachment")
+private let logger = os.Logger(category: "ImageAttachment")
 
 public enum ImageTranslation {
     public static let isEnabled = false

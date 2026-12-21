@@ -7,7 +7,7 @@ import Foundation
 import os
 
 public enum RealtimeHistoryAudioStorage {
-    private static let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "RealtimeHistoryAudio")
+    private static let logger = os.Logger(category: "RealtimeHistoryAudio")
 
     public static func rootURL(fileManager: FileManager = .default) -> URL? {
         #if os(macOS)

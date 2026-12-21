@@ -9,7 +9,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "Preferences")
+private let logger = os.Logger(category: "Preferences")
 
 public final class AppPreferences: ObservableObject {
     public static let appGroupSuiteName = "group.com.zanderwang.AITranslator"

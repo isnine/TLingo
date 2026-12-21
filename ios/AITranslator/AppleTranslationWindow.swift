@@ -15,7 +15,7 @@
     import SwiftUI
     import Translation
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "AppleTranslationBridge")
+    private let logger = os.Logger(category: "AppleTranslationBridge")
 
     // MARK: - Bridge
 

@@ -36,7 +36,6 @@ struct ActionsView: View {
     // Configuration import/export state
     @State private var isImportPresented = false
     @State private var isExportPresented = false
-    @State private var isExporting = false
     @State private var configurationDocument: ConfigurationDocument?
     @State private var importError: String?
     @State private var showExportSuccess = false
@@ -89,7 +88,7 @@ struct ActionsView: View {
             }
             .sheet(item: $configEditorItem) { item in
                 ConfigurationEditorView(
-                    configInfo: item.configInfo,
+                    name: item.name,
                     initialText: item.text,
                     colors: colors,
                     onSave: { text in
@@ -100,16 +99,6 @@ struct ActionsView: View {
                         configEditorItem = nil
                     }
                 )
-            }
-            .overlay {
-                if isExporting {
-                    LoadingOverlay(
-                        backgroundColor: colors.background.opacity(0.85),
-                        messageFont: .system(size: 13),
-                        textColor: colors.textSecondary,
-                        accentColor: colors.accent
-                    )
-                }
             }
     }
 
@@ -289,33 +278,8 @@ struct ActionsView: View {
     }
 
     private func prepareAndExport() {
-        isExporting = true
-        // Convert to Sendable entries on main thread (lightweight)
-        let entries = configurationStore.customActions.map { AppConfiguration.ActionEntry.from($0) }
-        let actionBar = configurationStore.actionBarNames
-        // Heavy JSON encoding runs off main thread
-        Task.detached {
-            let appConfig = AppConfiguration(actionBar: actionBar, actions: entries)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            guard let data = try? encoder.encode(appConfig) else {
-                await MainActor.run { isExporting = false }
-                return
-            }
-            do {
-                let doc = try ConfigurationDocument(data: data)
-                await MainActor.run {
-                    configurationDocument = doc
-                    isExporting = false
-                    isExportPresented = true
-                }
-            } catch {
-                await MainActor.run {
-                    isExporting = false
-                    importError = error.localizedDescription
-                }
-            }
-        }
+        configurationDocument = ConfigurationDocument(configuration: configurationStore.configuration)
+        isExportPresented = true
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -331,22 +295,9 @@ struct ActionsView: View {
 
             do {
                 let data = try Data(contentsOf: url)
-                let importResult = ConfigurationService.shared.importConfiguration(from: data)
-
-                switch importResult {
-                case let .success(config):
-                    let baseName = url.deletingPathExtension().lastPathComponent
-                    let uniqueName = uniqueConfigurationName(from: baseName)
-                    try ConfigurationFileManager.shared.saveConfiguration(config, name: uniqueName)
-                    ConfigurationService.shared.applyConfiguration(
-                        config,
-                        to: configurationStore,
-                        preferences: preferences,
-                        configurationName: uniqueName
-                    )
-                case let .failure(error):
-                    importError = error.localizedDescription
-                }
+                let config = try AppConfiguration(importing: data)
+                let baseName = url.deletingPathExtension().lastPathComponent
+                try configurationStore.adopt(config, named: uniqueConfigurationName(from: baseName))
             } catch {
                 importError = error.localizedDescription
             }
@@ -376,51 +327,21 @@ struct ActionsView: View {
     }
 
     private func openConfigEditor() {
-        isExporting = true
-        // Convert to Sendable entries on main thread (lightweight)
-        let entries = configurationStore.customActions.map { AppConfiguration.ActionEntry.from($0) }
-        let actionBar = configurationStore.actionBarNames
-        let name = configurationStore.currentConfigurationName ?? "Configuration"
-        // Heavy JSON encoding runs off main thread
-        Task.detached {
-            let appConfig = AppConfiguration(actionBar: actionBar, actions: entries)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            guard let data = try? encoder.encode(appConfig),
-                  let jsonString = String(data: data, encoding: .utf8)
-            else {
-                await MainActor.run { isExporting = false }
-                return
-            }
-            await MainActor.run {
-                isExporting = false
-                let info = ConfigurationFileInfo(
-                    name: name,
-                    url: URL(fileURLWithPath: "/"),
-                    modifiedDate: Date()
-                )
-                configEditorItem = ConfigEditorItem(configInfo: info, text: jsonString)
-            }
+        do {
+            configEditorItem = try ConfigEditorItem(
+                name: configurationStore.currentConfigurationName ?? "Configuration",
+                text: String(decoding: configurationStore.configuration.jsonData(), as: UTF8.self)
+            )
+        } catch {
+            importError = error.localizedDescription
         }
     }
 
     private func saveEditedConfiguration(_ jsonString: String) {
-        let result = ConfigurationService.shared.importConfiguration(from: jsonString)
-        switch result {
-        case let .success(config):
-            let name = configurationStore.currentConfigurationName ?? "Default"
-            do {
-                try ConfigurationFileManager.shared.saveConfiguration(config, name: name)
-                ConfigurationService.shared.applyConfiguration(
-                    config,
-                    to: configurationStore,
-                    preferences: preferences,
-                    configurationName: name
-                )
-            } catch {
-                importError = error.localizedDescription
-            }
-        case let .failure(error):
+        do {
+            let config = try AppConfiguration(importing: Data(jsonString.utf8))
+            try configurationStore.adopt(config, named: configurationStore.currentConfigurationName ?? "Default")
+        } catch {
             importError = error.localizedDescription
         }
     }

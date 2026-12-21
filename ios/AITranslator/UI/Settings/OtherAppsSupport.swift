@@ -211,29 +211,3 @@ struct OtherAppRowContent: View {
         .contentShape(Rectangle())
     }
 }
-
-struct OtherAppsSection: View {
-    let currentAppStoreID: String
-    var titleColor: Color = .primary
-    var subtitleColor: Color = .secondary
-    var chevronColor: Color = Color.secondary.opacity(0.6)
-
-    var body: some View {
-        Section(OtherAppsCatalog.sectionTitle) {
-            ForEach(OtherAppsCatalog.items(excluding: currentAppStoreID)) { app in
-                Button {
-                    OtherAppStorePresenter.shared.present(app)
-                } label: {
-                    OtherAppRowContent(
-                        app: app,
-                        titleColor: titleColor,
-                        subtitleColor: subtitleColor,
-                        chevronColor: chevronColor
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("other-app-\(app.id)")
-            }
-        }
-    }
-}

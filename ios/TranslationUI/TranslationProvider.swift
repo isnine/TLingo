@@ -12,7 +12,7 @@ import ShareCore
 import SwiftUI
 import TranslationUIProvider
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "Extension")
+private let logger = os.Logger(category: "Extension")
 
 @main
 final class TranslationProviderExtension: TranslationUIProviderExtension {

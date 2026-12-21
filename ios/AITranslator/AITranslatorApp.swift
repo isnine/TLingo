@@ -16,7 +16,7 @@ import SwiftUI
     import UniformTypeIdentifiers
 #endif
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "App")
+private let logger = os.Logger(category: "App")
 #if os(macOS)
     private enum MainWindowMetrics {
         static let defaultWidth: CGFloat = 1280

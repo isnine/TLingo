@@ -13,7 +13,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "Entitlement")
+private let logger = os.Logger(category: "Entitlement")
 
 @MainActor
 public final class Entitlement: ObservableObject {

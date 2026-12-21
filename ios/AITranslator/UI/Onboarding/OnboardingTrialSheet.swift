@@ -16,7 +16,7 @@
     import ShareCore
     import SwiftUI
 
-    private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "OnboardingTrial")
+    private let logger = os.Logger(category: "OnboardingTrial")
 
     struct OnboardingTrialSheet: View {
         enum Mode {

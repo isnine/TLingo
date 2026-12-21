@@ -192,21 +192,6 @@ import Testing
             #expect(fanout.startupReplayBaseOffset == 0)
         }
 
-        @Test("Shares recognition nodes for lanes using the same model")
-        func sharesRecognitionNodes() {
-            let lanes = [
-                lane(.appleSpeech, .appleTranslator),
-                lane(.appleSpeech, .appleTranslationRealtime),
-                lane(.cohereTranscribe2Nano, .appleTranslator),
-            ]
-            #expect(RealtimePipelineCoordinator.distinctRecognitionModelIDs(in: lanes) == [
-                RecognitionModelDescriptor.appleSpeech.id,
-                RecognitionModelStore.selectableDescriptor(
-                    forModelID: RecognitionModelDescriptor.cohereTranscribe2Nano.id
-                ).id,
-            ])
-        }
-
         @Test("Rejects duplicate lane combinations")
         func rejectsDuplicateLaneCombinations() {
             let appleLane = lane(.appleSpeech, .appleTranslator)

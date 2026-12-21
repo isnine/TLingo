@@ -9,10 +9,6 @@
         private static var tasks: [UUID: Task<RealtimeHistorySession, Error>] = [:]
         private static var lastTask: Task<RealtimeHistorySession, Error>?
 
-        public static func needsSeparation(_ session: RealtimeHistorySession) -> Bool {
-            !pendingRecordings(in: session).isEmpty
-        }
-
         public static func separate(_ session: RealtimeHistorySession) async throws -> RealtimeHistorySession {
             if let task = tasks[session.requestID] {
                 return try await task.value

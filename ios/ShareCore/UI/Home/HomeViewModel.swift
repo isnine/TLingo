@@ -10,7 +10,7 @@ import os
 import SwiftUI
 import Translation
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "HomeViewModel")
+private let logger = os.Logger(category: "HomeViewModel")
 #if canImport(UIKit)
     import UIKit
 #endif
@@ -721,10 +721,7 @@ public final class HomeViewModel: ObservableObject {
         allActions = configurationStore.barActions
         refreshActions()
         loadModels()
-        logger
-            .debug(
-                "refreshConfiguration() — \(self.actions.count, privacy: .public) actions: \(self.actions.map(\.name), privacy: .public)"
-            )
+        logger.debug("refreshConfiguration() — \(self.actions.count, privacy: .public) actions")
 
         // Apply pending deep link action, or fall back to first action
         if let pendingName = pendingDeepLinkActionName,
@@ -744,10 +741,8 @@ public final class HomeViewModel: ObservableObject {
         inputText = text
 
         // Switch configuration if the deep link specifies a different one
-        if let configName,
-           configurationStore.currentConfigurationName != configName
-        {
-            configurationStore.setCurrentConfigurationName(configName)
+        if let configName {
+            configurationStore.switchConfiguration(to: configName)
         }
 
         // Reload to pick up the (possibly switched) configuration

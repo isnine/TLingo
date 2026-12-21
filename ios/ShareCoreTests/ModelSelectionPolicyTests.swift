@@ -30,10 +30,6 @@ struct ModelSelectionPolicyTests {
         ModelSelectionPolicy.effectiveEnabledIDs(enabledIDs: enabled, availableModels: catalog, isPro: isPro)
     }
 
-    private func callable(_ enabled: Set<String>, _ catalog: [ModelConfig], isPro: Bool = false) -> String? {
-        ModelSelectionPolicy.firstCallableCloudModelID(enabledIDs: enabled, availableModels: catalog, isPro: isPro)
-    }
-
     @Test("Free users switch cloud models by selecting another free model")
     func freeUsersSwitchCloudModels() {
         let result = toggle(secondFree, [firstFree.id], freeTrio)
@@ -106,30 +102,6 @@ struct ModelSelectionPolicyTests {
         ))
     }
 
-    @Test("Callable cloud selection skips direct and disabled models")
-    func callableCloudSelectionSkipsDirectAndDisabledModels() {
-        let enabled: Set<String> = [
-            ModelConfig.appleTranslateID,
-            ModelConfig.microsoftTranslateID,
-            ModelConfig.foundationModelID,
-            secondFree.id,
-        ]
-        let catalog = [
-            firstFree,
-            ModelConfig.appleTranslate,
-            ModelConfig.microsoftTranslate,
-            ModelConfig.foundationModel,
-            secondFree,
-        ]
-        #expect(callable(enabled, catalog) == secondFree.id)
-    }
-
-    @Test("Callable cloud selection respects premium access")
-    func callableCloudSelectionRespectsPremiumAccess() {
-        #expect(callable([premium.id], [premium]) == nil)
-        #expect(callable([premium.id], [premium], isPro: true) == premium.id)
-    }
-
     @Test("Lapsed members keep a built-in translator and fall back to the default free model")
     func lapsedMemberWithBuiltInAndPremiumFallsBackToDefaultFreeModel() {
         let catalog = [secondFree, firstFree, premium, ModelConfig.microsoftTranslate]
@@ -185,13 +157,6 @@ struct ModelSelectionPolicyTests {
         #expect(fallback.enabledIDs == [ModelConfig.microsoftTranslateID])
         #expect(chosen.enabledIDs == [ModelConfig.microsoftTranslateID])
         #expect(fallback.reason == nil)
-    }
-
-    @Test("Callable cloud selection falls back to the free model for lapsed members")
-    func callableCloudSelectionFallsBackForLapsedMembers() {
-        let catalog = [premium, firstFree, ModelConfig.microsoftTranslate]
-        #expect(callable([ModelConfig.microsoftTranslateID, premium.id], catalog) == firstFree.id)
-        #expect(callable([ModelConfig.microsoftTranslateID], catalog) == nil)
     }
 
     @Test("First run enables Microsoft Translate and the first free AI model")

@@ -226,6 +226,8 @@ public enum CohereTranscribeHelpers {
 
         private var cached: CachedModels?
         private var loadingTask: Task<CoherePipeline.LoadedModels, Error>?
+        /// Tells a load that was purged apart from the one that replaced it.
+        private var loadGeneration = 0
         private var loadingStartedAt: Date?
         private var loadingIncludesWordTimestamps = false
         private var isInBackground = false
@@ -322,26 +324,39 @@ public enum CohereTranscribeHelpers {
 
         private func loadModels(includeWordTimestamps: Bool) async throws -> CoherePipeline.LoadedModels {
             installObserversIfNeeded()
-            if let cached, cached.includesWordTimestamps || !includeWordTimestamps {
-                return cached.models
-            }
-            if let loadingTask, loadingIncludesWordTimestamps || !includeWordTimestamps {
-                return try await loadingTask.value
+            while true {
+                if let cached, cached.includesWordTimestamps || !includeWordTimestamps {
+                    return cached.models
+                }
+                guard let loadingTask else { break }
+                if loadingIncludesWordTimestamps || !includeWordTimestamps {
+                    return try await loadingTask.value
+                }
+                // Another caller, such as live captions, still needs this load; let it finish before loading more.
+                _ = await loadingTask.result
+                try Task.checkCancellation()
             }
 
-            guard await RecognitionModelStore.shared.isModelCached(.cohereTranscribe2Nano) else {
-                throw CohereTranscribeError.modelNotCached
-            }
-
-            loadingTask?.cancel()
             let wantWordTimestamps = includeWordTimestamps || (cached?.includesWordTimestamps ?? false)
             loadingIncludesWordTimestamps = wantWordTimestamps
             let startedAt = Date()
             loadingStartedAt = startedAt
+            loadGeneration += 1
+            let generation = loadGeneration
             let task = Task<CoherePipeline.LoadedModels, Error> {
+                // Waiters resume once this task ends, so the state they look at must be settled in here.
+                defer {
+                    if generation == loadGeneration {
+                        loadingTask = nil
+                        loadingStartedAt = nil
+                    }
+                }
+                guard await RecognitionModelStore.shared.isModelCached(.cohereTranscribe2Nano) else {
+                    throw CohereTranscribeError.modelNotCached
+                }
                 try Task.checkCancellation()
                 let modelDirectory = await RecognitionModelStore.shared.cohereModelDirectory()
-                return try await CoherePipeline.loadModels(
+                let loaded = try await CoherePipeline.loadModels(
                     encoderDir: modelDirectory,
                     decoderDir: modelDirectory,
                     vocabDir: modelDirectory,
@@ -351,15 +366,10 @@ public enum CohereTranscribeHelpers {
                     wordTimestamps: wantWordTimestamps,
                     alignmentComputeUnits: .cpuAndNeuralEngine
                 )
-            }
-            loadingTask = task
-            do {
-                let loaded = try await task.value
                 let duration = Date().timeIntervalSince(startedAt)
-                loadingTask = nil
-                loadingStartedAt = nil
                 Self.recordLoadDuration(duration)
-                if !isInBackground {
+                // A purge cancels the load; its result still serves this caller but is not kept.
+                if !Task.isCancelled, !isInBackground, generation == loadGeneration {
                     cached = CachedModels(models: loaded, includesWordTimestamps: wantWordTimestamps)
                 }
                 RealtimeLog.log(
@@ -367,9 +377,14 @@ public enum CohereTranscribeHelpers {
                     "models loaded wordTimestamps=\(wantWordTimestamps) loadMs=\(Int(duration * 1000))"
                 )
                 return loaded
+            }
+            loadingTask = task
+            do {
+                return try await task.value
             } catch {
-                loadingTask = nil
-                loadingStartedAt = nil
+                if !error.isCancellation {
+                    RealtimeLog.warn("cohere", "models failed to load error=\(error.logSummary)")
+                }
                 throw error
             }
         }

@@ -9,7 +9,7 @@ import Foundation
 import NaturalLanguage
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "SourceLanguageDetector")
+private let logger = os.Logger(category: "SourceLanguageDetector")
 
 /// Result of language detection with confidence scoring.
 public struct LanguageDetectionResult: Sendable {

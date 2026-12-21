@@ -10,7 +10,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = os.Logger(subsystem: "com.zanderwang.AITranslator", category: "TTSPreviewService")
+private let logger = os.Logger(category: "TTSPreviewService")
 
 /// Service for playing TTS voice previews from the Worker API
 public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerDelegate {
@@ -32,6 +32,10 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     private var playbackContinuation: CheckedContinuation<Void, Never>?
     /// Bumped by `stopPlayback()` so a download that finishes after stop or a newer request is dropped.
     private var playbackGeneration = 0
+    #if os(iOS)
+        /// Whether playback took the audio session from nobody else in the app.
+        private var ownsAudioSession = false
+    #endif
 
     public init(urlSession: URLSession = NetworkSession.shared) {
         self.urlSession = urlSession
@@ -44,12 +48,20 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     ///   - textID: Optional identifier to track which text is being spoken (e.g., runID)
     @MainActor
     public func speak(text: String, textID: String? = nil) async {
-        let voiceID = AppPreferences.shared.selectedVoiceID
+        await play(text: text, voiceID: AppPreferences.shared.selectedVoiceID, textID: textID)
+    }
 
-        // Stop any current playback
-        stopPlayback()
+    /// Plays a TTS preview for the specified voice
+    /// - Parameter voiceID: The voice ID to preview (e.g., "alloy")
+    @MainActor
+    public func playPreview(voiceID: String) async {
+        await play(text: Self.previewText, voiceID: voiceID, textID: nil)
+    }
+
+    @MainActor
+    private func play(text: String, voiceID: String, textID: String?) async {
+        resetPlayback()
         let generation = playbackGeneration
-
         isPlaying = true
         currentVoiceID = voiceID
         currentTextID = textID
@@ -59,42 +71,22 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
             guard generation == playbackGeneration else { return }
             try await playAudio(data: audioData)
         } catch {
-            logger.error("TTS playback failed: \(error, privacy: .public)")
+            logger.error("Playback failed voice=\(voiceID, privacy: .public) \(error.logSummary, privacy: .public)")
         }
 
         guard generation == playbackGeneration else { return }
-        isPlaying = false
-        currentVoiceID = nil
-        currentTextID = nil
-    }
-
-    /// Plays a TTS preview for the specified voice
-    /// - Parameter voiceID: The voice ID to preview (e.g., "alloy")
-    @MainActor
-    public func playPreview(voiceID: String) async {
-        // Stop any current playback
         stopPlayback()
-        let generation = playbackGeneration
-
-        isPlaying = true
-        currentVoiceID = voiceID
-
-        do {
-            let audioData = try await fetchTTSAudio(text: Self.previewText, voiceID: voiceID)
-            guard generation == playbackGeneration else { return }
-            try await playAudio(data: audioData)
-        } catch {
-            logger.error("Preview failed for voice '\(voiceID, privacy: .public)': \(error, privacy: .public)")
-        }
-
-        guard generation == playbackGeneration else { return }
-        isPlaying = false
-        currentVoiceID = nil
     }
 
     /// Stops any current audio playback
     @MainActor
     public func stopPlayback() {
+        resetPlayback()
+        releaseAudioSession()
+    }
+
+    @MainActor
+    private func resetPlayback() {
         playbackGeneration += 1
         audioPlayer?.stop()
         audioPlayer = nil
@@ -112,7 +104,19 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
 
     // MARK: - AVAudioPlayerDelegate
 
-    public func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) {
+    public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully _: Bool) {
+        finishPlayback(of: player)
+    }
+
+    /// Without this a clip that stops decoding would leave the speaker button playing forever.
+    public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        logger.error("Playback stopped decoding: \(error?.logSummary ?? "unknown", privacy: .public)")
+        finishPlayback(of: player)
+    }
+
+    private func finishPlayback(of player: AVAudioPlayer) {
+        // A callback from a clip that was already replaced must not end the new one.
+        guard player === audioPlayer else { return }
         playbackContinuation?.resume()
         playbackContinuation = nil
     }
@@ -120,14 +124,8 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     // MARK: - Private Methods
 
     private func fetchTTSAudio(text: String, voiceID: String) async throws -> Data {
-        let url = CloudServiceConstants.endpoint.appendingPathComponent("tts")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var request = URLRequest.cloudWorker("/tts")
         request.setValue("audio/mpeg", forHTTPHeaderField: "Accept")
-
-        let path = "/tts"
-        CloudAuthHelper.applyAuth(to: &request, path: path)
 
         let body: [String: Any] = [
             "model": Self.ttsModel,
@@ -138,15 +136,7 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
 
         logger.debug("Requesting TTS for voice: \(voiceID, privacy: .public), text length: \(text.count, privacy: .public)")
 
-        let (data, response) = try await urlSession.data(for: request)
-
-        let httpResponse = try response.asHTTP(or: TTSPreviewError.invalidResponse)
-
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            let body = String(data: data, encoding: .utf8)
-            throw TTSPreviewError.httpError(statusCode: httpResponse.statusCode, body: body)
-        }
-
+        let data = try await urlSession.successfulData(for: request)
         logger.debug("Received \(data.count, privacy: .public) bytes of audio data")
         return data
     }
@@ -155,6 +145,10 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     private func playAudio(data: Data) async throws {
         #if os(iOS)
             let audioSession = AVAudioSession.sharedInstance()
+            // Realtime capture and its background keep-alive hold the session with other settings;
+            // ending it for them would cut the captions off.
+            ownsAudioSession = audioSession.category == .soloAmbient
+                || (audioSession.category == .playback && audioSession.categoryOptions.isEmpty)
             try audioSession.setCategory(.playback, mode: .default)
             try audioSession.setActive(true)
         #endif
@@ -172,24 +166,22 @@ public final class TTSPreviewService: NSObject, ObservableObject, AVAudioPlayerD
     }
 }
 
-// MARK: - Error Types
-
-public enum TTSPreviewError: Error, LocalizedError {
-    case invalidResponse
-    case httpError(statusCode: Int, body: String?)
-    case playbackFailed
-
-    public var errorDescription: String? {
-        switch self {
-        case .invalidResponse:
-            return String(localized: "Invalid response from TTS service")
-        case let .httpError(statusCode, body):
-            if let body {
-                return String(localized: "HTTP \(statusCode): \(body)")
+private extension TTSPreviewService {
+    /// Hands the audio session back so music that speech interrupted can resume.
+    @MainActor
+    func releaseAudioSession() {
+        #if os(iOS)
+            guard ownsAudioSession else { return }
+            ownsAudioSession = false
+            do {
+                try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            } catch {
+                logger.warning("Audio session not released: \(error.logSummary, privacy: .public)")
             }
-            return String(localized: "HTTP error \(statusCode)")
-        case .playbackFailed:
-            return String(localized: "Failed to play audio")
-        }
+        #endif
     }
+}
+
+private enum TTSPreviewError: Error {
+    case playbackFailed
 }
