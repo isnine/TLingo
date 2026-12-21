@@ -13,6 +13,11 @@ concurrency:
 
 jobs:
   apple:
+    # A pull request from an agent branch was already built by the push; its checks show on the pull request.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !startsWith(github.head_ref, 'claude/')
     strategy:
       fail-fast: false
       matrix:
@@ -20,22 +25,43 @@ jobs:
     name: ${{ matrix.check }}
     runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      CHECK_CACHE_DIR: ${{ github.workspace }}/.build/check
     steps:
       - uses: actions/checkout@v4
+      - name: Read the Xcode version
+        id: xcode
+        run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Restore packages and compiled files
+        # Saved once per set of packages: they take most of the time, and app code changes with every push.
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CHECK_CACHE_DIR }}
+          key: ${{ matrix.check }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}
       - name: Install the Metal toolchain that MLX needs
         run: xcodebuild -downloadComponent MetalToolchain
       - name: Run scripts/check.sh ${{ matrix.check }}
         run: |
           set +e
           scripts/check.sh ${{ matrix.check }} 2>&1 | tee xcodebuild.log \
-            | grep -E "error:|TLingo/ios/.*warning:|✘|\*\* |Test run"
+            | grep --line-buffered -E "error:|TLingo/ios/.*warning:|✘|\*\* |Test run|^(Resolve Package Graph|Resolved source packages|CreateBuildDescription|Testing started)"
           exit "${PIPESTATUS[0]}"
       - name: Show each error with its context
         if: failure()
         run: grep -n -A8 -E "error:|✘" xcodebuild.log | head -400
+      - name: Show where the time went
+        if: always()
+        run: |
+          sed -n '/Build Timing Summary/,/^\*\* /p' xcodebuild.log
+          du -sh "$CHECK_CACHE_DIR"/* || true
+          grep -cE "^SwiftCompile " xcodebuild.log || true
+          grep -E "^SwiftCompile |^CompileC |^SwiftEmitModule " xcodebuild.log | grep -oE "normal [a-z0-9_]+" | sort | uniq -c || true
+          grep -oE "\(in target '[^']+'" xcodebuild.log | sort | uniq -c | sort -rn | head -60 || true
+          grep -iE "cache hit|cache miss|compilation cache" xcodebuild.log | sort | uniq -c | sort -rn | head -20 || true
       - name: Upload the full log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-${{ matrix.check }}
           path: xcodebuild.log
+          if-no-files-found: ignore

@@ -7,6 +7,11 @@ on:
 
 jobs:
   repo-checks:
+    # Same rule as build.yml: the push already checked a pull request from an agent branch.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !startsWith(github.head_ref, 'claude/')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,3 +24,7 @@ jobs:
         run: scripts/check.sh repo
       - name: Lint Swift changes
         run: scripts/check.sh lint
+      - name: Show the patch SwiftFormat would make
+        # An agent without a Mac can apply it from this log.
+        if: failure()
+        run: scripts/check.sh format && git --no-pager diff --no-color

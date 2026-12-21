@@ -104,6 +104,7 @@ in sync, and a few rules that keep `HomeViewModel` and `LLMService` fast. Its me
 ./ci_scripts/generate-app-secrets.sh   # once; writes placeholders when no keys are set
 scripts/check.sh repo                  # repository rules; works on Linux
 scripts/check.sh lint                  # SwiftFormat and SwiftLint on files changed since origin/main
+scripts/check.sh format                # let SwiftFormat fix those files; a failed Verify run prints this as a patch
 scripts/check.sh test                  # ShareCoreTests on macOS
 scripts/check.sh test -only-testing:ShareCoreTests/DeepLinkTests
 scripts/check.sh build-ios             # app, watch app and extensions
