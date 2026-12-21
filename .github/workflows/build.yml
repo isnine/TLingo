@@ -26,8 +26,9 @@ jobs:
         run: xcodebuild -downloadComponent MetalToolchain
       - name: Run scripts/check.sh ${{ matrix.check }}
         run: |
-          set -o pipefail
-          scripts/check.sh ${{ matrix.check }} | tee xcodebuild.log | grep -E "error:|warning: .*tlingo/ios|✘|failed|SUCCEEDED|FAILED|Test run" || true
+          set +e
+          scripts/check.sh ${{ matrix.check }} 2>&1 | tee xcodebuild.log \
+            | grep -E "error:|TLingo/ios/.*warning:|✘|\*\* |Test run"
           exit "${PIPESTATUS[0]}"
       - name: Upload the full log
         if: always()
