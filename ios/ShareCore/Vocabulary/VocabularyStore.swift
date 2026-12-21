@@ -134,10 +134,6 @@ public final class VocabularyStore: ObservableObject {
         }
     }
 
-    private func entry(for draft: VocabularyDraft) -> VocabularyEntry? {
-        matching(draft, in: entries).first
-    }
-
     private func matching(_ draft: VocabularyDraft, in entries: [VocabularyEntry]) -> [VocabularyEntry] {
         entries.filter {
             VocabularyDraft.key(normalizedTerm: $0.normalizedTerm, targetLanguageCode: $0.targetLanguageCode) == draft.key

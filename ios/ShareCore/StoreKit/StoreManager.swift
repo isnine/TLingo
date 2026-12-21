@@ -199,10 +199,11 @@ public final class StoreManager: ObservableObject {
                 logger.debug("Purchase cancelled by user")
 
             case .pending:
-                logger.debug("Purchase pending")
+                // Approval or payment confirmation comes later, through `Transaction.updates`.
+                logger.notice("Purchase pending approval: \(product.id, privacy: .public)")
 
             @unknown default:
-                logger.debug("Unknown purchase result")
+                logger.error("Unknown purchase result: \(product.id, privacy: .public)")
             }
             return false
         } catch {
@@ -255,7 +256,7 @@ public final class StoreManager: ObservableObject {
             var entitlements: [PremiumEntitlementCandidate] = []
 
             for await result in Transaction.currentEntitlements {
-                guard let transaction = try? checkVerified(result),
+                guard let transaction = verifiedTransaction(result),
                       PremiumProduct.allIdentifiers.contains(transaction.productID) else { continue }
                 updateUsageSubject(from: transaction)
                 entitlements.append(Self.candidate(transaction, jws: result.jwsRepresentation))
@@ -360,7 +361,7 @@ public final class StoreManager: ObservableObject {
         Task.detached { [weak self] in
             for await result in Transaction.updates {
                 guard let self else { return }
-                if let transaction = try? await self.checkVerified(result) {
+                if let transaction = await self.verifiedTransaction(result) {
                     // currentEntitlements omits refunded transactions, so the revocation is only visible here.
                     await self.checkSubscriptionStatus(including: (transaction, result.jwsRepresentation))
                     await transaction.finish()
@@ -377,6 +378,21 @@ public final class StoreManager: ObservableObject {
             throw error
         case let .verified(safe):
             return safe
+        }
+    }
+
+    /// Logs a transaction that fails verification: it unlocks nothing, which otherwise looks like a lost purchase.
+    private func verifiedTransaction(_ result: VerificationResult<Transaction>) -> Transaction? {
+        do {
+            return try checkVerified(result)
+        } catch {
+            logger.error(
+                """
+                Ignored unverified transaction \(result.unsafePayloadValue.productID, privacy: .public): \
+                \(error, privacy: .public)
+                """
+            )
+            return nil
         }
     }
 

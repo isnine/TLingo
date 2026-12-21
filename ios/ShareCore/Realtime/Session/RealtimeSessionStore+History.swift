@@ -2,17 +2,24 @@ import Foundation
 
 /// Saves the running session to history.
 extension RealtimeSessionStore {
-    func saveRealtimeHistoryIfPossible(generateTitle: Bool = false) {
+    /// Returns why saving failed; nil when the session was saved or there was nothing to save.
+    @discardableResult
+    func saveRealtimeHistoryIfPossible(generateTitle: Bool = false) -> (any Error)? {
         if let session = currentRealtimeHistorySession() {
-            if saveRealtimeHistorySession(session, event: "saved"), generateTitle {
+            do {
+                try saveRealtimeHistorySession(session, event: "saved")
+            } catch {
+                return error
+            }
+            if generateTitle {
                 generateRealtimeHistoryTitleIfNeeded(for: session)
             }
-            return
+            return nil
         }
         #if os(iOS)
             if inputSource == .iphoneAudio {
                 logRealtime("history skipped reason=missingBroadcastRealtimeSession")
-                return
+                return nil
             }
         #endif
 
@@ -28,7 +35,7 @@ extension RealtimeSessionStore {
                 pendingTranslationLen=\(pendingTranslatedText.count)
                 """
             )
-            return
+            return nil
         }
 
         do {
@@ -48,8 +55,10 @@ extension RealtimeSessionStore {
                 history saved sourceLen=\(snapshot.sourceText.count) translatedLen=\(snapshot.translatedText.count)
                 """
             )
+            return nil
         } catch {
             logRealtime("history save failed error=\(Self.describe(error))")
+            return error
         }
     }
 
@@ -74,7 +83,8 @@ extension RealtimeSessionStore {
             return
         }
 
-        _ = saveRealtimeHistorySession(session, at: now, event: "autosaved")
+        // The next update retries, and stopping reports a failure that lasts.
+        try? saveRealtimeHistorySession(session, at: now, event: "autosaved")
     }
 
     func scheduleRealtimeHistoryAutosave(after delay: TimeInterval) {
@@ -95,7 +105,7 @@ extension RealtimeSessionStore {
         _ session: RealtimeHistorySession,
         at date: Date = Date(),
         event: String
-    ) -> Bool {
+    ) throws {
         realtimeHistoryAutosaveTask?.cancel()
         realtimeHistoryAutosaveTask = nil
         do {
@@ -104,10 +114,9 @@ extension RealtimeSessionStore {
             lastRealtimeHistoryAutosaveSegments = session.segments
             lastRealtimeHistoryAutosaveRecordings = session.audioRecordings
             lastRealtimeHistoryAutosaveTracks = session.tracks
-            return true
         } catch {
             logRealtime("history session save failed event=\(event) error=\(Self.describe(error))")
-            return false
+            throw error
         }
     }
 
@@ -196,10 +205,6 @@ extension RealtimeSessionStore {
         )
         session?.audioRecordings = audioHistoryRecordingsSnapshot()
         session?.inputSourceID = activeHistoryInputSourceID
-        #if os(macOS)
-            session?.tracks = tracks
-            session?.primaryTrackID = primaryLaneID
-        #endif
         return session
     }
 

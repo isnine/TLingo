@@ -915,6 +915,11 @@ public final class TranslationRecord {
         return try recordJSONDecoder.decode([ModelResult].self, from: modelResultsData)
     }
 
+    /// JSON has no infinite or NaN times; failing to encode one must not erase the session already stored.
+    func storeRealtimeSession(_ session: RealtimeHistorySession) throws {
+        realtimeSessionData = try recordJSONEncoder.encode(session)
+    }
+
     func decodedRealtimeSession() throws -> RealtimeHistorySession? {
         try realtimeSessionData.map { try recordJSONDecoder.decode(RealtimeHistorySession.self, from: $0) }
     }

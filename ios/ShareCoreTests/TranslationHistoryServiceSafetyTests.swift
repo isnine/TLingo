@@ -101,6 +101,34 @@ struct TranslationHistoryServiceSafetyTests {
         }
     }
 
+    @Test("An autosave keeps a title written since the previous autosave")
+    func autosaveKeepsTitleWrittenBetweenSaves() throws {
+        try withStore { open, _ in
+            let service = open()
+            let requestID = UUID()
+            try service.saveRealtimeSession(session(requestID, "First", "Uno", duration: 10))
+            try service.saveRealtimeSession(session(requestID, "First second", "Uno dos", duration: 20))
+            try service.updateRealtimeGeneratedTitle(requestID: requestID, title: "Counting")
+            try service.saveRealtimeSession(session(requestID, "First second third", "Uno dos tres", duration: 30))
+            let stored = try #require(service.fetchAll().first?.realtimeSession)
+            #expect(stored.generatedTitle == "Counting")
+            #expect(stored.sourceText == "First second third")
+        }
+    }
+
+    @Test("A session that cannot be encoded leaves the stored one alone")
+    func unencodableSessionKeepsStoredSession() throws {
+        try withStore { open, _ in
+            let service = open()
+            let requestID = UUID()
+            try service.saveRealtimeSession(session(requestID, "Kept", "Guardado", duration: 10))
+            #expect(throws: EncodingError.self) {
+                try service.saveRealtimeSession(session(requestID, "Broken", "Roto", duration: .infinity))
+            }
+            #expect(service.fetchAll().first?.realtimeSession?.sourceText == "Kept")
+        }
+    }
+
     @Test("Updating speaker names preserves the latest session")
     func speakerNameUpdatePreservesSession() throws {
         try withStore { open, _ in

@@ -86,7 +86,8 @@ extension RealtimeSessionStore {
                 return "=\(line.id)"
             }
             let pending = old.isPending == line.isPending ? "" : " pending:\(old.isPending)->\(line.isPending)"
-            return "~\(line.id)\(flag)\(pending) \(RealtimeLog.text(old.text, limit: 40))->\(RealtimeLog.text(line.text, limit: 40))"
+            let change = "\(RealtimeLog.text(old.text, limit: 40))->\(RealtimeLog.text(line.text, limit: 40))"
+            return "~\(line.id)\(flag)\(pending) \(change)"
         }
         let newIDs = Set(newLines.map(\.id))
         let removed = oldLines.dropFirst(firstChanged).filter { !newIDs.contains($0.id) }.map { "-\($0.id)" }
@@ -173,9 +174,8 @@ extension RealtimeSessionStore {
         if displayLines.count < captionLines.count, !sourceText.isEmpty {
             let currentIDs = Set(displayLines.map(\.id))
             let removed = captionLines.filter { !currentIDs.contains($0.id) }.prefix(4)
-            problems.append(
-                "lines=\(captionLines.count)->\(displayLines.count) removed=\(removed.map { "\($0.id):\(RealtimeLog.text($0.text, limit: 24))" })"
-            )
+                .map { "\($0.id):\(RealtimeLog.text($0.text, limit: 24))" }
+            problems.append("lines=\(captionLines.count)->\(displayLines.count) removed=\(removed)")
         }
 
         guard !problems.isEmpty else {

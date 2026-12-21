@@ -129,7 +129,7 @@ final class ResultFontLibrary: ObservableObject {
     func downloadFont(from remote: URL) async throws -> ImportedResultFont {
         let (temporary, response) = try await URLSession.shared.download(from: remote)
         defer { try? FileManager.default.removeItem(at: temporary) }
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+        guard try response.asHTTP().isSuccess else {
             throw FontImportError.downloadFailed
         }
         // The download lands with a .tmp name; importFont validates by extension.

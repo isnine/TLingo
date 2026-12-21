@@ -3,7 +3,7 @@ import Observation
 import os
 import WatchConnectivity
 
-private let logger = Logger(subsystem: "com.zanderwang.AITranslator.watchkitapp", category: "Realtime")
+private nonisolated let logger = Logger(subsystem: "com.zanderwang.AITranslator.watchkitapp", category: "Realtime")
 
 @MainActor
 @Observable
@@ -32,6 +32,7 @@ final class WatchRealtimeSession: NSObject {
     @ObservationIgnored private var isAccepted = false
     @ObservationIgnored private var nextSequence = 0
     @ObservationIgnored private var outbox: [Chunk] = []
+    @ObservationIgnored private var droppedChunks = 0
     @ObservationIgnored private var inFlight = 0
     @ObservationIgnored private var lastRevision = 0
     /// Bumped by every user command, so replies to earlier requests cannot undo it.
@@ -78,6 +79,7 @@ final class WatchRealtimeSession: NSObject {
         lastRevision = 0
         nextSequence = 0
         outbox = []
+        droppedChunks = 0
         inFlight = 0
         pairs = []
         pendingSource = ""
@@ -131,6 +133,7 @@ final class WatchRealtimeSession: NSObject {
                 }
                 try? await Task.sleep(for: .seconds(1))
             }
+            logger.error("stop never reached the iPhone")
         }
     }
 
@@ -203,6 +206,8 @@ final class WatchRealtimeSession: NSObject {
             return true
         } catch {
             logger.error("recorder failed: \(error.localizedDescription, privacy: .public)")
+            // The microphone tap and the audio session may already be active.
+            recorder.stop()
             if isAccepted {
                 errorMessage = error.localizedDescription
             } else {
@@ -217,6 +222,10 @@ final class WatchRealtimeSession: NSObject {
         nextSequence += 1
         if outbox.count > Self.maximumBufferedChunks {
             outbox.removeFirst()
+            droppedChunks += 1
+            if droppedChunks == 1 || droppedChunks.isMultiple(of: Self.maximumBufferedChunks) {
+                logger.error("iPhone unreachable, dropped \(self.droppedChunks, privacy: .public) audio chunks")
+            }
         }
         pump()
     }
@@ -381,14 +390,20 @@ extension WatchRealtimeSession: WCSessionDelegate {
     nonisolated func session(
         _: WCSession,
         activationDidCompleteWith _: WCSessionActivationState,
-        error _: Error?
+        error: Error?
     ) {
+        if let error {
+            logger.error("activation failed: \(error.localizedDescription, privacy: .public)")
+        }
         Task { @MainActor in await refresh() }
     }
 
     /// Captions the iPhone pushes as soon as they change.
     nonisolated func session(_: WCSession, didReceiveMessageData messageData: Data) {
-        guard let reply = try? WatchRealtimeReply(data: messageData) else { return }
+        guard let reply = try? WatchRealtimeReply(data: messageData) else {
+            logger.error("unreadable push from iPhone, \(messageData.count, privacy: .public) bytes")
+            return
+        }
         Task { @MainActor in
             guard isAccepted, reply.sessionID != nil, reply.sessionID == sessionID else { return }
             apply(reply, keepsPhase: true)

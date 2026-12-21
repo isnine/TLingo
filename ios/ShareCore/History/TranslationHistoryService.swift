@@ -48,6 +48,9 @@ public final class TranslationHistoryService {
     private let modelContainer: ModelContainer?
     private let persistentContext: ModelContext?
     public var activeRealtimeRequestID: UUID?
+    /// The realtime session saved last, next to its encoded form. Captions autosave every few seconds and merge
+    /// into the stored session; this spares decoding the whole transcript each time.
+    private var lastSavedRealtimeSession: (data: Data, session: RealtimeHistorySession)?
 
     private convenience init() {
         self.init(
@@ -197,14 +200,15 @@ public final class TranslationHistoryService {
         )
 
         if let existing = try Self.record(requestID: session.requestID, in: persistentContext) {
-            let session = try Self.mergingRealtimeAutosave(session, into: existing.decodedRealtimeSession())
+            let session = try Self.mergingRealtimeAutosave(session, into: storedRealtimeSession(of: existing))
+            try existing.storeRealtimeSession(session)
             existing.sourceText = session.sourceText
             existing.actionName = TranslationRecord.realtimeActionName
             existing.targetLanguage = session.targetLanguage
             existing.timestamp = session.startedAt
             existing.isConversation = false
             existing.modelResults = [newResult]
-            existing.realtimeSession = session
+            lastSavedRealtimeSession = existing.realtimeSessionData.map { ($0, session) }
         } else {
             let record = TranslationRecord(
                 requestID: session.requestID,
@@ -214,13 +218,20 @@ public final class TranslationHistoryService {
                 timestamp: session.startedAt,
                 modelResults: [newResult]
             )
-            record.realtimeSession = session
+            try record.storeRealtimeSession(session)
             persistentContext.insert(record)
         }
 
         try Self.commit(persistentContext)
         logger.debug("Saved realtime session for request \(session.requestID.uuidString.prefix(8), privacy: .public)")
         NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
+    }
+
+    private func storedRealtimeSession(of record: TranslationRecord) throws -> RealtimeHistorySession? {
+        if let last = lastSavedRealtimeSession, last.data == record.realtimeSessionData {
+            return last.session
+        }
+        return try record.decodedRealtimeSession()
     }
 
     public func updateRealtimeGeneratedTitle(requestID: UUID, title: String) throws {
@@ -240,7 +251,7 @@ public final class TranslationHistoryService {
             throw TranslationHistoryPersistenceError.recordNotFound
         }
         update(&session)
-        record.realtimeSession = session
+        try record.storeRealtimeSession(session)
         try Self.commit(persistentContext)
         NotificationCenter.default.post(name: .translationRecordSaved, object: nil)
         return session

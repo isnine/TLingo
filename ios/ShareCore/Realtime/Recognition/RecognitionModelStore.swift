@@ -845,8 +845,8 @@ private final class RecognitionModelDownloader: NSObject, URLSessionDownloadDele
         lock.unlock()
 
         do {
-            if let response = downloadTask.response as? HTTPURLResponse, !(200 ... 299).contains(response.statusCode) {
-                throw URLError(.badServerResponse)
+            if let response = downloadTask.response as? HTTPURLResponse, !response.isSuccess {
+                throw HTTPStatusError(statusCode: response.statusCode, body: Data())
             }
             let parent = current.destination.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)

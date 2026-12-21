@@ -328,7 +328,8 @@ extension RealtimeSessionStore {
                 "align",
                 """
                 translation shrank len=\(previousDisplayedTranslationLength)->\(displayedTranslationLength) \
-                pairs=\(previousPairCount)->\(sentencePairs.count) segs=\(previousSegments.count)->\(translationState.sourceSegments.count)
+                pairs=\(previousPairCount)->\(sentencePairs.count) \
+                segs=\(previousSegments.count)->\(translationState.sourceSegments.count)
                 """
             )
         }

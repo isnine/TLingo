@@ -4,12 +4,15 @@ import os
 
 private let logger = os.Logger(category: "NetworkRequestLogger")
 
+/// Keeps the most recent requests of the app and its extension for the debug screens and the feedback log.
 @MainActor
 public final class NetworkRequestLogger: ObservableObject {
     public static let shared = NetworkRequestLogger()
     @Published public private(set) var records: [NetworkRequestRecord] = []
 
-    private static let maxRecords = 500
+    private nonisolated static let maxRecords = 500
+    /// Serial, so clearing and reloading can wait for writes that are still queued.
+    private nonisolated static let fileQueue = DispatchQueue(label: "com.tlingo.network-request-log", qos: .utility)
     private let directory: URL?
 
     private convenience init() {
@@ -20,7 +23,7 @@ public final class NetworkRequestLogger: ObservableObject {
         self.directory = directory
     }
 
-    private static var defaultDirectory: URL? {
+    private nonisolated static var defaultDirectory: URL? {
         #if os(iOS)
             if let group = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: AppPreferences.appGroupSuiteName
@@ -32,25 +35,38 @@ public final class NetworkRequestLogger: ObservableObject {
             .appendingPathComponent("NetworkDebug", isDirectory: true)
     }
 
+    /// Requests finish at the busiest moment of a translation, so everything but publishing stays off the main thread.
     public nonisolated static func addRecord(_ record: NetworkRequestRecord) {
-        Task { @MainActor in shared.store(record) }
+        fileQueue.async {
+            let sanitized = record.sanitizedForDebug()
+            persist(sanitized, in: defaultDirectory)
+            Task { @MainActor in shared.insert(sanitized) }
+        }
     }
 
     func store(_ record: NetworkRequestRecord) {
         let sanitized = record.sanitizedForDebug()
-        records.removeAll { $0.id == sanitized.id }
-        records.append(sanitized)
-        records.sort { $0.timestamp > $1.timestamp }
-        records = Array(records.prefix(Self.maxRecords))
+        insert(sanitized)
+        Self.persist(sanitized, in: directory)
+    }
+
+    private func insert(_ record: NetworkRequestRecord) {
+        var updated = records.filter { $0.id != record.id }
+        updated.append(record)
+        updated.sort { $0.timestamp > $1.timestamp }
+        records = Array(updated.prefix(Self.maxRecords))
+    }
+
+    private nonisolated static func persist(_ record: NetworkRequestRecord, in directory: URL?) {
         guard let directory else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .millisecondsSince1970
             // Independent atomic files prevent the app and extension from overwriting each other.
-            let name = String(format: "%020.3f", sanitized.timestamp.timeIntervalSince1970) + "-\(sanitized.id).json"
-            try encoder.encode(sanitized).write(to: directory.appendingPathComponent(name), options: .atomic)
-            for file in try recordFiles().dropFirst(Self.maxRecords) {
+            let name = String(format: "%020.3f", record.timestamp.timeIntervalSince1970) + "-\(record.id).json"
+            try encoder.encode(record).write(to: directory.appendingPathComponent(name), options: .atomic)
+            for file in try recordFiles(in: directory).dropFirst(maxRecords) {
                 try? FileManager.default.removeItem(at: file)
             }
             // The readable log is regenerated on export; rebuilding it here re-decoded every record per request.
@@ -60,11 +76,12 @@ public final class NetworkRequestLogger: ObservableObject {
     }
 
     public func reloadFromFile() {
-        guard directory != nil else { return }
+        guard let directory else { return }
+        Self.fileQueue.sync {}
         do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .millisecondsSince1970
-            records = try recordFiles().prefix(Self.maxRecords).compactMap { file in
+            records = try Self.recordFiles(in: directory).prefix(Self.maxRecords).compactMap { file in
                 guard let data = try? Data(contentsOf: file),
                       let record = try? decoder.decode(NetworkRequestRecord.self, from: data) else { return nil }
                 return record.sanitizedForDebug()
@@ -88,18 +105,21 @@ public final class NetworkRequestLogger: ObservableObject {
 
     public func clearAll() {
         records.removeAll()
-        for file in (try? recordFiles()) ?? [] {
-            try? FileManager.default.removeItem(at: file)
-        }
+        Self.fileQueue.sync {}
         do {
+            if let directory {
+                for file in try Self.recordFiles(in: directory) {
+                    try? FileManager.default.removeItem(at: file)
+                }
+            }
             try writeLocalLog()
         } catch {
             logger.error("Failed to clear local log: \(error, privacy: .public)")
         }
     }
 
-    private func recordFiles() throws -> [URL] {
-        guard let directory, FileManager.default.fileExists(atPath: directory.path) else { return [] }
+    private nonisolated static func recordFiles(in directory: URL) throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }

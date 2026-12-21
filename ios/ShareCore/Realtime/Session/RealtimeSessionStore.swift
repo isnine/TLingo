@@ -568,9 +568,15 @@ public final class RealtimeSessionStore: ObservableObject {
         audioHistoryRecorder.finish()
         secondaryAudioHistoryRecorder.finish()
         statusText = String(localized: "Saving realtime history")
-        saveRealtimeHistoryIfPossible(generateTitle: true)
+        if let error = saveRealtimeHistoryIfPossible(generateTitle: true) {
+            startFailureAlert = RealtimeStartFailureAlert(
+                title: String(localized: "Could not save to History"),
+                message: Self.describe(error)
+            )
+        } else {
+            publishSavedHistoryNoticeIfNeeded()
+        }
         TranslationHistoryService.shared.activeRealtimeRequestID = nil
-        publishSavedHistoryNoticeIfNeeded()
         isRunning = false
         isPaused = false
         audioLevel = nil

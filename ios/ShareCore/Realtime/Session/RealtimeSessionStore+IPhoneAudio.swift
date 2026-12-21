@@ -286,9 +286,10 @@
                 if let buffer = reader.readAvailable() {
                     deliver(buffer)
                 }
+                let totalSeconds = Double(reader.totalSampleCount) / RealtimeAudioRelay.sampleRate
                 RealtimeLog.log(
                     "relay",
-                    "host reader stopped chunks=\(bufferCount) totalSeconds=\(String(format: "%.1f", Double(reader.totalSampleCount) / RealtimeAudioRelay.sampleRate))"
+                    "host reader stopped chunks=\(bufferCount) totalSeconds=\(String(format: "%.1f", totalSeconds))"
                 )
             }
         }

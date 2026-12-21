@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import os
 import SwiftUI
 
 #if canImport(AppKit)
@@ -21,6 +22,8 @@ import SwiftUI
 #if canImport(UIKit)
     import UIKit
 #endif
+
+private let feedbackLogger = os.Logger(category: "Feedback")
 
 public struct FeedbackMailDraft: Identifiable {
     public let id = UUID()
@@ -131,6 +134,7 @@ enum FeedbackLogExporter {
             try FileManager.default.copyItem(at: localFile, to: fileURL)
             return fileURL
         } catch {
+            feedbackLogger.error("Feedback log attachment failed: \(error, privacy: .public)")
             return nil
         }
     }
