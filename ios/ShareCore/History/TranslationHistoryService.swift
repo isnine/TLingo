@@ -364,22 +364,19 @@ public final class TranslationHistoryService {
     // MARK: - Fetch
 
     public func fetchRecord(id: UUID) -> TranslationRecord? {
-        guard let persistentContext else { return nil }
-        return try? Self.record(id: id, in: persistentContext)
+        fetch { try [Self.record(id: id, in: $0)].compactMap(\.self) }.first
     }
 
     public func fetchAll() -> [TranslationRecord] {
-        guard let persistentContext else { return [] }
         var descriptor = FetchDescriptor<TranslationRecord>(
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = 500
-        return (try? persistentContext.fetch(descriptor)) ?? []
+        return fetch { try $0.fetch(descriptor) }
     }
 
     /// Newest text translations (no realtime or conversation records), one page at a time.
     public func fetchTextRecords(offset: Int, limit: Int) -> [TranslationRecord] {
-        guard let persistentContext else { return [] }
         let realtimeActionName = TranslationRecord.realtimeActionName
         var descriptor = FetchDescriptor<TranslationRecord>(
             predicate: #Predicate {
@@ -389,17 +386,27 @@ public final class TranslationHistoryService {
         )
         descriptor.fetchOffset = offset
         descriptor.fetchLimit = limit
-        return (try? persistentContext.fetch(descriptor)) ?? []
+        return fetch { try $0.fetch(descriptor) }
     }
 
     public func fetchSince(_ date: Date) -> [TranslationRecord] {
-        guard let persistentContext else { return [] }
         var descriptor = FetchDescriptor<TranslationRecord>(
             predicate: #Predicate { $0.timestamp >= date },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = 500
-        return (try? persistentContext.fetch(descriptor)) ?? []
+        return fetch { try $0.fetch(descriptor) }
+    }
+
+    /// An unreadable store looks like an empty history, so say in the log which of the two it is.
+    private func fetch(_ query: (ModelContext) throws -> [TranslationRecord]) -> [TranslationRecord] {
+        guard let persistentContext else { return [] }
+        do {
+            return try query(persistentContext)
+        } catch {
+            logger.error("Fetch failed: \(error.localizedDescription, privacy: .public)")
+            return []
+        }
     }
 
     // MARK: - Delete

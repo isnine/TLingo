@@ -26,6 +26,7 @@
         private var converter: RealtimePCMBufferConverter?
         private var tapFormat: AVAudioFormat?
         private var audioSampleCount = 0
+        private var conversionFailures = RealtimeFailureCounter()
         private let sampleQueue = DispatchQueue(label: "TLingo.RealtimeSystemAudioCapture.sampleQueue")
         private let controlQueue = DispatchQueue(label: "TLingo.RealtimeSystemAudioCapture.controlQueue")
 
@@ -124,6 +125,7 @@
             aliveListener = listener
 
             audioSampleCount = 0
+            conversionFailures = RealtimeFailureCounter()
             try Self.check(AudioDeviceStart(aggregateDeviceID, ioProcID))
         }
 
@@ -131,11 +133,17 @@
             guard let tapFormat,
                   let converter,
                   let sourceBuffer = AVAudioPCMBuffer(pcmFormat: tapFormat, bufferListNoCopy: inputData),
-                  sourceBuffer.frameLength > 0,
-                  let converted = converter.pcmBuffer(from: sourceBuffer),
+                  sourceBuffer.frameLength > 0
+            else {
+                return
+            }
+            guard let converted = converter.pcmBuffer(from: sourceBuffer),
                   // The source wraps Core Audio's IO memory, so it must not outlive this callback.
                   let convertedBuffer = converted === sourceBuffer ? Self.copy(sourceBuffer) : converted
             else {
+                if conversionFailures.recordFailure() {
+                    RealtimeLog.warn("audio", "Mac audio conversion failed count=\(conversionFailures.count) input=\(tapFormat)")
+                }
                 return
             }
 

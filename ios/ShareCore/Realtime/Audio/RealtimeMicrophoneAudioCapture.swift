@@ -39,7 +39,7 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
             let floatConverter: RealtimePCMBufferConverter
             let targetFormat: AVAudioFormat
             let conditioner: RealtimeMicrophoneSignalConditioner
-            var conversionFailureCount = 0
+            var conversionFailures = RealtimeFailureCounter()
             var audioSampleCount = 0
 
             init?(targetFormat: AVAudioFormat) {
@@ -432,11 +432,10 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                   let floatSamples = floatBuffer.floatChannelData?[0]
             else {
                 // Dropped audio never reaches the recognizer, so speech silently goes missing.
-                state.conversionFailureCount += 1
-                if state.conversionFailureCount == 1 || state.conversionFailureCount % 50 == 0 {
+                if state.conversionFailures.recordFailure() {
                     RealtimeLog.warn(
                         "audio",
-                        "buffer conversion failed count=\(state.conversionFailureCount) input=\(buffer.format.description)"
+                        "buffer conversion failed count=\(state.conversionFailures.count) input=\(buffer.format.description)"
                     )
                 }
                 return
@@ -448,11 +447,10 @@ final class RealtimeMicrophoneAudioCapture: NSObject, @unchecked Sendable {
                 floatBuffer,
                 targetFormat: state.targetFormat
             ) else {
-                state.conversionFailureCount += 1
-                if state.conversionFailureCount == 1 || state.conversionFailureCount % 50 == 0 {
+                if state.conversionFailures.recordFailure() {
                     RealtimeLog.warn(
                         "audio",
-                        "buffer quantization failed count=\(state.conversionFailureCount) input=\(buffer.format.description)"
+                        "buffer quantization failed count=\(state.conversionFailures.count) input=\(buffer.format.description)"
                     )
                 }
                 return

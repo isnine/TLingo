@@ -62,6 +62,7 @@
         private var segmentSampleCount = 0
         private var totalSampleCount = 0
         private var droppedBufferCount = 0
+        private var writeFailures = RealtimeFailureCounter()
         private var lastStatsAt = Date()
         private var isClosed = false
 
@@ -112,8 +113,8 @@
                     try handle.write(contentsOf: Data(bytes: channel + offset, count: count * MemoryLayout<Float>.size))
                 } catch {
                     droppedBufferCount += 1
-                    if droppedBufferCount == 1 || droppedBufferCount.isMultiple(of: 50) {
-                        RealtimeAudioRelay.warn("write failed dropped=\(droppedBufferCount) error=\(error.logSummary)")
+                    if writeFailures.recordFailure() {
+                        RealtimeAudioRelay.warn("write failed count=\(writeFailures.count) error=\(error.logSummary)")
                     }
                     return level
                 }

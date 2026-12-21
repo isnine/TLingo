@@ -27,7 +27,7 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
     private var currentSegmentFrames: AVAudioFramePosition = 0
     private var currentConverter: AVAudioConverter?
     private var currentConverterInputFormat: AVAudioFormat?
-    private var failedWriteCount = 0
+    private var writeFailures = RealtimeFailureCounter()
     private var isActive = false
     private var isPaused = false
 
@@ -149,10 +149,8 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
                 return true
             }
         } catch {
-            failedWriteCount += 1
-            // One buffer arrives every few milliseconds; a full disk would flood the log.
-            if failedWriteCount == 1 || failedWriteCount.isMultiple(of: 500) {
-                RealtimeLog.warn("audio", "history write failed count=\(failedWriteCount) error=\(error.logSummary)")
+            if writeFailures.recordFailure() {
+                RealtimeLog.warn("audio", "history write failed count=\(writeFailures.count) error=\(error.logSummary)")
             }
         }
         return false
@@ -274,7 +272,7 @@ final class RealtimeAudioHistoryRecorder: @unchecked Sendable {
         currentSegmentIndex = 0
         currentSegmentOffset = 0
         currentSegmentFrames = 0
-        failedWriteCount = 0
+        writeFailures = RealtimeFailureCounter()
         isActive = false
         isPaused = false
     }

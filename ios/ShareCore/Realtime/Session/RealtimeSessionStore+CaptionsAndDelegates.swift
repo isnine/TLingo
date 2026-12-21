@@ -129,23 +129,25 @@ extension RealtimeSessionStore {
         #else
             let displayLines = visibleLines
         #endif
-        if captionLines != displayLines {
-            #if DEBUG
-                // Re-segments the whole transcript; too costly for every release partial.
-                logCaptionDiagnostics(event: event, allLines: allLines, displayLines: displayLines)
-            #endif
+        guard captionLines != displayLines else { return }
+        captionRevision += 1
+        #if DEBUG
+            // Each of these walks the whole transcript; too costly for every release partial.
+            logCaptionDiagnostics(event: event, allLines: allLines, displayLines: displayLines)
             logCaptionLayoutChange(event: event, from: captionLines, to: displayLines)
             logCaptionRevision(event: event, from: captionLines, to: displayLines)
-        }
-        assignIfChanged(&captionLines, displayLines)
+        #endif
+        captionLines = displayLines
     }
 
     /// Starts one traced input (ASR result or translation reply); every caption revision it
     /// produces logs `cause=<kind>#<n>`, so a jump can be followed from input to layout.
-    func beginCaptionTrace(_ kind: String, _ detail: String) {
-        captionTraceSequence += 1
-        captionUpdateCause = "\(kind)#\(captionTraceSequence)"
-        RealtimeLog.log("trace", "\(captionUpdateCause) \(detail) rev=\(captionRevision)")
+    func beginCaptionTrace(_ kind: String, _ detail: @autoclosure () -> String) {
+        #if DEBUG
+            captionTraceSequence += 1
+            captionUpdateCause = "\(kind)#\(captionTraceSequence)"
+            RealtimeLog.trace("trace", "\(captionUpdateCause) \(detail()) rev=\(captionRevision)")
+        #endif
     }
 
     /// Logs every published caption change with the lines that changed, unfiltered.
@@ -154,7 +156,6 @@ extension RealtimeSessionStore {
         from oldLines: [RealtimeCaptionLine],
         to newLines: [RealtimeCaptionLine]
     ) {
-        captionRevision += 1
         let now = ContinuousClock.now
         let gap = lastCaptionRevisionTime.map { "\(Int(($0.duration(to: now) / .milliseconds(1)).rounded()))ms" } ?? "-"
         lastCaptionRevisionTime = now
@@ -175,7 +176,7 @@ extension RealtimeSessionStore {
         }
         let newIDs = Set(newLines.map(\.id))
         let removed = oldLines.dropFirst(firstChanged).filter { !newIDs.contains($0.id) }.map { "-\($0.id)" }
-        RealtimeLog.log(
+        RealtimeLog.trace(
             "ui",
             """
             rev=\(captionRevision) cause=\(captionUpdateCause) event=\(event) gap=\(gap) \
@@ -206,7 +207,7 @@ extension RealtimeSessionStore {
         let oldChars = oldLines.reduce(0) { $0 + $1.text.count }
         let newChars = newLines.reduce(0) { $0 + $1.text.count }
         let layout = newLines.map { "\($0.id)\($0.isPending ? "*" : ""):\($0.text.count)" }
-        RealtimeLog.log(
+        RealtimeLog.trace(
             "layout",
             """
             event=\(event) lines=\(oldLines.count)->\(newLines.count) chars=\(oldChars)->\(newChars) \

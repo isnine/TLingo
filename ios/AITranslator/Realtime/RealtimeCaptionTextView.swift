@@ -1,5 +1,4 @@
 #if os(iOS)
-    import os
     import ShareCore
     import SwiftUI
     import UIKit
@@ -250,7 +249,6 @@
 
         @MainActor
         final class CaptionTextView: UITextView, UITextViewDelegate {
-            private static let logger = os.Logger(category: "Realtime")
             /// Distance from the bottom that still counts as "following" after the user scrolls.
             private static let followThreshold: CGFloat = 32
             /// Largest blank space kept under the last line when captions shrink, about one translation line plus a source line.
@@ -360,8 +358,12 @@
                     applyLayout(reason: "bounds")
                 } else if isFollowingBottom, !isTracking, !isDecelerating, bounds.height > 0, contentOffset.y != maxOffsetY {
                     // UITextView's own pass can clamp the offset against its lagging contentSize.
-                    Self.logger.notice(
-                        "[RT][view] rev=\(self.revision, privacy: .public) repin offset=\(Int(self.contentOffset.y), privacy: .public)->\(Int(self.maxOffsetY), privacy: .public) contentSize=\(Int(self.contentSize.height), privacy: .public)"
+                    RealtimeLog.trace(
+                        "view",
+                        """
+                        rev=\(revision) repin offset=\(Int(contentOffset.y))->\(Int(maxOffsetY)) \
+                        contentSize=\(Int(contentSize.height))
+                        """
                     )
                     contentOffset = CGPoint(x: 0, y: maxOffsetY)
                 }
@@ -567,8 +569,9 @@
                 let following = distanceFromBottom <= Self.followThreshold
                 guard following != isFollowingBottom else { return }
                 isFollowingBottom = following
-                Self.logger.notice(
-                    "[RT][scroll] following=\(following, privacy: .public) trigger=\(trigger, privacy: .public) fromBottom=\(Int(self.distanceFromBottom), privacy: .public)"
+                RealtimeLog.trace(
+                    "scroll",
+                    "following=\(following) trigger=\(trigger) fromBottom=\(Int(distanceFromBottom))"
                 )
             }
 
@@ -576,31 +579,34 @@
             /// (negative = up, positive = the downward jump a shrink causes); `slack` is blank space
             /// kept under the last line to absorb shrinks.
             private func logLayout(reason: String, before: LayoutSnapshot) {
-                let heightDelta = laidOutContentHeight - before.height
-                let offsetDelta = contentOffset.y - before.offset
-                // Text above the edit keeps its content y, so its screen y moves by -(offset change).
-                let shift = -offsetDelta
-                let tailHeight = lineRanges.last.map {
-                    layoutManager.boundingRect(
-                        forGlyphRange: layoutManager.glyphRange(forCharacterRange: $0, actualCharacterRange: nil),
-                        in: textContainer
-                    ).height
-                } ?? 0
-                Self.logger.notice(
-                    """
-                    [RT][view] rev=\(self.revision, privacy: .public) reason=\(reason, privacy: .public) \
-                    replaced=\(self.lastReplaced, privacy: .public) \
-                    height=\(Int(before.height), privacy: .public)->\(Int(self.laidOutContentHeight), privacy: .public)(\(Int(heightDelta), privacy: .public)) \
-                    offset=\(Int(before.offset), privacy: .public)->\(Int(self.contentOffset.y), privacy: .public)(\(Int(offsetDelta), privacy: .public)) \
-                    insetTop=\(Int(self.contentInset.top), privacy: .public) \
-                    slack=\(Int(before.slack), privacy: .public)->\(Int(self.bottomSlack), privacy: .public) \
-                    shift=\(Int(shift), privacy: .public) tailH=\(Int(tailHeight), privacy: .public) \
-                    viewport=\(Int(self.bounds.height), privacy: .public) dock=\(Int(self.bottomAccessoryHeight), privacy: .public) \
-                    safeArea=\(Int(self.safeAreaInsets.top), privacy: .public)/\(Int(self.safeAreaInsets.bottom), privacy: .public) \
-                    following=\(self.isFollowingBottom, privacy: .public) tracking=\(self.isTracking || self.isDecelerating, privacy: .public) \
-                    lines=\(self.renderedLines.count, privacy: .public)
-                    """
-                )
+                #if DEBUG
+                    let heightDelta = laidOutContentHeight - before.height
+                    let offsetDelta = contentOffset.y - before.offset
+                    // Text above the edit keeps its content y, so its screen y moves by -(offset change).
+                    let shift = -offsetDelta
+                    let tailHeight = lineRanges.last.map {
+                        layoutManager.boundingRect(
+                            forGlyphRange: layoutManager.glyphRange(forCharacterRange: $0, actualCharacterRange: nil),
+                            in: textContainer
+                        ).height
+                    } ?? 0
+                    RealtimeLog.trace(
+                        "view",
+                        """
+                        rev=\(revision) reason=\(reason) \
+                        replaced=\(lastReplaced) \
+                        height=\(Int(before.height))->\(Int(laidOutContentHeight))(\(Int(heightDelta))) \
+                        offset=\(Int(before.offset))->\(Int(contentOffset.y))(\(Int(offsetDelta))) \
+                        insetTop=\(Int(contentInset.top)) \
+                        slack=\(Int(before.slack))->\(Int(bottomSlack)) \
+                        shift=\(Int(shift)) tailH=\(Int(tailHeight)) \
+                        viewport=\(Int(bounds.height)) dock=\(Int(bottomAccessoryHeight)) \
+                        safeArea=\(Int(safeAreaInsets.top))/\(Int(safeAreaInsets.bottom)) \
+                        following=\(isFollowingBottom) tracking=\(isTracking || isDecelerating) \
+                        lines=\(renderedLines.count)
+                        """
+                    )
+                #endif
                 lastReplaced = "-"
             }
         }
