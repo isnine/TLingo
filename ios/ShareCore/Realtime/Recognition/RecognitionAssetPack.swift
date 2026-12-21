@@ -3,7 +3,7 @@ import Foundation
 import System
 
 /// A recognition model hosted by Apple as a Background Assets asset pack.
-/// `scripts/build_asset_packs.sh` packages the same IDs and directory layout.
+/// `scripts/build_asset_packs.py` packages the same IDs and directory layout.
 public struct RecognitionAssetPack: Sendable, Equatable {
     public let id: String
     /// Relative directory inside the shared asset-pack namespace that holds the model files.

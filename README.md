@@ -11,7 +11,7 @@ TLingo is a SwiftUI translation app for iOS and macOS. It supports system transl
 ## Requirements
 
 - iOS 26.0 or macOS 26.0
-- Xcode 26
+- Xcode 27 (what CI builds with)
 
 ## Build
 
@@ -34,19 +34,28 @@ Main schemes:
 ## Repository
 
 ```text
-ios/          Apple app, shared framework, and extensions
-ci_scripts/   Xcode Cloud automation
-scripts/      Release notes and repository verification tooling
-docs/         Legal policies (PrivacyPolicy.md, TermsOfUse.md)
+ios/                Apple app, shared framework, extensions, watch app, and tests
+scripts/            Checks, release notes, and asset pack tooling
+ci_scripts/         Xcode Cloud automation
+docs/               Legal policies (PrivacyPolicy.md, TermsOfUse.md)
+design-system/      Design tokens and components
+design-reference/   Onboarding mockups
 ```
+
+[`AGENTS.md`](AGENTS.md) explains the targets, where each feature lives, and the rules for changing them.
 
 The cloud Worker and Web frontend are maintained separately and are not part of this repository.
 
 ## Verification
 
 ```bash
-python3 scripts/verify_repo.py
+scripts/check.sh repo        # repository rules, also on Linux
+scripts/check.sh lint        # SwiftFormat and SwiftLint on changed files
+scripts/check.sh test        # unit tests on macOS
+scripts/check.sh build-ios   # the app with its watch app and extensions
 ```
+
+GitHub Actions runs the same commands.
 
 ## License
 

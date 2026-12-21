@@ -8,6 +8,6 @@
 
 ## Checklist
 
-- [ ] Scoped SwiftFormat and SwiftLint checks run for touched Swift files
-- [ ] Relevant build and tests from `docs/verification.md` run
-- [ ] Documentation updated (if needed)
+- [ ] `scripts/check.sh repo` and `scripts/check.sh lint` pass
+- [ ] `scripts/check.sh test` and `scripts/check.sh build-ios` pass, here or in GitHub Actions
+- [ ] `AGENTS.md` still matches the code
