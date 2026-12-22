@@ -688,6 +688,11 @@ public final class RealtimeSessionStore: ObservableObject {
     }
 
     #if os(iOS)
+        /// True from Start until captions run. iPhone Audio is excluded: its broadcast picker only opens in the foreground.
+        public var isPreparingCapture: Bool {
+            isStarting && !isRunning && inputSource != .iphoneAudio
+        }
+
         /// True while the upload extension is broadcasting for this session. A stop the extension
         /// initiates always shows a ReplayKit alert, so the UI ends a live broadcast through the
         /// system picker instead.

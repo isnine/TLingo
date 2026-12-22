@@ -30,6 +30,7 @@
         private var pictureInPictureController: AVPictureInPictureController?
         private var cancellables: Set<AnyCancellable> = []
         private let isPlaybackPaused = Atomic<Bool>(true)
+        private var allowsAutomaticStart = false
         private let backgroundKeepAlive = BackgroundAudioKeepAlive()
         private var pixelBufferPool: CVPixelBufferPool?
         private var pixelBufferPoolSize: (width: Int, height: Int) = (0, 0)
@@ -53,8 +54,10 @@
             controller.requiresLinearPlayback = true
             pictureInPictureController = controller
 
-            displayView.onAttachedToWindow = { [weak self] in
+            displayView.onWindowChange = { [weak self] in
                 guard let self else { return }
+                updateAutomaticStart()
+                guard displayView.window != nil else { return }
                 renderCurrent(force: true)
                 pictureInPictureController?.invalidatePlaybackState()
             }
@@ -75,20 +78,32 @@
                 }
                 .store(in: &cancellables)
 
+            store.$statusText
+                .combineLatest(store.$isStarting)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _, isStarting in
+                    guard isStarting else { return }
+                    self?.renderCurrent(force: false)
+                }
+                .store(in: &cancellables)
+
             displayView.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: SampleBufferDisplayView, _) in
                 self?.renderCurrent(force: false)
             }
 
             // Keep AVKit's playback state and automatic-start eligibility in sync on both pause and resume.
             store.$isRunning
+                .combineLatest(store.$isStarting)
                 .combineLatest(store.$isPaused, store.$inputSource, preferences.$realtimePictureInPictureEnabled)
-                .sink { [weak self] isRunning, isPaused, inputSource, isEnabled in
+                .sink { [weak self] activity, isPaused, inputSource, isEnabled in
                     guard let self else { return }
-                    isPlaybackPaused.store(isPaused || !isRunning, ordering: .relaxed)
+                    let (isRunning, isStarting) = activity
+                    let isLive = isRunning || (isStarting && inputSource != .iphoneAudio)
+                    isPlaybackPaused.store(isPaused || !isLive, ordering: .relaxed)
                     pictureInPictureController?.invalidatePlaybackState()
-                    let isAvailable = isEnabled && isRunning
-                    pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline =
-                        isAvailable && !isPaused
+                    let isAvailable = isEnabled && isLive
+                    allowsAutomaticStart = isAvailable && !isPaused
+                    updateAutomaticStart()
                     // Independent of the PiP setting: the host must keep polling (and recognizing relayed
                     // audio) for captions, History and the Live Activity.
                     backgroundKeepAlive.setActive(isRunning && inputSource == .iphoneAudio)
@@ -121,6 +136,13 @@
                 .store(in: &cancellables)
         }
 
+        /// AVKit reads the window scene when this turns on and not again, so turning it on before the
+        /// source view is attached leaves the system unable to match the app that enters the background.
+        private func updateAutomaticStart() {
+            pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline =
+                allowsAutomaticStart && displayView.window != nil
+        }
+
         private func stopPictureInPicture() {
             guard let pictureInPictureController, pictureInPictureController.isPictureInPictureActive else { return }
             pictureInPictureController.stopPictureInPicture()
@@ -138,7 +160,8 @@
         ) {
             guard displayView.window != nil else { return }
             let isPictureInPictureActive = pictureInPictureController?.isPictureInPictureActive == true
-            guard force || (isRunning && preferences.realtimePictureInPictureEnabled) || isPictureInPictureActive
+            let isLive = isRunning || store.isPreparingCapture
+            guard force || (isLive && preferences.realtimePictureInPictureEnabled) || isPictureInPictureActive
             else { return }
             let colorScheme: ColorScheme = displayView.traitCollection.userInterfaceStyle == .dark ? .dark : .light
             let palette = AppColors.palette(for: colorScheme)
@@ -188,7 +211,9 @@
                 bottomPadding: isCompact ? bottomPadding : bottomPadding + Self.statusBarHeight,
                 placeholder: visibleLines.isEmpty
                     ? Self.placeholderText(
-                        Self.emptyPlaceholderText(isRunning: isRunning, inputSource: inputSource),
+                        store.isPreparingCapture
+                            ? store.statusText
+                            : Self.emptyPlaceholderText(isRunning: isRunning, inputSource: inputSource),
                         style: style
                     )
                     : nil
@@ -289,6 +314,7 @@
             var waveformColor: UIColor
             var bottomPadding: CGFloat
             var isRecording = false
+            var isPreparing = false
             var latencyMilliseconds: Int?
             /// Newest first.
             var levels: [Double] = []
@@ -297,6 +323,7 @@
             func updated(from store: RealtimeSessionStore) -> Status {
                 var status = self
                 status.isRecording = store.isRunning && !store.isPaused
+                status.isPreparing = store.isPreparingCapture
                 status.latencyMilliseconds = store.resolvedCaptionDisplayMode == .sourceOnly
                     ? store.latency.recognitionMilliseconds
                     : store.latency.translationMilliseconds
@@ -438,9 +465,13 @@
                 context.fillEllipse(in: CGRect(x: padding, y: midY - diameter / 2, width: diameter, height: diameter))
                 textX += diameter + 6
             }
-            let text = status.isRecording
-                ? status.latencyMilliseconds.map { "\($0) ms" }
-                : String(localized: "Paused")
+            let text: String? = if status.isPreparing {
+                nil
+            } else if status.isRecording {
+                status.latencyMilliseconds.map { "\($0) ms" }
+            } else {
+                String(localized: "Paused")
+            }
             if let text {
                 let label = NSAttributedString(string: text, attributes: [
                     .font: UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium),
@@ -567,7 +598,9 @@
             MainActor.assumeIsolated {
                 statusTimer = nil
                 // Closing the PiP window from another app ends the session instead of recording invisibly.
-                guard UIApplication.shared.applicationState == .background, store.isRunning else { return }
+                guard UIApplication.shared.applicationState == .background,
+                      store.isRunning || store.isPreparingCapture
+                else { return }
                 Task { await store.stop() }
             }
         }
@@ -576,9 +609,10 @@
     extension RealtimePictureInPictureController: AVPictureInPictureSampleBufferPlaybackDelegate {
         nonisolated func pictureInPictureController(_: AVPictureInPictureController, setPlaying playing: Bool) {
             Task { @MainActor in
-                guard store.isRunning, store.isPaused == playing else { return }
-                store.togglePaused()
-                // iPhone Audio cannot pause; snap the PiP button back to the real state.
+                if store.isRunning, store.isPaused == playing {
+                    store.togglePaused()
+                }
+                // iPhone Audio and a session that is still starting cannot pause; snap the PiP button back to the real state.
                 pictureInPictureController?.invalidatePlaybackState()
             }
         }
@@ -607,7 +641,7 @@
     }
 
     final class SampleBufferDisplayView: UIView {
-        var onAttachedToWindow: (() -> Void)?
+        var onWindowChange: (() -> Void)?
 
         override class var layerClass: AnyClass {
             AVSampleBufferDisplayLayer.self
@@ -619,8 +653,7 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard window != nil else { return }
-            onAttachedToWindow?()
+            onWindowChange?()
         }
     }
 

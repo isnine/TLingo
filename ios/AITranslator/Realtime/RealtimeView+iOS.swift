@@ -84,8 +84,9 @@
         var body: some View {
             captionPane
                 .background {
-                    // PiP can only start from an attached layer, so keep it out of the window until recording starts.
-                    if preferences.realtimePictureInPictureEnabled, store.isRunning {
+                    // PiP can only start from an attached layer, and attaching it on Start loses the race
+                    // against someone who leaves the app right away.
+                    if preferences.realtimePictureInPictureEnabled {
                         RealtimePictureInPictureSourceView(controller: pictureInPicture)
                             .accessibilityHidden(true)
                     }
