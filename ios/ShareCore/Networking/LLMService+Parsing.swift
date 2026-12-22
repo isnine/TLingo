@@ -465,6 +465,13 @@ extension LLMService.JSONValue {
         return value
     }
 
+    var isContainer: Bool {
+        switch self {
+        case .object, .array: return true
+        default: return false
+        }
+    }
+
     var renderedString: String? {
         switch self {
         case let .string(value):

@@ -5,8 +5,16 @@ name: Build and test
 # One Mac does it all: a second one often waits five minutes in GitHub's queue, longer than it would save.
 on:
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "design-system/**", "design-reference/**"]
   push:
     branches: [main, "claude/**"]
+    paths-ignore: ["**.md", "docs/**", "design-system/**", "design-reference/**"]
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: Compile everything again instead of continuing from an earlier build
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -16,7 +24,7 @@ jobs:
   apple:
     # A pull request from an agent branch was already built by the push; its checks show on the pull request.
     if: >-
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
       !startsWith(github.head_ref, 'claude/')
     name: build
@@ -30,18 +38,19 @@ jobs:
         with:
           # The lint step compares with main; a shallow clone has no main to compare with.
           fetch-depth: 0
-      - name: Read the Xcode version
-        id: xcode
-        run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Name the build products after Xcode and the packages
+        id: products
+        run: echo "key=apps-$(xcodebuild -version | awk '/Build version/ {print $3}')-${{ hashFiles('ios/**/Package.resolved') }}" >> "$GITHUB_OUTPUT"
       - name: Start fetching the Metal toolchain that MLX needs
         run: nohup xcodebuild -downloadComponent MetalToolchain > "$RUNNER_TEMP/metal.log" 2>&1 &
       - name: Restore an earlier build
         id: cache
+        if: ${{ !inputs.clean }}
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
-          key: apps-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-${{ github.sha }}
-          restore-keys: apps-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-
+          key: ${{ steps.products.outputs.key }}-${{ github.run_id }}-${{ github.sha }}
+          restore-keys: ${{ steps.products.outputs.key }}-
       - name: Let Xcode recognize unchanged files
         run: |
           ci_scripts/generate-app-secrets.sh
@@ -89,7 +98,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
-          key: ${{ steps.cache.outputs.cache-primary-key }}
+          key: ${{ steps.products.outputs.key }}-${{ github.run_id }}-${{ github.sha }}
       - name: Upload the full logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
