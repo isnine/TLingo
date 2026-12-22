@@ -1127,11 +1127,13 @@
         }
 
         private var captionStyle: RealtimeCaptionTextView.Style {
-            RealtimeCaptionTextView.Style(
+            var style = RealtimeCaptionTextView.Style(
                 palette: colors,
                 appearance: preferences.realtimeCaptionAppearance,
                 mode: store.resolvedCaptionDisplayMode
             )
+            style.breaksSentences = usesGeminiLive
+            return style
         }
 
         private var sideBySideCaptionStyle: RealtimeCaptionTextView.Style {
@@ -1141,6 +1143,7 @@
                 mode: .bilingual
             )
             style.flowIntoColumns()
+            style.breaksSentences = usesGeminiLive
             return style
         }
 

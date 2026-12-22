@@ -26,6 +26,11 @@ struct RealtimeGeminiTranscribeContent: Decodable {
 final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<RealtimeGeminiTranscribeContent>,
     RealtimeRecognizer, @unchecked Sendable
 {
+    private struct TokenRequest: Encodable {
+        let sourceLanguageCode: String?
+        let customVocabulary: [String]?
+    }
+
     private struct TokenResponse: Decodable {
         let token: String
         let websocketURL: URL
@@ -35,16 +40,19 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
     private weak var delegate: RealtimeGeminiTranscribeRecognizerDelegate?
     private var finalTexts: [String] = []
     private var interimText = ""
+    /// Guarded by `lock`.
+    private var sourceLanguageCode: String?
 
     init(delegate: RealtimeGeminiTranscribeRecognizerDelegate) {
         self.delegate = delegate
         super.init(logTag: "gemini-transcribe")
     }
 
-    func start(model _: RecognitionModelDescriptor, locale _: Locale, sessionID: UUID) async throws {
+    func start(model _: RecognitionModelDescriptor, locale: Locale, sessionID: UUID) async throws {
         try await startStreaming(sessionID: sessionID) {
             finalTexts.removeAll()
             interimText = ""
+            sourceLanguageCode = locale.identifier(.bcp47)
         }
     }
 
@@ -87,6 +95,7 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
 
     override func fetchConnection() async throws -> Connection {
         let customWords = RealtimeCustomWords.load()
+        let sourceLanguageCode = lock.withLock { self.sourceLanguageCode }
         #if DEBUG
             if let key = ProcessInfo.processInfo.environment["TLINGO_DEBUG_GEMINI_API_KEY"], !key.isEmpty,
                var components = URLComponents(
@@ -102,13 +111,19 @@ final class RealtimeGeminiTranscribeRecognizer: RealtimeGeminiSocketClient<Realt
                         setup: [
                             "model": model,
                             "generationConfig": ["responseModalities": ["TEXT"]],
-                            "inputAudioTranscription": ["languageCodes": [String](), "customVocabulary": customWords],
+                            "inputAudioTranscription": [
+                                "languageCodes": [sourceLanguageCode].compactMap(\.self),
+                                "customVocabulary": customWords,
+                            ],
                         ]
                     )
                 }
             }
         #endif
-        let body = try JSONEncoder().encode(customWords.isEmpty ? [:] : ["customVocabulary": customWords])
+        let body = try JSONEncoder().encode(TokenRequest(
+            sourceLanguageCode: sourceLanguageCode,
+            customVocabulary: customWords.isEmpty ? nil : customWords
+        ))
         let data = try await Self.requestToken(path: "/realtime/gemini-transcribe/token", body: body)
         let token = try JSONDecoder().decode(TokenResponse.self, from: data)
         let url = try Self.socketURL(token.websocketURL, token: token.token)

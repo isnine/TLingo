@@ -30,6 +30,8 @@
             var paragraphGap: CGFloat
             /// Single-language captions flow into paragraphs instead of one line per segment.
             var flowsIntoParagraphs: Bool
+            /// Starts sentences on new lines, for text that arrives as one unbroken stream.
+            var breaksSentences = false
 
             /// Side by side, both columns share one size so a paragraph wraps to similar heights.
             mutating func flowIntoColumns() {
@@ -126,9 +128,21 @@
                 if index > first {
                     text.append(NSAttributedString(string: layout.separator, attributes: layout.attributes))
                 }
-                text.append(NSAttributedString(string: lines[index].text, attributes: layout.attributes))
+                text.append(NSAttributedString(
+                    string: displayText(for: lines[index], style: style),
+                    attributes: layout.attributes
+                ))
             }
             return text
+        }
+
+        /// Text between two segments of one paragraph.
+        static func joiner(after character: Character, style: Style) -> String {
+            style.breaksSentences ? RealtimeCaptionLineBreaker.separator : (isCJK(character) ? "" : " ")
+        }
+
+        static func displayText(for line: RealtimeCaptionLine, style: Style) -> String {
+            style.breaksSentences ? RealtimeCaptionLineBreaker.broken(line.text) : line.text
         }
 
         /// The first line drawn at full strength: the latest finished segment, so its translation and the
@@ -166,7 +180,7 @@
             if index > 0 {
                 let previous = lines[index - 1]
                 if style.flowsIntoParagraphs, previous.kind == line.kind, paragraphLength < paragraphCharacterLimit {
-                    separator = previous.text.last.map(isCJK) == true ? "" : " "
+                    separator = previous.text.last.map { joiner(after: $0, style: style) } ?? " "
                 }
             }
             paragraphLength = separator == "\n" ? line.text.count : paragraphLength + line.text.count
@@ -437,7 +451,10 @@
                         tail.append(separator)
                         cursor += separator.length
                     }
-                    let text = NSAttributedString(string: lines[index].text, attributes: lineLayout.attributes)
+                    let text = NSAttributedString(
+                        string: RealtimeCaptionTextView.displayText(for: lines[index], style: style),
+                        attributes: lineLayout.attributes
+                    )
                     tail.append(text)
                     ranges.append(NSRange(location: cursor, length: text.length))
                     cursor += text.length

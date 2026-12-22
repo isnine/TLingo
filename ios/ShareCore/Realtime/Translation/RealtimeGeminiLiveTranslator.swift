@@ -47,6 +47,7 @@ enum RealtimeGeminiLiveError: LocalizedError {
 
 struct RealtimeGeminiTranscription: Decodable {
     let text: String?
+    let languageCode: String?
 }
 
 struct RealtimeGeminiUsage: Decodable {
@@ -436,6 +437,8 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
         let targetLanguageCode: String
         let sourceLanguageCode: String?
         let customVocabulary: [String]?
+        let appLanguageCode: String
+        let preferredLanguageCodes: [String]
     }
 
     private struct Credential: Decodable {
@@ -448,6 +451,8 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
     private let targetLanguageCode: String
     private let sourceLanguageCode: String?
     private let playsSpeech: Bool
+    /// Guarded by `lock`.
+    private var detectedLanguageCode: String?
 
     init(
         targetLanguageCode: String,
@@ -481,7 +486,9 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
         let request = TokenRequest(
             targetLanguageCode: targetLanguageCode,
             sourceLanguageCode: sourceLanguageCode,
-            customVocabulary: customWords.isEmpty ? nil : customWords
+            customVocabulary: customWords.isEmpty ? nil : customWords,
+            appLanguageCode: TargetLanguageOption.appLanguageIdentifier,
+            preferredLanguageCodes: Locale.preferredLanguages
         )
         let body = try JSONEncoder().encode(request)
         let data = try await Self.requestToken(path: "/realtime/gemini-live/token", body: body)
@@ -515,6 +522,7 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
             updateLatency(sessionID: sessionID) { $0.noteTranslation(at: ProcessInfo.processInfo.systemUptime) }
         }
         if let text = content.inputTranscription?.text, !text.isEmpty {
+            logDetectedLanguage(content.inputTranscription?.languageCode, text: text)
             delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSource: text)
         }
         if let text = content.outputTranscription?.text, !text.isEmpty {
@@ -528,6 +536,18 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
                 delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSpeech: buffer)
             }
         }
+    }
+
+    private func logDetectedLanguage(_ code: String?, text: String) {
+        let isChanged = lock.withLock {
+            defer { detectedLanguageCode = code }
+            return detectedLanguageCode != code
+        }
+        guard isChanged else { return }
+        RealtimeLog.log(
+            "gemini",
+            "detected=\(code ?? "-") source=\(sourceLanguageCode ?? "auto") text=\(RealtimeLog.text(text))"
+        )
     }
 
     override func reportFailure(_ error: Error, sessionID: UUID) {

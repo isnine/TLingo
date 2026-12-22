@@ -365,10 +365,13 @@
                 }
                 let cell = line.kind == .source ? rows[rows.count - 1].source : rows[rows.count - 1].translation
                 if let last = cell.string.last {
-                    let joiner = RealtimeCaptionTextView.isCJK(last) ? "" : " "
+                    let joiner = RealtimeCaptionTextView.joiner(after: last, style: style)
                     cell.append(NSAttributedString(string: joiner, attributes: layout.attributes))
                 }
-                cell.append(NSAttributedString(string: line.text, attributes: layout.attributes))
+                cell.append(NSAttributedString(
+                    string: RealtimeCaptionTextView.displayText(for: line, style: style),
+                    attributes: layout.attributes
+                ))
             }
             return rows.map { [$0.source, $0.translation] }
         }
