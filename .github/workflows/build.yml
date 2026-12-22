@@ -58,6 +58,7 @@ jobs:
           # Restored files have new inode numbers, which Xcode would otherwise read as changes.
           defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
       - name: Start compiling the iOS app
+        id: ios
         # In the background, until it has resolved the packages that the Mac app also needs.
         run: |
           mkdir -p "$CHECK_LOG_DIR"
@@ -73,7 +74,7 @@ jobs:
           while pgrep -qf "downloadComponent MetalToolchain"; do sleep 1; done
           scripts/check.sh test
       - name: Finish compiling the iOS app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
         run: |
           until [[ -f "$RUNNER_TEMP/ios.status" ]]; do sleep 1; done
           cat "$RUNNER_TEMP/ios.log"
