@@ -1,10 +1,9 @@
 #if os(macOS)
     import AppKit
+    @testable import ShareCore
     import SnapshotTesting
     import SwiftUI
     import XCTest
-
-    @testable import ShareCore
 
     @MainActor
     final class RealtimeLaneWorkspaceSnapshotTests: XCTestCase {

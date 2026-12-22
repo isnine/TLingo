@@ -121,7 +121,9 @@ gh api repos/isnine/tlingo/actions/runs/<run>/jobs --jq '.jobs[] | {id, name, co
 gh api repos/isnine/tlingo/actions/jobs/<job>/logs | grep -E "error:|✘"
 ```
 
-After a deliberate visual change, record the reference images again on a Mac and look at each one before you commit it:
+The two snapshot suites compare with images from before the paper palette (December 5) and fail until they are recorded
+again; every other test should pass. After a deliberate visual change, record them on a Mac and look at each image before
+you commit it:
 
 ```bash
 TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all scripts/check.sh test \

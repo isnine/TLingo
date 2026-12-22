@@ -30,7 +30,7 @@ struct MicrosoftTranslateServiceTests {
             timestamp: timestamp, path: "/translate/microsoft"
         ))
         #expect(result.modelID == ModelConfig.microsoftTranslateID)
-        #expect(try !(#require(request.url?.absoluteString.contains(sensitiveText))))
+        #expect(try !#require(request.url?.absoluteString.contains(sensitiveText)))
         #expect(try JSONDecoder().decode([String: String].self, from: body)["text"] == sensitiveText)
 
         guard case let .success(translated) = result.response else {

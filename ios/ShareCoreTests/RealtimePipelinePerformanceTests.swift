@@ -1,9 +1,8 @@
 #if os(macOS) && arch(arm64) && canImport(FluidAudio)
     import AVFoundation
     import FluidAudio
-    import Testing
-
     @testable import ShareCore
+    import Testing
 
     private func words(_ range: ClosedRange<Int>) -> [String] {
         range.map { "word\($0)" }

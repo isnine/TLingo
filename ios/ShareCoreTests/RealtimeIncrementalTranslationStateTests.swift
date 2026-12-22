@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import ShareCore
+import Testing
 
 private func appleResult(_ text: String, pairs: [SentencePair] = []) -> ModelExecutionResult {
     ModelExecutionResult(
@@ -100,7 +99,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Schedules final translations from source sentence punctuation")
-    func schedulesFinalTranslationsFromSourceSentencePunctuation() throws {
+    func schedulesFinalTranslationsFromSourceSentencePunctuation() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "Dogs bark outside. Where is everyone? Rain fell overnight!\n\n第四句。第五句？",
@@ -113,7 +112,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Translates a very short sentence together with the next one")
-    func translatesShortSentenceWithNextOne() throws {
+    func translatesShortSentenceWithNextOne() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(committedText: "", pendingText: "Why? ")
         #expect(state.finalRequests().isEmpty)
@@ -124,7 +123,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Promotes completed partial sentences to final translation requests")
-    func promotesCompletedPartialSentencesToFinalTranslationRequests() throws {
+    func promotesCompletedPartialSentencesToFinalTranslationRequests() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
@@ -138,7 +137,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Holds the last unconfirmed sentence until text follows it")
-    func holdsLastUnconfirmedSentenceUntilTextFollows() throws {
+    func holdsLastUnconfirmedSentenceUntilTextFollows() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(committedText: "", pendingText: "You hear a lot of consonants.")
         #expect(state.finalRequests().isEmpty)
@@ -152,7 +151,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Keeps sentence pair order after translating completed partial sentences")
-    func keepsSentencePairOrderAfterTranslatingCompletedPartialSentences() throws {
+    func keepsSentencePairOrderAfterTranslatingCompletedPartialSentences() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
@@ -168,7 +167,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Does not retranslate completed partial sentences when new sentences arrive")
-    func doesNotRetranslateCompletedPartialSentencesWhenNewSentencesArrive() throws {
+    func doesNotRetranslateCompletedPartialSentencesWhenNewSentencesArrive() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
@@ -248,7 +247,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Keeps stable source segments unchanged while partial text changes")
-    func keepsStableSourceSegmentsUnchangedWhilePartialTextChanges() throws {
+    func keepsStableSourceSegmentsUnchangedWhilePartialTextChanges() {
         var state = RealtimeIncrementalTranslationState()
         for (committed, pending, expected) in [
             ("First sentence.", "Sec", ["First sentence."]),
@@ -405,7 +404,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Does not enqueue duplicate final requests for repeated identical sentences")
-    func doesNotEnqueueDuplicateFinalRequestsForRepeatedSentences() throws {
+    func doesNotEnqueueDuplicateFinalRequestsForRepeatedSentences() {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "That is cool. That is cool. That is cool.",
@@ -417,7 +416,7 @@ struct RealtimeIncrementalTranslationStateTests {
     }
 
     @Test("Keeps every translated sentence displayed once the segment count exceeds the cache limit")
-    func keepsEveryTranslatedSentenceDisplayedBeyondCacheLimit() throws {
+    func keepsEveryTranslatedSentenceDisplayedBeyondCacheLimit() {
         let segmentCount = 150
         let sentences = (0 ..< segmentCount).map { "Sentence number \($0)." }
         var state = RealtimeIncrementalTranslationState()
