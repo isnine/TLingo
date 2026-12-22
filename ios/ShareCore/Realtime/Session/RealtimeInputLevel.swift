@@ -21,7 +21,7 @@ public final class RealtimeInputLevel: ObservableObject {
     /// True when sound is present but has stayed faint for a few seconds.
     @Published public private(set) var isFaint = false
     /// Unsmoothed 0...1 levels of the captured audio, newest first.
-    private(set) var history: [Double] = []
+    public private(set) var history: [Double] = []
     private static let historyLimit = 30
     /// Higher than `ceilingDecibels`, so loud speech still varies instead of filling every entry.
     private static let historyCeilingDecibels: Float = -8
