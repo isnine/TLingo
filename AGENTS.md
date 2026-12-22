@@ -127,7 +127,8 @@ How that Mac stays fast, and what to keep in mind when you change it (`.github/w
 - A new `Package.resolved` or Xcode starts from nothing and takes about 15 minutes instead of 3 to 5. To rule out a stale
   product, start the workflow by hand with `clean`:
   `gh api -X POST repos/isnine/tlingo/actions/workflows/build.yml/dispatches -f ref=<branch> -F 'inputs[clean]=true'`.
-- One job, not several: a second Mac often waits five minutes in GitHub's queue.
+- GitHub's free Macs can take 5 to 15 minutes to arrive, so there is one job, not several. A job that ends after 15 minutes
+  without any step never got a Mac; start it again: `gh api -X POST repos/isnine/tlingo/actions/runs/<run>/rerun-failed-jobs`.
 - Pushes that change only Markdown, `docs/`, `design-system/` or `design-reference/` start `Verify` alone.
 
 The two snapshot suites compare with images from before the paper palette (December 5) and fail until they are recorded
