@@ -27,9 +27,9 @@ xcode() {
     )
     if [[ -n "${CHECK_CACHE_DIR:-}" ]]; then
         arguments+=(
-            -derivedDataPath "$CHECK_CACHE_DIR/DerivedData"
-            # Remembers parsed package manifests; the packages themselves are in DerivedData.
-            -packageCachePath "$CHECK_CACHE_DIR/package-cache" -disablePackageRepositoryCache
+            # One folder for each command, so that both can run at the same time.
+            -derivedDataPath "$CHECK_CACHE_DIR/$command"
+            -clonedSourcePackagesDirPath "$CHECK_CACHE_DIR/packages"
         )
     fi
     if [[ -z "${CHECK_LOG_DIR:-}" ]]; then
@@ -89,7 +89,8 @@ case "$command" in
         # xcodebuild runs the union of its filters, so the whole target only counts when no filter is given.
         [[ "$*" == *-only-testing:* ]] || set -- -only-testing:ShareCoreTests "$@"
         # Collecting system diagnostics after a failed test takes longer than the tests.
-        xcode -destination 'platform=macOS,arch=arm64' -collect-test-diagnostics never test "$@"
+        xcode -destination 'platform=macOS,arch=arm64' -collect-test-diagnostics never \
+            -enableCodeCoverage NO test "$@"
         ;;
     build-ios)
         xcode -destination 'generic/platform=iOS Simulator' build "$@"

@@ -33,36 +33,59 @@ jobs:
       - name: Read the Xcode version
         id: xcode
         run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Restore the last build
+      - name: Start fetching the Metal toolchain that MLX needs
+        run: nohup xcodebuild -downloadComponent MetalToolchain > "$RUNNER_TEMP/metal.log" 2>&1 &
+      - name: Restore an earlier build
         id: cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
-          key: build-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-${{ github.sha }}
-          restore-keys: build-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-
+          key: apps-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-${{ github.sha }}
+          restore-keys: apps-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}-
       - name: Let Xcode recognize unchanged files
         run: |
           ci_scripts/generate-app-secrets.sh
           scripts/stamp_sources.py
           # Restored files have new inode numbers, which Xcode would otherwise read as changes.
           defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
-      - name: Install the Metal toolchain that MLX needs
-        run: xcodebuild -downloadComponent MetalToolchain
-      - name: Compile the iOS app
-        run: scripts/check.sh build-ios
+      - name: Start compiling the iOS app
+        # In the background, until it has resolved the packages that the Mac app also needs.
+        run: |
+          mkdir -p "$CHECK_LOG_DIR"
+          (scripts/check.sh build-ios > "$RUNNER_TEMP/ios.log" 2>&1; echo $? > "$RUNNER_TEMP/ios.status") > /dev/null 2>&1 &
+          until [[ -f "$RUNNER_TEMP/ios.status" ]] \
+            || grep -qs "^CreateBuildDescription" "$CHECK_LOG_DIR/build-ios.log"; do sleep 1; done
       - name: Compile the Mac app and run the unit tests
+        run: |
+          while pgrep -qf "downloadComponent MetalToolchain"; do sleep 1; done
+          scripts/check.sh test
+      - name: Finish compiling the iOS app
         if: ${{ !cancelled() }}
-        run: scripts/check.sh test
+        run: |
+          until [[ -f "$RUNNER_TEMP/ios.status" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/ios.log"
+          exit "$(cat "$RUNNER_TEMP/ios.status")"
       - name: Lint Swift changes
         if: ${{ !cancelled() }}
         run: scripts/check.sh lint || { scripts/check.sh format; git --no-pager diff --no-color; exit 1; }
-      - name: Measure the build products
+      - name: Decide whether the next runs need this build
+        # Saving takes about a minute, and an earlier build serves well while few files differ from it.
+        id: keep
         if: ${{ !cancelled() }}
+        env:
+          RESTORED: ${{ steps.cache.outputs.cache-matched-key }}
         run: |
-          rm -rf .build/check/DerivedData/Logs .build/check/DerivedData/SourcePackages/repositories
-          du -sh .build/check/* .build/check/DerivedData/* .build/check/DerivedData/*/* 2>/dev/null | sort -rh | head -40
-      - name: Save this build for the next run
-        if: ${{ !cancelled() }}
+          changed="$(git diff --name-only "${RESTORED##*-}" HEAD -- ios)" || changed=unknown
+          count="$(grep -c . <<< "$changed" || true)"
+          echo "Files changed since the restored build (${RESTORED:-none}): $count"
+          if [[ -z "$RESTORED" || "$GITHUB_REF" == refs/heads/main && ( "$changed" == unknown || "$count" -ge 20 ) ]]; then
+            # Test results and the packages' git histories are not needed again.
+            rm -rf .build/check/*/Logs .build/check/packages/repositories
+            du -sh .build/check/* .build/check/*/* | sort -rh | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save this build
+        if: ${{ !cancelled() && steps.keep.outputs.build == 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
