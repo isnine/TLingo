@@ -1,4 +1,5 @@
 #if os(macOS) && arch(arm64) && canImport(FluidAudio) && canImport(MLXAudioCore) && canImport(MLXAudioSTT)
+    import FluidAudio
     import Foundation
     @testable import ShareCore
     import Speech

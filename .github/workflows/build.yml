@@ -33,11 +33,12 @@ jobs:
         id: xcode
         run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
       - name: Restore packages and compiled files
-        # Saved once per set of packages: they take most of the time, and app code changes with every push.
-        uses: actions/cache@v4
+        id: cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
           key: ${{ matrix.check }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}
+          restore-keys: ${{ matrix.check }}-${{ steps.xcode.outputs.build }}-
       - name: Install the Metal toolchain that MLX needs
         run: xcodebuild -downloadComponent MetalToolchain
       - name: Run scripts/check.sh ${{ matrix.check }}
@@ -58,6 +59,13 @@ jobs:
           grep -E "^SwiftCompile |^CompileC |^SwiftEmitModule " xcodebuild.log | grep -oE "normal [a-z0-9_]+" | sort | uniq -c || true
           grep -oE "\(in target '[^']+'" xcodebuild.log | sort | uniq -c | sort -rn | head -60 || true
           grep -iE "cache hit|cache miss|compilation cache" xcodebuild.log | sort | uniq -c | sort -rn | head -20 || true
+      - name: Save packages and compiled files
+        # Once per set of packages, also when a test fails: they take most of the time, and app code changes with every push.
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CHECK_CACHE_DIR }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Upload the full log
         if: always()
         uses: actions/upload-artifact@v4
