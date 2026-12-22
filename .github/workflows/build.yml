@@ -61,7 +61,11 @@ jobs:
         # In the background, until it has resolved the packages that the Mac app also needs.
         run: |
           mkdir -p "$CHECK_LOG_DIR"
-          (scripts/check.sh build-ios > "$RUNNER_TEMP/ios.log" 2>&1; echo $? > "$RUNNER_TEMP/ios.status") > /dev/null 2>&1 &
+          (
+            status=0
+            scripts/check.sh build-ios > "$RUNNER_TEMP/ios.log" 2>&1 || status=$?
+            echo "$status" > "$RUNNER_TEMP/ios.status"
+          ) > /dev/null 2>&1 &
           until [[ -f "$RUNNER_TEMP/ios.status" ]] \
             || grep -qs "^CreateBuildDescription" "$CHECK_LOG_DIR/build-ios.log"; do sleep 1; done
       - name: Compile the Mac app and run the unit tests
