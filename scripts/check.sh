@@ -96,7 +96,7 @@ case "$command" in
         xcode -destination 'generic/platform=iOS Simulator' build "$@"
         ;;
     *)
-        sed -n '3,12p' "$0" >&2
+        sed -n '3,13p' "$0" >&2
         exit 64
         ;;
 esac

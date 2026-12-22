@@ -104,7 +104,7 @@
             configurations: [RealtimeLaneConfiguration],
             physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
         ) -> Bool {
-            guard physicalMemory < 24 * 1024 * 1024 * 1024 else { return false }
+            guard physicalMemory >= 24 * 1024 * 1024 * 1024 else { return false }
             return configurations.contains { $0.recognitionModel.isOfflineOnly } &&
                 configurations.contains { $0.recognitionModel.runtime.isLocalStreamingRuntime }
         }
