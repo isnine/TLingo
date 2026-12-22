@@ -162,6 +162,7 @@
             state.pendingTranslatedText = ""
             state.audioSampleCount = 0
             state.audioLevel = nil
+            state.latency = RealtimeLatency()
             state.errorMessage = nil
             state.stopRequested = false
             state.isRecognitionReady = false
@@ -325,6 +326,16 @@
             sessionID _: UUID,
             didReceiveSpeech _: AVAudioPCMBuffer
         ) {}
+
+        func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
+            sessionID: UUID,
+            didUpdateLatency latency: RealtimeLatency
+        ) {
+            guard isCurrent(sessionID) else { return }
+            // Published with the next text change, so silence does not re-encode the transcript.
+            stateLock.withLock { state.latency = latency }
+        }
 
         func realtimeGeminiLiveTranslator(_: RealtimeGeminiLiveTranslator, sessionID: UUID, didFail error: Error) {
             guard isCurrent(sessionID) else { return }

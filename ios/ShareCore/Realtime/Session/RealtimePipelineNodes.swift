@@ -480,6 +480,12 @@
 
         nonisolated func realtimeGeminiLiveTranslator(
             _: RealtimeGeminiLiveTranslator,
+            sessionID _: UUID,
+            didUpdateLatency _: RealtimeLatency
+        ) {}
+
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
             sessionID: UUID,
             didFail error: Error
         ) {

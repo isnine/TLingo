@@ -474,7 +474,7 @@
                 .accessibilityElement(children: .combine)
 
                 HStack(spacing: 0) {
-                    if store.isRunning, !usesGeminiLive {
+                    if store.isRunning {
                         RealtimeLatencyInfoButton(
                             latency: store.latency,
                             performsTranslation: preferences.realtimeTranslationProvider.performsTranslation
@@ -1201,6 +1201,7 @@
                                         Text("Compact").tag(RealtimePictureInPictureSize.compact)
                                         Text("Standard").tag(RealtimePictureInPictureSize.standard)
                                         Text("Large").tag(RealtimePictureInPictureSize.large)
+                                        Text("Portrait").tag(RealtimePictureInPictureSize.portrait)
                                     }
                                 }
                             }

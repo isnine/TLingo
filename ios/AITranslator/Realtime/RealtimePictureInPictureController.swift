@@ -17,9 +17,12 @@
     final class RealtimePictureInPictureController: NSObject, ObservableObject {
         /// Lines beyond what fits are clipped at the top, matching the bottom-pinned in-app list.
         private static let captionLineLimit = 12
+        private static let portraitCaptionLineLimit = 24
         private static let renderScale: CGFloat = 3
         /// Caps the canvas on iPad so captions stay legible in the small PiP window.
         private static let maxRenderWidth: CGFloat = 430
+        /// Close to the on-screen width of a portrait PiP window, so captions are not scaled down much.
+        private static let portraitRenderWidth: CGFloat = 280
 
         let displayView = SampleBufferDisplayView()
         private let store: RealtimeSessionStore
@@ -30,6 +33,10 @@
         private let backgroundKeepAlive = BackgroundAudioKeepAlive()
         private var pixelBufferPool: CVPixelBufferPool?
         private var pixelBufferPoolSize: (width: Int, height: Int) = (0, 0)
+        /// Captions without the status bar, so the waveform can animate without laying out text again.
+        private var captionPixelBuffer: CVPixelBuffer?
+        private var drawnStatus: Status?
+        private var statusTimer: AnyCancellable?
 
         init(store: RealtimeSessionStore, preferences: AppPreferences = .shared) {
             self.store = store
@@ -135,7 +142,8 @@
             else { return }
             let colorScheme: ColorScheme = displayView.traitCollection.userInterfaceStyle == .dark ? .dark : .light
             let palette = AppColors.palette(for: colorScheme)
-            let splitsColumns = store.splitsSourceAndTranslationCaptions
+            let isPortrait = preferences.realtimePictureInPictureSize == .portrait
+            let splitsColumns = store.splitsSourceAndTranslationCaptions && !isPortrait
             var style = RealtimeCaptionTextView.Style(
                 palette: palette,
                 appearance: preferences.realtimeCaptionAppearance,
@@ -146,16 +154,20 @@
             }
             let isCompact = preferences.realtimePictureInPictureSize == .compact
             let visibleLines = isCompact ? RealtimeCaptionDisplay.latestCaptionGroup(lines) : lines
-            let visibleCount = isCompact ? visibleLines.count : Self.captionLineLimit
+            let lineLimit = isPortrait ? Self.portraitCaptionLineLimit : Self.captionLineLimit
+            let visibleCount = isCompact ? visibleLines.count : lineLimit
             let rows = splitsColumns
                 ? Array(Self.sideBySideRows(visibleLines, style: style).suffix(max(1, visibleCount / 2)))
                 : [[RealtimeCaptionTextView.attributedText(for: visibleLines, style: style, visibleCount: visibleCount)]]
-            let width = min(displayView.window?.bounds.width ?? 393, Self.maxRenderWidth)
+            let width = isPortrait
+                ? Self.portraitRenderWidth
+                : min(displayView.window?.bounds.width ?? 393, Self.maxRenderWidth)
             // PiP sizes its window from the frame's aspect ratio.
             var height = switch preferences.realtimePictureInPictureSize {
             case .compact: width / 4
             case .standard: width / 2
             case .large: width * 3 / 4
+            case .portrait: width * 3 / 2
             }
             if isCompact, splitsColumns || !style.flowsIntoParagraphs, visibleLines.count > 1 {
                 let textWidth = max(1, width - 2 * RealtimeCaptionTextView.horizontalPadding)
@@ -163,12 +175,17 @@
                     + RealtimeCaptionTextView.topPadding + RealtimeCaptionTextView.bottomPadding
                 height = min(width, max(height, textHeight))
             }
+            let bottomPadding = isPortrait
+                ? RealtimeCaptionTextView.horizontalPadding
+                : RealtimeCaptionTextView.bottomPadding
             let frame = Frame(
                 size: CGSize(width: width, height: height.rounded()),
                 background: UIColor(preferences.realtimeCaptionAppearance.captionBackgroundColor(fallback: palette.background)),
                 rows: rows,
                 rowGap: style.paragraphGap,
-                fillsFromTop: splitsColumns,
+                fillsFromTop: splitsColumns || isPortrait,
+                topPadding: isPortrait ? RealtimeCaptionTextView.horizontalPadding : RealtimeCaptionTextView.topPadding,
+                bottomPadding: isCompact ? bottomPadding : bottomPadding + Self.statusBarHeight,
                 placeholder: visibleLines.isEmpty
                     ? Self.placeholderText(
                         Self.emptyPlaceholderText(isRunning: isRunning, inputSource: inputSource),
@@ -177,8 +194,50 @@
                     : nil
             )
             guard let pool = pixelBufferPool(for: frame.size),
-                  let sampleBuffer = Self.makeSampleBuffer(frame: frame, pool: pool)
+                  let pixelBuffer = Self.makePixelBuffer(pool: pool)
             else { return }
+            Self.draw(in: pixelBuffer) { Self.drawCaptions(frame, in: $0) }
+            captionPixelBuffer = pixelBuffer
+            enqueueFrame(status: isCompact ? nil : currentStatus(palette: palette, style: style, bottomPadding: bottomPadding))
+        }
+
+        private func currentStatus(
+            palette: AppColorPalette,
+            style: RealtimeCaptionTextView.Style,
+            bottomPadding: CGFloat
+        ) -> Status {
+            Status(
+                textColor: style.sourceColor,
+                waveformColor: UIColor(palette.accent),
+                bottomPadding: bottomPadding
+            ).updated(from: store)
+        }
+
+        private func startStatusUpdates() {
+            statusTimer = Timer.publish(every: 1 / 15, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in
+                    guard let self, let drawnStatus else { return }
+                    let status = drawnStatus.updated(from: store)
+                    if status != drawnStatus {
+                        enqueueFrame(status: status)
+                    }
+                }
+        }
+
+        private func enqueueFrame(status: Status?) {
+            guard let captionPixelBuffer else { return }
+            var pixelBuffer = captionPixelBuffer
+            if let status {
+                guard let pixelBufferPool,
+                      let copy = Self.makePixelBuffer(pool: pixelBufferPool)
+                else { return }
+                Self.copyPixels(from: captionPixelBuffer, to: copy)
+                Self.draw(in: copy) { Self.drawStatus(status, in: $0) }
+                pixelBuffer = copy
+            }
+            drawnStatus = status
+            guard let sampleBuffer = Self.makeSampleBuffer(pixelBuffer: pixelBuffer) else { return }
             let renderer = displayView.sampleBufferDisplayLayer.sampleBufferRenderer
             if renderer.status == .failed {
                 renderer.flush()
@@ -217,9 +276,33 @@
             /// Each row holds one cell, or source and translation side by side so a paragraph pair starts on the same line.
             var rows: [[NSAttributedString]]
             var rowGap: CGFloat
-            /// Side by side captions grow down from the top until they overflow.
+            /// Side by side and portrait captions grow down from the top until they overflow.
             var fillsFromTop: Bool
+            var topPadding: CGFloat
+            var bottomPadding: CGFloat
             var placeholder: NSAttributedString?
+        }
+
+        /// Recording state and latency at the bottom left, recent input levels at the bottom right.
+        private struct Status: Equatable {
+            var textColor: UIColor
+            var waveformColor: UIColor
+            var bottomPadding: CGFloat
+            var isRecording = false
+            var latencyMilliseconds: Int?
+            /// Newest first.
+            var levels: [Double] = []
+
+            @MainActor
+            func updated(from store: RealtimeSessionStore) -> Status {
+                var status = self
+                status.isRecording = store.isRunning && !store.isPaused
+                status.latencyMilliseconds = store.resolvedCaptionDisplayMode == .sourceOnly
+                    ? store.latency.recognitionMilliseconds
+                    : store.latency.translationMilliseconds
+                status.levels = store.inputLevel.history
+                return status
+            }
         }
 
         /// The PiP window is viewed from another app, so name the audio it is waiting for instead of a generic "Listening".
@@ -246,6 +329,7 @@
         private static let drawOptions: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
 
         private static let columnGap: CGFloat = 20
+        private static let statusBarHeight: CGFloat = 24
 
         /// A side by side row breaks before the next sentence once its source reaches this many characters.
         private static let rowCharacterLimit = 80
@@ -297,34 +381,85 @@
             ).height.rounded(.up)
         }
 
-        private static func makeSampleBuffer(frame: Frame, pool: CVPixelBufferPool) -> CMSampleBuffer? {
-            let pixelWidth = Int(frame.size.width * renderScale)
-            let pixelHeight = Int(frame.size.height * renderScale)
+        private static func makePixelBuffer(pool: CVPixelBufferPool) -> CVPixelBuffer? {
             var pixelBuffer: CVPixelBuffer?
-            guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer) == kCVReturnSuccess,
-                  let pixelBuffer
-            else {
-                return nil
-            }
+            CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer)
+            return pixelBuffer
+        }
 
+        /// Both buffers come from the same pool, so their row layouts match.
+        private static func copyPixels(from source: CVPixelBuffer, to destination: CVPixelBuffer) {
+            CVPixelBufferLockBaseAddress(source, .readOnly)
+            CVPixelBufferLockBaseAddress(destination, [])
+            defer {
+                CVPixelBufferUnlockBaseAddress(destination, [])
+                CVPixelBufferUnlockBaseAddress(source, .readOnly)
+            }
+            guard let sourceBytes = CVPixelBufferGetBaseAddress(source),
+                  let destinationBytes = CVPixelBufferGetBaseAddress(destination)
+            else { return }
+            memcpy(destinationBytes, sourceBytes, CVPixelBufferGetBytesPerRow(source) * CVPixelBufferGetHeight(source))
+        }
+
+        private static func draw(in pixelBuffer: CVPixelBuffer, _ body: (CGContext) -> Void) {
+            let pixelHeight = CVPixelBufferGetHeight(pixelBuffer)
             CVPixelBufferLockBaseAddress(pixelBuffer, [])
             defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
             guard let context = CGContext(
                 data: CVPixelBufferGetBaseAddress(pixelBuffer),
-                width: pixelWidth,
+                width: CVPixelBufferGetWidth(pixelBuffer),
                 height: pixelHeight,
                 bitsPerComponent: 8,
                 bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer),
                 space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-            ) else {
-                return nil
-            }
+            ) else { return }
 
             // UIKit text drawing expects a top-left origin in points.
             context.translateBy(x: 0, y: CGFloat(pixelHeight))
             context.scaleBy(x: renderScale, y: -renderScale)
             UIGraphicsPushContext(context)
+            body(context)
+            UIGraphicsPopContext()
+        }
+
+        private static func drawStatus(_ status: Status, in context: CGContext) {
+            let size = CGSize(width: CGFloat(context.width) / renderScale, height: CGFloat(context.height) / renderScale)
+            let padding = RealtimeCaptionTextView.horizontalPadding
+            let midY = size.height - status.bottomPadding - 6
+
+            var textX = padding
+            if status.isRecording {
+                let diameter: CGFloat = 8
+                UIColor.systemRed.setFill()
+                context.fillEllipse(in: CGRect(x: padding, y: midY - diameter / 2, width: diameter, height: diameter))
+                textX += diameter + 6
+            }
+            let text = status.isRecording
+                ? status.latencyMilliseconds.map { "\($0) ms" }
+                : String(localized: "Paused")
+            if let text {
+                let label = NSAttributedString(string: text, attributes: [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium),
+                    .foregroundColor: status.textColor,
+                ])
+                label.draw(at: CGPoint(x: textX, y: midY - label.size().height / 2))
+            }
+
+            let barWidth: CGFloat = 2.5
+            let barStep: CGFloat = 4.5
+            let barCount = 30
+            let waveformX = size.width - padding - barStep * CGFloat(barCount - 1) - barWidth
+            status.waveformColor.withAlphaComponent(status.isRecording ? 1 : 0.4).setFill()
+            for index in 0 ..< barCount {
+                let level = index < status.levels.count ? status.levels[index] : 0
+                let height = barWidth + (20 - barWidth) * level
+                let bar = CGRect(x: waveformX + barStep * CGFloat(index), y: midY - height / 2, width: barWidth, height: height)
+                UIBezierPath(roundedRect: bar, cornerRadius: barWidth / 2).fill()
+            }
+        }
+
+        private static func drawCaptions(_ frame: Frame, in context: CGContext) {
             let bounds = CGRect(origin: .zero, size: frame.size)
             frame.background.setFill()
             context.fill(bounds)
@@ -338,12 +473,12 @@
                     context: nil
                 )
             } else {
-                // Same insets as the in-app list. Once the text overflows, the newest caption sits at the bottom
+                // Once the text overflows, the newest caption sits at the bottom
                 // and older lines clip off the top.
                 let textRect = bounds.inset(by: UIEdgeInsets(
-                    top: RealtimeCaptionTextView.topPadding,
+                    top: frame.topPadding,
                     left: RealtimeCaptionTextView.horizontalPadding,
-                    bottom: RealtimeCaptionTextView.bottomPadding,
+                    bottom: frame.bottomPadding,
                     right: RealtimeCaptionTextView.horizontalPadding
                 ))
                 let layout = Self.rowLayout(frame.rows, textWidth: textRect.width, rowGap: frame.rowGap)
@@ -367,8 +502,9 @@
                     rowTop += rowHeight + frame.rowGap
                 }
             }
-            UIGraphicsPopContext()
+        }
 
+        private static func makeSampleBuffer(pixelBuffer: CVPixelBuffer) -> CMSampleBuffer? {
             var formatDescription: CMVideoFormatDescription?
             guard CMVideoFormatDescriptionCreateForImageBuffer(
                 allocator: kCFAllocatorDefault,
@@ -410,6 +546,7 @@
         nonisolated func pictureInPictureControllerWillStartPictureInPicture(_: AVPictureInPictureController) {
             MainActor.assumeIsolated {
                 renderCurrent(force: true)
+                startStatusUpdates()
             }
         }
 
@@ -418,12 +555,14 @@
             failedToStartPictureInPictureWithError error: Error
         ) {
             MainActor.assumeIsolated {
+                statusTimer = nil
                 logger.error("PiP failed to start: \(error.localizedDescription, privacy: .public)")
             }
         }
 
         nonisolated func pictureInPictureControllerDidStopPictureInPicture(_: AVPictureInPictureController) {
             MainActor.assumeIsolated {
+                statusTimer = nil
                 // Closing the PiP window from another app ends the session instead of recording invisibly.
                 guard UIApplication.shared.applicationState == .background, store.isRunning else { return }
                 Task { await store.stop() }

@@ -274,7 +274,10 @@ extension RealtimeSessionStore {
                 assignIfChanged(&sentencePairs, state.sentencePairs)
             }
             assignIfChanged(&audioSampleCount, state.audioSampleCount)
-            assignIfChanged(&audioLevel, state.audioLevel)
+            // The relay reports levels from the audio itself, far more often than this poll.
+            if !usesHostRecognitionRelay {
+                audioLevel = state.audioLevel
+            }
             assignIfChanged(&errorMessage, state.errorMessage)
             assignIfChanged(&isIPhoneAudioCaptureReady, state.isRecognitionReady)
             if !usesHostRecognitionRelay {
@@ -336,7 +339,7 @@ extension RealtimeSessionStore {
             hostRecognitionRelayReader = reader
             let recognizer = activeRecognizer
             let recorder = audioHistoryRecorder
-            hostRecognitionRelayTask = Task.detached(priority: .userInitiated) {
+            hostRecognitionRelayTask = Task.detached(priority: .userInitiated) { [weak self] in
                 var bufferCount = 0
                 func deliver(_ buffer: AVAudioPCMBuffer) {
                     let duration = Double(buffer.frameLength) / RealtimeAudioRelay.sampleRate
@@ -350,6 +353,11 @@ extension RealtimeSessionStore {
                     }
                     recognizer.append(buffer)
                     recorder.append(buffer)
+                    let level = realtimeAudioLevel(from: buffer)
+                    Task { @MainActor [weak self] in
+                        guard let self, isRunning, usesHostRecognitionRelay else { return }
+                        audioLevel = level
+                    }
                 }
                 RealtimeLog.log("relay", "host reader started")
                 while !Task.isCancelled {

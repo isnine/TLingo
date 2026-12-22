@@ -920,6 +920,8 @@ private enum StorageKeys {
         case compact
         /// A taller window that keeps more side by side paragraphs on screen.
         case large
+        /// A tall card that stacks each translation under its source.
+        case portrait
 
         public var id: String {
             rawValue

@@ -20,6 +20,14 @@ public final class RealtimeInputLevel: ObservableObject {
     @Published public private(set) var fraction: Double = 0
     /// True when sound is present but has stayed faint for a few seconds.
     @Published public private(set) var isFaint = false
+    /// Unsmoothed 0...1 levels of the captured audio, newest first.
+    public private(set) var history: [Double] = []
+    private static let historyLimit = 30
+    /// Higher than `ceilingDecibels`, so loud speech still varies instead of filling every entry.
+    private static let historyCeilingDecibels: Float = -8
+    /// Levels arriving within this interval share one entry, which keeps their peak.
+    private static let historyInterval: TimeInterval = 0.06
+    private var historyEntryStart: Date?
 
     private var faintWindowStart: Date?
     private var faintWindowPeak: Float = -.infinity
@@ -37,6 +45,7 @@ public final class RealtimeInputLevel: ObservableObject {
             (min(max(decibels, Self.floorDecibels), Self.ceilingDecibels) - Self.floorDecibels)
                 / (Self.ceilingDecibels - Self.floorDecibels)
         )
+        record(decibels: decibels, now: now)
         let smoothing = target > fraction ? 0.6 : 0.2
         var next = fraction + (target - fraction) * smoothing
         // The decay is asymptotic; snap to zero so silence stops the animation.
@@ -61,8 +70,28 @@ public final class RealtimeInputLevel: ObservableObject {
 
     func reset() {
         if fraction != 0 { fraction = 0 }
+        history = []
+        historyEntryStart = nil
         usesExternalFaintLevel = false
         resetFaintState()
+    }
+
+    private func record(decibels: Float, now: Date) {
+        let fraction = Double(
+            (min(max(decibels, Self.floorDecibels), Self.historyCeilingDecibels) - Self.floorDecibels)
+                / (Self.historyCeilingDecibels - Self.floorDecibels)
+        )
+        // Squared to widen the contrast between syllables.
+        let level = fraction * fraction
+        if let historyEntryStart, now.timeIntervalSince(historyEntryStart) < Self.historyInterval {
+            history[0] = max(history[0], level)
+            return
+        }
+        historyEntryStart = now
+        history.insert(level, at: 0)
+        if history.count > Self.historyLimit {
+            history.removeLast()
+        }
     }
 
     private func resetFaintState() {
