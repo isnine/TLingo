@@ -171,6 +171,14 @@ extension RealtimeSessionStore {
         nonisolated func realtimeGeminiLiveTranslator(
             _: RealtimeGeminiLiveTranslator,
             sessionID: UUID,
+            didUpdateLatency latency: RealtimeLatency
+        ) {
+            deliverCallback(sessionID: sessionID) { $0.assignIfChanged(&$0.latency, latency) }
+        }
+
+        nonisolated func realtimeGeminiLiveTranslator(
+            _: RealtimeGeminiLiveTranslator,
+            sessionID: UUID,
             didFail error: Error
         ) {
             deliverRecognitionFailure(error, sessionID: sessionID, context: "gemini")

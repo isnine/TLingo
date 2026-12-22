@@ -15,6 +15,11 @@ protocol RealtimeGeminiLiveTranslatorDelegate: AnyObject {
         sessionID: UUID,
         didReceiveSpeech buffer: AVAudioPCMBuffer
     )
+    func realtimeGeminiLiveTranslator(
+        _ translator: RealtimeGeminiLiveTranslator,
+        sessionID: UUID,
+        didUpdateLatency latency: RealtimeLatency
+    )
     func realtimeGeminiLiveTranslator(_ translator: RealtimeGeminiLiveTranslator, sessionID: UUID, didFail error: Error)
 }
 
@@ -42,6 +47,19 @@ enum RealtimeGeminiLiveError: LocalizedError {
 
 struct RealtimeGeminiTranscription: Decodable {
     let text: String?
+}
+
+struct RealtimeGeminiUsage: Decodable {
+    struct ModalityCount: Decodable {
+        let modality: String?
+        let tokenCount: Int?
+    }
+
+    let promptTokensDetails: [ModalityCount]?
+
+    var audioTokenCount: Int {
+        promptTokensDetails?.filter { $0.modality == "AUDIO" }.compactMap(\.tokenCount).reduce(0, +) ?? 0
+    }
 }
 
 /// Socket limits shared by the Gemini Live clients.
@@ -73,6 +91,7 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
         let setupComplete: Empty?
         let serverContent: Content?
         let goAway: Empty?
+        let usageMetadata: RealtimeGeminiUsage?
     }
 
     static var audioStreamEndMessage: String { #"{"realtimeInput":{"audioStreamEnd":true}}"# }
@@ -92,6 +111,8 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
     private var isReconnecting = false
     private var reconnectAttempts = 0
     private var connectedAt = Date.distantPast
+    /// Guarded by `lock`.
+    var latencyMeter = RealtimeGeminiLiveLatencyMeter()
 
     init(logTag: String, logsGoAway: Bool = false) {
         self.logTag = logTag
@@ -108,6 +129,9 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
 
     /// Called off the main actor for each server content message.
     func handle(_: Content, sessionID _: UUID) {}
+
+    /// Called off the main actor with the audio tokens a response consumed.
+    func handleProcessedAudio(tokenCount _: Int, sessionID _: UUID) {}
 
     func reportFailure(_: Error, sessionID _: UUID) {}
 
@@ -163,6 +187,13 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
                 chunks.removeAll()
                 endsStream = !isStreamPaused
                 isStreamPaused = true
+            }
+            if !chunks.isEmpty {
+                let sentFrameCount = chunks.count * Limits.chunkByteCount / MemoryLayout<Int16>.size
+                latencyMeter.noteSent(
+                    duration: Double(sentFrameCount) / Double(sampleRate),
+                    at: ProcessInfo.processInfo.systemUptime
+                )
             }
         }
         guard let socket else { return }
@@ -224,6 +255,7 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
             socket = task
             isReconnecting = false
             connectedAt = Date()
+            latencyMeter.beginConnection()
             return true
         }
         guard isCurrent else {
@@ -261,9 +293,13 @@ class RealtimeGeminiSocketClient<Content: Decodable>: @unchecked Sendable {
                 await handleDisconnect(of: task, sessionID: sessionID, error: nil)
                 return
             }
-            guard let content = decoded.serverContent else { continue }
-            lock.withLock { reconnectAttempts = 0 }
-            handle(content, sessionID: sessionID)
+            if let content = decoded.serverContent {
+                lock.withLock { reconnectAttempts = 0 }
+                handle(content, sessionID: sessionID)
+            }
+            if let tokenCount = decoded.usageMetadata?.audioTokenCount, tokenCount > 0 {
+                handleProcessedAudio(tokenCount: tokenCount, sessionID: sessionID)
+            }
         }
     }
 
@@ -458,7 +494,26 @@ final class RealtimeGeminiLiveTranslator: RealtimeGeminiSocketClient<RealtimeGem
         )
     }
 
+    override func handleProcessedAudio(tokenCount: Int, sessionID: UUID) {
+        updateLatency(sessionID: sessionID) { $0.noteProcessed(audioTokenCount: tokenCount) }
+    }
+
+    private func updateLatency(sessionID: UUID, _ update: (inout RealtimeGeminiLiveLatencyMeter) -> Void) {
+        let latency = lock.withLock {
+            update(&latencyMeter)
+            return latencyMeter.latency
+        }
+        delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didUpdateLatency: latency)
+    }
+
     override func handle(_ content: RealtimeGeminiLiveContent, sessionID: UUID) {
+        // Transcriptions arrive for every stretch of audio, with no text when nobody speaks.
+        if content.inputTranscription != nil {
+            lock.withLock { latencyMeter.noteSource(at: ProcessInfo.processInfo.systemUptime) }
+        }
+        if content.outputTranscription != nil {
+            updateLatency(sessionID: sessionID) { $0.noteTranslation(at: ProcessInfo.processInfo.systemUptime) }
+        }
         if let text = content.inputTranscription?.text, !text.isEmpty {
             delegate?.realtimeGeminiLiveTranslator(self, sessionID: sessionID, didReceiveSource: text)
         }
