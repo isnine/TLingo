@@ -144,11 +144,26 @@ TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all scripts/check.sh test \
 Xcode Cloud (`AITranslator | Release`) archives both platforms for the App Store and runs no tests. Nothing automated
 covers microphone, broadcast, watch, purchases or on-device models: list what to try by hand.
 
+## Delivery
+
+| Zander says | Skill | Ends when |
+| --- | --- | --- |
+| 提交, 推送 | `clean-push` (a small change can use plain `git push`) | pushed |
+| 发 TF, TestFlight | `clean-push-to-tf` | internal testers can install the build |
+| 发版, 提审 | `asc-cloud-release` | the version is waiting for review |
+
+The skills are installed on Zander's Mac. Read the one that applies before starting. Without them (a cloud agent), commit
+and push, then say that the delivery still has to run on that Mac.
+
+- Xcode Cloud builds on a tag, not on a branch push. Tag only for a delivery, with the version and a candidate number:
+  `5.7.17-rc1`. A `v*` tag also starts a Direct release, so don't create one for TestFlight or the App Store.
+- Raise `MARKETING_VERSION` only when the App Store already has that version live, not on an ordinary push.
+
 ## Conventions
 
 - Commits: `[Added|Improved|Fixed|Chore][iOS|Mac|Both] <Brief description>`. The tag feeds the release notes. Turn on the
   hooks with `git config core.hooksPath .githooks`.
-- Releases: raise `MARKETING_VERSION`, edit `CHANGELOG.md` (each item starts with `[iOS]`, `[Mac]` or `[Both]`), then run
+- Release notes: edit `CHANGELOG.md` (each item starts with `[iOS]`, `[Mac]` or `[Both]`), then run
   `scripts/release_notes.py build`.
 - Style: 4 spaces, 130 columns, sorted imports, English code and comments. A comment says why, not what.
 - Text sizes and colors come from `DesignMetrics.swift` and `AppColors.swift`; `design-system/` holds the tokens.
