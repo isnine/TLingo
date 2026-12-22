@@ -9,7 +9,8 @@
 #                               e.g. scripts/check.sh test -only-testing:ShareCoreTests/BidiTextTests
 #   scripts/check.sh build-ios  the TLingo app with its watch app and extensions, for the iOS Simulator
 #
-# CHECK_CACHE_DIR=<dir> keeps downloaded packages and compiled files there for the next run, as CI does.
+# CHECK_CACHE_DIR=<dir> keeps packages and build products there for the next run, as CI does.
+# CHECK_LOG_DIR=<dir> writes the full output of xcodebuild there and prints only the lines that matter.
 
 set -euo pipefail
 
@@ -17,20 +18,39 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 xcode() {
     ./ci_scripts/generate-app-secrets.sh
-    local cache=()
+    local arguments=(
+        -project ios/AITranslator.xcodeproj -scheme TLingo -configuration Debug
+        -skipPackagePluginValidation -skipMacroValidation -showBuildTimingSummary
+        -onlyUsePackageVersionsFromResolvedFile
+        # Nothing here reads the index or debugs the product, and every machine that runs this is Apple silicon.
+        CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO ARCHS=arm64
+    )
     if [[ -n "${CHECK_CACHE_DIR:-}" ]]; then
-        cache=(
+        arguments+=(
+            # One folder for each command, so that both can run at the same time.
+            -derivedDataPath "$CHECK_CACHE_DIR/$command"
             -clonedSourcePackagesDirPath "$CHECK_CACHE_DIR/packages"
-            COMPILATION_CACHE_ENABLE_CACHING=YES
-            COMPILATION_CACHE_CAS_PATH="$CHECK_CACHE_DIR/compiled"
         )
     fi
-    # Nothing here reads the index, and every machine that runs this is Apple silicon.
-    xcodebuild -project ios/AITranslator.xcodeproj -scheme TLingo -configuration Debug \
-        -skipPackagePluginValidation -skipMacroValidation -showBuildTimingSummary \
-        -onlyUsePackageVersionsFromResolvedFile \
-        ${cache[@]+"${cache[@]}"} \
-        CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ARCHS=arm64 "$@"
+    if [[ -z "${CHECK_LOG_DIR:-}" ]]; then
+        xcodebuild "${arguments[@]}" "$@"
+        return
+    fi
+
+    local log="$CHECK_LOG_DIR/$command.log" status
+    mkdir -p "$CHECK_LOG_DIR"
+    set +e
+    xcodebuild "${arguments[@]}" "$@" 2>&1 | tee "$log" | grep --line-buffered -E \
+        "error:|TLingo/ios/.*warning:|✘|\*\* |Test run|^(Resolve Package Graph|Resolved source packages|CreateBuildDescription|Testing started)"
+    status="${PIPESTATUS[0]}"
+    set -e
+    if (( status != 0 )); then
+        echo "Each error with its context:"
+        grep -n -A8 -E "error:|✘" "$log" | head -400 || true
+    fi
+    sed -n '/Build Timing Summary/,/^\*\* /p' "$log"
+    echo "Swift compile tasks: $(grep -c '^SwiftCompile ' "$log" || true)"
+    return "$status"
 }
 
 changed_swift_files() {
@@ -68,13 +88,15 @@ case "$command" in
     test)
         # xcodebuild runs the union of its filters, so the whole target only counts when no filter is given.
         [[ "$*" == *-only-testing:* ]] || set -- -only-testing:ShareCoreTests "$@"
-        xcode -destination 'platform=macOS,arch=arm64' test "$@"
+        # Collecting system diagnostics after a failed test takes longer than the tests.
+        xcode -destination 'platform=macOS,arch=arm64' -collect-test-diagnostics never \
+            -enableCodeCoverage NO test "$@"
         ;;
     build-ios)
         xcode -destination 'generic/platform=iOS Simulator' build "$@"
         ;;
     *)
-        sed -n '3,12p' "$0" >&2
+        sed -n '3,13p' "$0" >&2
         exit 64
         ;;
 esac

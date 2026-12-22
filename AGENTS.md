@@ -111,15 +111,24 @@ scripts/check.sh build-ios             # app, watch app and extensions
 ```
 
 Without a Mac, push to a `claude/…` branch. GitHub Actions runs the same commands: `Verify` checks the repository rules
-on Linux, and `Build and test` runs `test` and `build-ios` (with the lint) on Xcode 27. The Mac jobs keep packages and
-compiled files in a cache that is renewed when `Package.resolved` or Xcode changes; such a run takes longer. Read errors
-from the job log:
+on Linux, and `Build and test` compiles both apps, runs the unit tests and lints on one Mac with Xcode 27. Each step has
+its own result, so read the steps before you conclude what a red job means:
 
 ```bash
 gh api "repos/isnine/tlingo/actions/runs?branch=<branch>&per_page=5" --jq '.workflow_runs[] | {id, name, status, conclusion}'
-gh api repos/isnine/tlingo/actions/runs/<run>/jobs --jq '.jobs[] | {id, name, conclusion}'
+gh api repos/isnine/tlingo/actions/runs/<run>/jobs --jq '.jobs[] | .id, (.steps[] | {name, conclusion})'
 gh api repos/isnine/tlingo/actions/jobs/<job>/logs | grep -E "error:|✘"
 ```
+
+How that Mac stays fast, and what to keep in mind when you change it (`.github/workflows/build.yml`):
+
+- It restores the build products of an earlier run and compiles only what changed. `scripts/stamp_sources.py` dates each
+  file by its content, because Xcode would read the dates of a fresh checkout as changes.
+- A new `Package.resolved` or Xcode starts from nothing and takes about 15 minutes instead of 3 to 5. To rule out a stale
+  product, start the workflow by hand with `clean`:
+  `gh api -X POST repos/isnine/tlingo/actions/workflows/build.yml/dispatches -f ref=<branch> -F 'inputs[clean]=true'`.
+- One job, not several: a second Mac often waits five minutes in GitHub's queue.
+- Pushes that change only Markdown, `docs/`, `design-system/` or `design-reference/` start `Verify` alone.
 
 The two snapshot suites compare with images from before the paper palette (December 5) and fail until they are recorded
 again; every other test should pass. After a deliberate visual change, record them on a Mac and look at each image before

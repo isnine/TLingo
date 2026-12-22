@@ -1,12 +1,20 @@
 name: Build and test
 
-# Compiles the app, runs ShareCoreTests and checks the Swift style, which Xcode Cloud does not do.
+# Compiles the iOS and Mac apps, runs ShareCoreTests and checks the Swift style, which Xcode Cloud does not do.
 # Agent branches get this on every push, so a change can be verified without a local Xcode.
-# One account gets five Macs at a time, so everything that needs a Mac shares these two jobs.
+# One Mac does it all: a second one often waits five minutes in GitHub's queue, longer than it would save.
 on:
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "design-system/**", "design-reference/**"]
   push:
     branches: [main, "claude/**"]
+    paths-ignore: ["**.md", "docs/**", "design-system/**", "design-reference/**"]
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: Compile everything again instead of continuing from an earlier build
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -16,65 +24,91 @@ jobs:
   apple:
     # A pull request from an agent branch was already built by the push; its checks show on the pull request.
     if: >-
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
       !startsWith(github.head_ref, 'claude/')
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [test, build-ios]
-    name: ${{ matrix.check }}
+    name: build
     runs-on: xcode-27
     timeout-minutes: 60
     env:
       CHECK_CACHE_DIR: ${{ github.workspace }}/.build/check
+      CHECK_LOG_DIR: ${{ github.workspace }}/.build/logs
     steps:
       - uses: actions/checkout@v4
         with:
           # The lint step compares with main; a shallow clone has no main to compare with.
           fetch-depth: 0
-      - name: Read the Xcode version
-        id: xcode
-        run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Restore packages and compiled files
+      - name: Name the build products after Xcode and the packages
+        id: products
+        run: echo "key=apps-$(xcodebuild -version | awk '/Build version/ {print $3}')-${{ hashFiles('ios/**/Package.resolved') }}" >> "$GITHUB_OUTPUT"
+      - name: Start fetching the Metal toolchain that MLX needs
+        run: nohup xcodebuild -downloadComponent MetalToolchain > "$RUNNER_TEMP/metal.log" 2>&1 &
+      - name: Restore an earlier build
         id: cache
+        if: ${{ !inputs.clean }}
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
-          key: ${{ matrix.check }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**/Package.resolved') }}
-          restore-keys: ${{ matrix.check }}-${{ steps.xcode.outputs.build }}-
-      - name: Install the Metal toolchain that MLX needs
-        run: xcodebuild -downloadComponent MetalToolchain
-      - name: Run scripts/check.sh ${{ matrix.check }}
+          key: ${{ steps.products.outputs.key }}-${{ github.run_id }}-${{ github.sha }}
+          restore-keys: ${{ steps.products.outputs.key }}-
+      - name: Let Xcode recognize unchanged files
         run: |
-          set +e
-          scripts/check.sh ${{ matrix.check }} 2>&1 | tee xcodebuild.log \
-            | grep --line-buffered -E "error:|TLingo/ios/.*warning:|✘|\*\* |Test run|^(Resolve Package Graph|Resolved source packages|CreateBuildDescription|Testing started)"
-          exit "${PIPESTATUS[0]}"
-      - name: Show each error with its context
-        if: failure()
-        run: grep -n -A8 -E "error:|✘" xcodebuild.log | head -400
-      - name: Show where the time went
-        if: always()
+          ci_scripts/generate-app-secrets.sh
+          scripts/stamp_sources.py
+          # Restored files have new inode numbers, which Xcode would otherwise read as changes.
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+      - name: Start compiling the iOS app
+        id: ios
+        # In the background, until it has resolved the packages that the Mac app also needs.
         run: |
-          sed -n '/Build Timing Summary/,/^\*\* /p' xcodebuild.log
-          echo "Compiled files found in the cache: $(grep -ci 'cache hit' xcodebuild.log || true)," \
-            "compiled now: $(grep -ci 'cache miss' xcodebuild.log || true)"
-      - name: Save packages and compiled files
-        # Once per set of packages, also when a test fails: they take most of the time, and app code changes with every push.
-        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+          mkdir -p "$CHECK_LOG_DIR"
+          (
+            status=0
+            scripts/check.sh build-ios > "$RUNNER_TEMP/ios.log" 2>&1 || status=$?
+            echo "$status" > "$RUNNER_TEMP/ios.status"
+          ) > /dev/null 2>&1 &
+          until [[ -f "$RUNNER_TEMP/ios.status" ]] \
+            || grep -qs "^CreateBuildDescription" "$CHECK_LOG_DIR/build-ios.log"; do sleep 1; done
+      - name: Compile the Mac app and run the unit tests
+        run: |
+          while pgrep -qf "downloadComponent MetalToolchain"; do sleep 1; done
+          scripts/check.sh test
+      - name: Finish compiling the iOS app
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        run: |
+          until [[ -f "$RUNNER_TEMP/ios.status" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/ios.log"
+          exit "$(cat "$RUNNER_TEMP/ios.status")"
+      - name: Lint Swift changes
+        if: ${{ !cancelled() }}
+        run: scripts/check.sh lint || { scripts/check.sh format; git --no-pager diff --no-color; exit 1; }
+      - name: Decide whether the next runs need this build
+        # Saving takes about a minute, and an earlier build serves well while few files differ from it.
+        id: keep
+        if: ${{ !cancelled() }}
+        env:
+          RESTORED: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          changed="$(git diff --name-only "${RESTORED##*-}" HEAD -- ios)" || changed=unknown
+          count="$(grep -c . <<< "$changed" || true)"
+          echo "Files changed since the restored build (${RESTORED:-none}): $count"
+          if [[ -z "$RESTORED" || "$GITHUB_REF" == refs/heads/main && ( "$changed" == unknown || "$count" -ge 20 ) ]]; then
+            # Test results and the packages' git histories are not needed again.
+            rm -rf .build/check/*/Logs .build/check/packages/repositories
+            du -sh .build/check/* .build/check/*/* | sort -rh | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save this build
+        if: ${{ !cancelled() && steps.keep.outputs.build == 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CHECK_CACHE_DIR }}
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Upload the full log
-        if: always()
+          key: ${{ steps.products.outputs.key }}-${{ github.run_id }}-${{ github.sha }}
+      - name: Upload the full logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-${{ matrix.check }}
-          path: xcodebuild.log
+          name: xcodebuild
+          path: ${{ env.CHECK_LOG_DIR }}
+          include-hidden-files: true
           if-no-files-found: ignore
-      - name: Lint Swift changes
-        # Its own result, whatever the build said. The job with time to spare runs it.
-        if: ${{ !cancelled() && matrix.check == 'build-ios' }}
-        run: scripts/check.sh lint || { scripts/check.sh format; git --no-pager diff --no-color; exit 1; }
