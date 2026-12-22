@@ -97,6 +97,7 @@
                 textFont: .system(size: 13, weight: .medium),
                 chevronFont: .system(size: 8),
                 foregroundColor: colors.accent,
+                hugsLanguageNames: true,
                 languageDependencies: viewModel.selectedAction?.languageDependencies ?? .none,
                 resolvedTarget: viewModel.resolvedTargetLanguage,
                 onOverrideTarget: {
@@ -286,6 +287,10 @@
                     .foregroundStyle(colors.textSecondary)
                     .lineLimit(1)
                     .layoutPriority(1)
+
+                if let evaluation = run.evaluation, evaluation.isRecommended {
+                    RecommendedResultBadge(evaluation: evaluation, iconSize: 11)
+                }
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))

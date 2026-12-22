@@ -293,7 +293,7 @@ struct ResultBottomInfoBar: View {
             progressBar(start: start)
 
         case let .success(result):
-            statusBar(icon: "checkmark.circle.fill", iconColor: colors.success) {
+            statusBar {
                 // Action buttons (only for plain text mode without supplementalTexts)
                 if result.sentencePairs.isEmpty && result.supplementalTexts.isEmpty {
                     ResultActionButtons(
@@ -314,7 +314,7 @@ struct ResultBottomInfoBar: View {
         case .failure:
             let isUnsupported = run.status.isUnsupported
             statusBar(
-                icon: isUnsupported ? "nosign" : "exclamationmark.triangle.fill",
+                failureIcon: isUnsupported ? "nosign" : "exclamationmark.triangle.fill",
                 iconColor: isUnsupported ? colors.textSecondary : colors.error
             ) {
                 if !isUnsupported {
@@ -356,18 +356,29 @@ struct ResultBottomInfoBar: View {
         }
     }
 
-    private func statusBar(icon: String, iconColor: Color, @ViewBuilder trailing: () -> some View) -> some View {
+    private func statusBar(
+        failureIcon: String? = nil,
+        iconColor: Color = .clear,
+        @ViewBuilder trailing: () -> some View
+    ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(iconColor)
-                .font(.system(size: 13))
+            if let failureIcon {
+                Image(systemName: failureIcon)
+                    .foregroundStyle(iconColor)
+                    .font(.system(size: 13))
 
-            if let duration = run.durationText {
-                caption(duration)
+                if let duration = run.durationText {
+                    caption(duration)
+                        .fixedSize()
+                }
             }
 
             if showModelName {
                 caption(run.modelDisplayName)
+            }
+
+            if let evaluation = run.evaluation, evaluation.isRecommended {
+                RecommendedResultBadge(evaluation: evaluation)
             }
 
             Spacer()
@@ -380,12 +391,15 @@ struct ResultBottomInfoBar: View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(colors.textSecondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 }
 
 // MARK: - Result Action Buttons
 
-/// A group of action buttons for result cards (diff toggle, speak, copy, replace)
+/// A group of action buttons for result cards (diff toggle, speak, copy, replace).
+/// Only the main one is tinted: Replace, or Copy where the host app does not allow replacing.
 struct ResultActionButtons: View {
     let copyText: String
     let hasDiff: Bool
@@ -407,21 +421,22 @@ struct ResultActionButtons: View {
         }
         iconButton(
             isSpeaking ? "stop.fill" : "speaker.wave.2.fill",
-            color: isSpeaking ? colors.error : colors.accent,
+            color: isSpeaking ? colors.error : colors.textSecondary,
             action: isSpeaking ? onStopSpeaking : onSpeak
         )
         .help(isSpeaking ? "Stop speaking" : "Speak text")
         CopyButton(text: copyText, action: onCopy)
             .font(.system(size: 13))
-            .foregroundStyle(colors.accent)
+            .foregroundStyle(onReplace == nil ? colors.accent : colors.textSecondary)
             .buttonStyle(.plain)
         if let onReplace {
             Button {
                 PasteboardHelper.copy(copyText)
                 onReplace(copyText)
             } label: {
-                Label("Replace", systemImage: "arrow.left.arrow.right")
+                Text("Replace")
                     .font(.system(size: 12, weight: .medium))
+                    .fixedSize()
             }
             .buttonStyle(.plain)
             .foregroundStyle(colors.accent)
@@ -436,7 +451,7 @@ struct ResultActionButtons: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 13))
-                .foregroundStyle(color ?? colors.accent)
+                .foregroundStyle(color ?? colors.textSecondary)
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)

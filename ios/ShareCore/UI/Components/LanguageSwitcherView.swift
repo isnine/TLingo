@@ -30,6 +30,8 @@ public struct LanguageSwitcherView: View {
     let chevronFont: Font
     let foregroundColor: Color?
     let showsControlBackgrounds: Bool
+    /// Fits the control to the language names: no minimum width and no Detect/Auto badges.
+    let hugsLanguageNames: Bool
     let swapButtonBackground: Color?
     let sourceOptions: [SourceLanguageOption]
     let targetOptions: [TargetLanguageOption]
@@ -67,6 +69,7 @@ public struct LanguageSwitcherView: View {
         chevronFont: Font = .system(size: 8),
         foregroundColor: Color? = nil,
         showsControlBackgrounds: Bool = true,
+        hugsLanguageNames: Bool = false,
         swapButtonBackground: Color? = nil,
         sourceOptions: [SourceLanguageOption] = SourceLanguageOption.allCases,
         targetOptions: [TargetLanguageOption] = TargetLanguageOption.selectionOptions,
@@ -95,6 +98,7 @@ public struct LanguageSwitcherView: View {
         self.chevronFont = chevronFont
         self.foregroundColor = foregroundColor
         self.showsControlBackgrounds = showsControlBackgrounds
+        self.hugsLanguageNames = hugsLanguageNames
         self.swapButtonBackground = swapButtonBackground
         self.sourceOptions = sourceOptions
         self.targetOptions = targetOptions
@@ -128,7 +132,7 @@ public struct LanguageSwitcherView: View {
     }
 
     private var chipHorizontalPadding: CGFloat {
-        usesCompactMetrics ? 8 : 10
+        usesCompactMetrics || hugsLanguageNames ? 8 : 10
     }
 
     /// Fixed control height so the chip does not resize when switching actions/languages.
@@ -138,6 +142,9 @@ public struct LanguageSwitcherView: View {
 
     /// Minimum chip width so short language names stay centered instead of hugging the text.
     private var chipMinWidth: CGFloat {
+        if hugsLanguageNames {
+            return 44
+        }
         #if os(macOS)
             return usesCompactMetrics ? 60 : 68
         #else
@@ -150,7 +157,7 @@ public struct LanguageSwitcherView: View {
     }
 
     private var directionalIconWidth: CGFloat {
-        usesCompactMetrics ? 30 : 38
+        usesCompactMetrics || hugsLanguageNames ? 30 : 38
     }
 
     private var targetDisplayName: String {
@@ -387,10 +394,17 @@ public struct LanguageSwitcherView: View {
         }
     }
 
+    private var swapIconSize: CGFloat {
+        if swapButtonBackground != nil || hugsLanguageNames {
+            return 13
+        }
+        return usesCompactMetrics ? 12 : 16
+    }
+
     private var swapLanguagesButton: some View {
         Button(action: swapLanguages) {
             Image(systemName: "arrow.left.arrow.right")
-                .font(.system(size: swapButtonBackground != nil ? 13 : usesCompactMetrics ? 12 : 16, weight: .semibold))
+                .font(.system(size: swapIconSize, weight: .semibold))
                 .foregroundStyle(swapButtonBackground == nil ? resolvedColor : colors.accent)
                 .rotationEffect(.degrees(Double(swapCount) * 180))
                 .animation(reduceMotion ? nil : .spring(duration: 0.35), value: swapCount)
@@ -435,6 +449,10 @@ public struct LanguageSwitcherView: View {
         case grouped
     }
 
+    private var showsDetectedSource: Bool {
+        selectedSourceLanguage == .auto && suggestedSourceOverride == nil && detectedSource != nil && detectedSource != .auto
+    }
+
     private func sourceButton(style: LanguageControlStyle = .standalone) -> some View {
         Button {
             sourceCode = (suggestedSourceOverride ?? selectedSourceLanguage).rawValue
@@ -444,7 +462,7 @@ public struct LanguageSwitcherView: View {
                 HStack(spacing: 3) {
                     let showDetected = detectedSource != nil && detectedSource != selectedSourceLanguage
                     if showDetected, let detected = detectedSource {
-                        if selectedSourceLanguage == .auto, suggestedSourceOverride == nil {
+                        if showsDetectedSource, !hugsLanguageNames {
                             languageModeBadge("Detect")
                         }
                         languageLabel(detected.primaryLabel)
@@ -460,6 +478,7 @@ public struct LanguageSwitcherView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityValue(hugsLanguageNames && showsDetectedSource ? Text("Detect") : Text(verbatim: ""))
         .disabled(isSourceSelectionDisabled)
         .opacity(isSourceSelectionDisabled ? 0.55 : 1)
     }
@@ -493,6 +512,7 @@ public struct LanguageSwitcherView: View {
             targetChip(resolvedOverrideTarget?.primaryLabel ?? targetDisplayName, style: style)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(hugsLanguageNames && usesAutomaticTarget ? Text("Auto") : Text(verbatim: ""))
         .disabled(isTargetSelectionDisabled)
         .opacity(isTargetSelectionDisabled ? 0.55 : 1)
     }
@@ -506,7 +526,7 @@ public struct LanguageSwitcherView: View {
     private func targetChip(_ text: String, style: LanguageControlStyle = .standalone) -> some View {
         languageControl(style: style) {
             HStack(spacing: 3) {
-                if usesAutomaticTarget {
+                if usesAutomaticTarget, !hugsLanguageNames {
                     languageModeBadge("Auto")
                 }
                 languageLabel(text)
