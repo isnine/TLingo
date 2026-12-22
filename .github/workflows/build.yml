@@ -59,7 +59,7 @@ jobs:
       - name: Measure the build products
         if: ${{ !cancelled() }}
         run: |
-          rm -rf .build/check/DerivedData/Logs
+          rm -rf .build/check/DerivedData/Logs .build/check/DerivedData/SourcePackages/repositories
           du -sh .build/check/* .build/check/DerivedData/* .build/check/DerivedData/*/* 2>/dev/null | sort -rh | head -40
       - name: Save this build for the next run
         if: ${{ !cancelled() }}

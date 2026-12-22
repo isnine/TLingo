@@ -24,7 +24,7 @@ public struct RealtimeLatency: Codable, Equatable, Sendable {
     }
 
     fileprivate static func milliseconds(from duration: TimeInterval) -> Int {
-        Int((max(0, duration) * 1000).rounded())
+        Int((max(duration, 0) * 1000).rounded())
     }
 }
 

@@ -58,7 +58,8 @@ struct SettingsView: View {
     #endif
 
     private var colors: AppColorPalette {
-        AppColors.Palette(colorScheme: colorScheme, accentTheme: preferences.accentTheme)
+        let accentTheme = preferences.accentTheme
+        return AppColors.Palette(colorScheme: colorScheme, accentTheme: accentTheme)
     }
 
     init(
