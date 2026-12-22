@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [iOS] Add a Portrait size for Picture in Picture captions, with a live waveform in its status bar
 - [iOS] Show how far behind Gemini Live captions and translations are
 - [iOS] Give Gemini your languages for better recognition, and start each sentence of its captions on a new line
+- [iOS] The best translation now gets a thumbs-up icon in the system translation panel. Tap the icon to see its scores (Premium)
+- [iOS] Show more actions and simpler result cards in the system translation panel
+- [iOS] Picture in Picture now opens even while realtime captions are still getting ready
 
 ### Fixed
 
