@@ -84,23 +84,19 @@
             hostingView.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
             hostingView.layoutSubtreeIfNeeded()
 
-            let record: SnapshotTestingConfiguration.Record? =
-                ProcessInfo.processInfo.environment["RECORD_REALTIME_LANE_SNAPSHOTS"] == "1" ? .all : nil
-            withSnapshotTesting(record: record) {
-                assertSnapshot(
-                    of: hostingView,
-                    as: .image(
-                        precision: 0.99,
-                        perceptualPrecision: 0.98,
-                        size: size
-                    ),
-                    named: name,
-                    timeout: 10,
-                    file: file,
-                    testName: testName,
-                    line: line
-                )
-            }
+            assertSnapshot(
+                of: hostingView,
+                as: .image(
+                    precision: 0.99,
+                    perceptualPrecision: 0.98,
+                    size: size
+                ),
+                named: name,
+                timeout: 10,
+                file: file,
+                testName: testName,
+                line: line
+            )
         }
 
         private static let readySnapshot = makeSnapshot(

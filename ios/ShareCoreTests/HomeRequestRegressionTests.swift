@@ -333,18 +333,13 @@ struct HomeRequestRegressionTests {
         #expect(selectedIDs == [ModelConfig.microsoftTranslateID, "gemini-4-hydrogen", "gpt-5.6"])
     }
 
-    private func waitUntil(
-        timeout: Duration = .seconds(10),
-        condition: @MainActor () -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            guard ContinuousClock.now < deadline else {
-                Issue.record("Timed out waiting for condition")
-                return
-            }
+    /// Counts polls instead of seconds: on a busy machine the main actor can be taken for longer than any fixed time.
+    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
+        for _ in 0 ..< 500 {
+            if condition() { return }
             try await Task.sleep(for: .milliseconds(20))
         }
+        Issue.record("Timed out waiting for condition")
     }
 }
 

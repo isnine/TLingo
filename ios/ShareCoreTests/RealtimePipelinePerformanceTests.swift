@@ -28,26 +28,26 @@
         @Test("Commits complete sentences and keeps the unfinished suffix pending")
         func commitsAtSentenceTerminators() {
             var state = RealtimeStreamingTranscriptState()
-            state.updatePartial("First sentence", audioOffset: 1)
+            state.updatePartial("The first sentence", audioOffset: 1)
             let pendingID = state.pendingSegment?.id
 
-            let update = state.updatePartial("First sentence. Second sentence", audioOffset: 2)
+            let update = state.updatePartial("The first sentence. The second sentence", audioOffset: 2)
             #expect(update)
             #expect(state.stableSegments.count == 1)
             #expect(state.stableSegments.first?.id == pendingID)
-            #expect(state.stableSegments.first?.text == "First sentence.")
-            #expect(state.pendingText == "Second sentence")
+            #expect(state.stableSegments.first?.text == "The first sentence.")
+            #expect(state.pendingText == "The second sentence")
         }
 
         @Test("Does not duplicate punctuation segments from cumulative partials")
         func doesNotDuplicateCompletedSentences() {
             var state = RealtimeStreamingTranscriptState()
 
-            let firstUpdate = state.updatePartial("First sentence.", audioOffset: 1)
-            let secondUpdate = state.updatePartial("First sentence. Second sentence.", audioOffset: 2)
+            let firstUpdate = state.updatePartial("The first sentence.", audioOffset: 1)
+            let secondUpdate = state.updatePartial("The first sentence. The second sentence.", audioOffset: 2)
             #expect(firstUpdate)
             #expect(secondUpdate)
-            #expect(state.stableSegments.map(\.text) == ["First sentence.", "Second sentence."])
+            #expect(state.stableSegments.map(\.text) == ["The first sentence.", "The second sentence."])
         }
 
         @Test("Uses a likely sentence start after twenty words")

@@ -277,10 +277,12 @@ import Testing
                 while translatedSources.count < expectedCount {
                     try? await Task.sleep(for: .milliseconds(20))
                 }
-                #expect(runtime.snapshot.latency == nil)
+                // Recognition latency is live; translation latency waits for the newest segment.
+                #expect(runtime.snapshot.latency?.recognitionMilliseconds == 200)
+                #expect(runtime.snapshot.latency?.translationMilliseconds == nil)
                 continuations.removeFirst().resume()
             }
-            while runtime.snapshot.latency == nil {
+            while runtime.snapshot.latency?.translationMilliseconds == nil {
                 await Task.yield()
             }
             #expect(translatedSources == ["First.", "Second.", "Third."])
@@ -501,7 +503,7 @@ import Testing
         func persistsLaneOrderAndPrimaryLane() throws {
             try withLaneDefaults { defaults, load in
                 let first = lane(.appleSpeech, .appleTranslator)
-                let second = lane(.appleSpeech, .appleTranslationRealtime)
+                let second = lane(.appleSpeech, .transcriptionOnly)
                 save([first, second], primary: second.id, to: defaults)
                 let loaded = load()
                 #expect(loaded.configurations == [first, second])
@@ -509,31 +511,38 @@ import Testing
             }
         }
 
-        @Test("Migrates retired Azure provider without dropping other lanes")
-        func migratesRetiredAzureProvider() throws {
+        @Test("Migrates retired providers without dropping other lanes")
+        func migratesRetiredProviders() throws {
             try withLaneDefaults { defaults, load in
-                let retiredLaneID = UUID()
+                let azureLaneID = UUID()
+                let appleRealtimeLaneID = UUID()
                 let retainedLaneID = UUID()
                 let storedLanes: [[String: String]] = [
                     [
-                        "id": retiredLaneID.uuidString,
+                        "id": azureLaneID.uuidString,
                         "recognitionModelID": RecognitionModelDescriptor.appleSpeech.id,
                         "translationProvider": "azure_gpt_realtime_translator",
                     ],
                     [
-                        "id": retainedLaneID.uuidString,
+                        "id": appleRealtimeLaneID.uuidString,
                         "recognitionModelID": RecognitionModelDescriptor.cohereTranscribe2Nano.id,
                         "translationProvider": RealtimeTranslationProvider.appleTranslationRealtime.rawValue,
+                    ],
+                    [
+                        "id": retainedLaneID.uuidString,
+                        "recognitionModelID": RecognitionModelDescriptor.appleSpeech.id,
+                        "translationProvider": RealtimeTranslationProvider.transcriptionOnly.rawValue,
                     ],
                 ]
                 let storedData = try JSONSerialization.data(withJSONObject: storedLanes)
                 defaults.set(storedData, forKey: "realtime_lane_configurations")
                 defaults.set(retainedLaneID.uuidString, forKey: "realtime_primary_lane_id")
                 let loaded = load()
-                #expect(loaded.configurations.map(\.id) == [retiredLaneID, retainedLaneID])
+                #expect(loaded.configurations.map(\.id) == [azureLaneID, appleRealtimeLaneID, retainedLaneID])
                 #expect(loaded.configurations.map(\.translationProvider) == [
                     .appleTranslator,
-                    .appleTranslationRealtime,
+                    .appleTranslator,
+                    .transcriptionOnly,
                 ])
                 #expect(loaded.primaryLaneID == retainedLaneID)
             }
@@ -586,7 +595,7 @@ import Testing
                 elapsed: 5
             )
             let segment = RealtimeRecognitionSegment(
-                text: "First sentence. Second sentence.",
+                text: "The first sentence. The second sentence.",
                 startOffset: 1,
                 endOffset: 5,
                 speakerID: "S01",

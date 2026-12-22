@@ -103,12 +103,24 @@ struct RealtimeIncrementalTranslationStateTests {
     func schedulesFinalTranslationsFromSourceSentencePunctuation() throws {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
-            committedText: "First. Second? Third!\n\n第四句。第五句？",
+            committedText: "Dogs bark outside. Where is everyone? Rain fell overnight!\n\n第四句。第五句？",
             pendingText: ""
         )
         let requests = state.finalRequests()
-        #expect(requests.map(\.translationText) == ["First.", "Second?", "Third!", "第四句。", "第五句？"])
-        #expect(state.sourceSegments == ["First.", "Second?", "Third!", "第四句。", "第五句？"])
+        let sentences = ["Dogs bark outside.", "Where is everyone?", "Rain fell overnight!", "第四句。", "第五句？"]
+        #expect(requests.map(\.translationText) == sentences)
+        #expect(state.sourceSegments == sentences)
+    }
+
+    @Test("Translates a very short sentence together with the next one")
+    func translatesShortSentenceWithNextOne() throws {
+        var state = RealtimeIncrementalTranslationState()
+        state.updateSources(committedText: "", pendingText: "Why? ")
+        #expect(state.finalRequests().isEmpty)
+        #expect(state.pendingSourceText == "Why?")
+
+        state.updateSources(committedText: "Why? That makes no sense. 好。走吧。", pendingText: "")
+        #expect(state.finalRequests().map(\.translationText) == ["Why? That makes no sense.", "好。", "走吧。"])
     }
 
     @Test("Promotes completed partial sentences to final translation requests")
@@ -116,13 +128,13 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "First. Second? unfinished"
+            pendingText: "Dogs bark outside. Where is everyone? unfinished"
         )
         let requests = state.finalRequests()
-        #expect(state.translationSourceText == "First.\n\nSecond?")
+        #expect(state.translationSourceText == "Dogs bark outside.\n\nWhere is everyone?")
         #expect(state.pendingSourceText == "unfinished")
-        #expect(state.sourceSegments == ["First.", "Second?"])
-        #expect(requests.map(\.translationText) == ["First.", "Second?"])
+        #expect(state.sourceSegments == ["Dogs bark outside.", "Where is everyone?"])
+        #expect(requests.map(\.translationText) == ["Dogs bark outside.", "Where is everyone?"])
     }
 
     @Test("Holds the last unconfirmed sentence until text follows it")
@@ -144,14 +156,14 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "First. Second? unfinished"
+            pendingText: "Dogs bark outside. Where is everyone? unfinished"
         )
         let requests = state.finalRequests()
         let applied = state.translateAll(requests)
         #expect(applied == [true, true])
         #expect(state.sentencePairs == [
-            SentencePair(original: "First.", translation: "翻译 First."),
-            SentencePair(original: "Second?", translation: "翻译 Second?"),
+            SentencePair(original: "Dogs bark outside.", translation: "翻译 Dogs bark outside."),
+            SentencePair(original: "Where is everyone?", translation: "翻译 Where is everyone?"),
         ])
     }
 
@@ -160,17 +172,17 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "First. Second? unfinished"
+            pendingText: "Dogs bark outside. Where is everyone? unfinished"
         )
         let initialRequests = state.finalRequests()
         _ = state.translateAll(initialRequests)
         state.updateSources(
             committedText: "",
-            pendingText: "First. Second? Third. unfinished"
+            pendingText: "Dogs bark outside. Where is everyone? Rain fell overnight. unfinished"
         )
         let followUpRequests = state.finalRequests()
 
-        #expect(followUpRequests.map(\.translationText) == ["Third."])
+        #expect(followUpRequests.map(\.translationText) == ["Rain fell overnight."])
     }
 
     @Test("Retranslates completed partial sentence after ASR correction")
@@ -252,20 +264,20 @@ struct RealtimeIncrementalTranslationStateTests {
     func keepsTranslationTextAlignedToSourceSegment() throws {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
-            committedText: "First. Second?",
+            committedText: "Dogs bark outside. Where is everyone?",
             pendingText: ""
         )
         let requests = state.finalRequests()
-        #expect(requests.map(\.translationText) == ["First.", "Second?"])
+        #expect(requests.map(\.translationText) == ["Dogs bark outside.", "Where is everyone?"])
         let firstRequest = try #require(requests.first)
         let pairs = [
-            SentencePair(original: "First.", translation: "第一句。"),
+            SentencePair(original: "Dogs bark outside.", translation: "第一句。"),
             SentencePair(original: "Extra.", translation: "拆开的补充。"),
         ]
         let appliedFirstTranslation = state.applyFinal("第一句。拆开的补充。", pairs: pairs, for: firstRequest)
         #expect(appliedFirstTranslation)
         #expect(state.sentencePairs == [
-            SentencePair(original: "First.", translation: "第一句。 拆开的补充。"),
+            SentencePair(original: "Dogs bark outside.", translation: "第一句。 拆开的补充。"),
         ])
         #expect(state.translatedText == "第一句。 拆开的补充。")
     }
@@ -377,7 +389,7 @@ struct RealtimeIncrementalTranslationStateTests {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
             committedText: "",
-            pendingText: "First. unfinished"
+            pendingText: "Dogs bark outside. unfinished"
         )
         let scheduledPartialRequest = state.partialRequest()
         let partialRequest = try #require(scheduledPartialRequest)
@@ -385,23 +397,23 @@ struct RealtimeIncrementalTranslationStateTests {
         #expect(appliedPartialTranslation)
         state.updateSources(
             committedText: "",
-            pendingText: "First. Second? unfinished"
+            pendingText: "Dogs bark outside. Where is everyone? unfinished"
         )
         #expect(state.pendingSourceText == "unfinished")
         #expect(state.pendingTranslatedText == "未完成")
-        #expect(!state.sentencePairs.contains(SentencePair(original: "Second?", translation: "未完成")))
+        #expect(!state.sentencePairs.contains(SentencePair(original: "Where is everyone?", translation: "未完成")))
     }
 
     @Test("Does not enqueue duplicate final requests for repeated identical sentences")
     func doesNotEnqueueDuplicateFinalRequestsForRepeatedSentences() throws {
         var state = RealtimeIncrementalTranslationState()
         state.updateSources(
-            committedText: "Cool. Cool. Cool.",
+            committedText: "That is cool. That is cool. That is cool.",
             pendingText: ""
         )
         let requests = state.finalRequests()
 
-        #expect(requests.map(\.translationText) == ["Cool."])
+        #expect(requests.map(\.translationText) == ["That is cool."])
     }
 
     @Test("Keeps every translated sentence displayed once the segment count exceeds the cache limit")

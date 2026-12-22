@@ -26,7 +26,7 @@ struct TranslationEvaluationServiceTests {
         let request = try #require(EvaluationMockURLProtocol.request)
         let bodyData = try #require(EvaluationMockURLProtocol.requestBody)
         #expect(request.httpMethod == "POST")
-        #expect(request.url?.path == "/api/translate/evaluate")
+        #expect(request.url == CloudServiceConstants.endpoint.appendingPathComponent("translate/evaluate"))
         let timestamp = try #require(request.value(forHTTPHeaderField: "X-Timestamp"))
         #expect(request.value(forHTTPHeaderField: "X-Signature") == CloudAuthHelper.generateSignature(
             timestamp: timestamp, path: "/translate/evaluate"

@@ -280,11 +280,11 @@ struct RealtimeCaptionDisplayTests {
     func splitsVisibleSourceCaptionsBySourceSentencePunctuation() {
         let lines = RealtimeCaptionDisplay.lines(
             from: [],
-            translatedSource: "First. Second? 第三句。"
+            translatedSource: "The first sentence. The second sentence? 第三句。"
         )
 
         #expect(lines.map(\.kind) == [.source, .source, .source])
-        #expect(lines.map(\.text) == ["First.", "Second?", "第三句。"])
+        #expect(lines.map(\.text) == ["The first sentence.", "The second sentence?", "第三句。"])
     }
 
     @Test("Keeps pending source captions as one pending line")

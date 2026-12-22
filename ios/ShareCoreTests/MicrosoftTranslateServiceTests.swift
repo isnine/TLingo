@@ -24,7 +24,7 @@ struct MicrosoftTranslateServiceTests {
 
         #expect(request.httpMethod == "POST")
         #expect(request.url?.query == nil)
-        #expect(request.url?.path == "/api/translate/microsoft")
+        #expect(request.url == CloudServiceConstants.endpoint.appendingPathComponent("translate/microsoft"))
         let timestamp = try #require(request.value(forHTTPHeaderField: "X-Timestamp"))
         #expect(request.value(forHTTPHeaderField: "X-Signature") == CloudAuthHelper.generateSignature(
             timestamp: timestamp, path: "/translate/microsoft"
