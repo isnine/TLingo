@@ -501,6 +501,131 @@
         }
       }
     },
+    "Add a Portrait size for Picture in Picture captions, with a live waveform in its status bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة حجم عمودي لتسميات صورة داخل صورة، مع موجة صوتية مباشرة في شريط الحالة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en stående størrelse til billed-i-billede-undertekster med en live lydbølge i statuslinjen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Hochformatgröße für Bild-in-Bild-Untertitel mit einer Live-Wellenform in der Statusleiste hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Portrait size for Picture in Picture captions, with a live waveform in its status bar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade un tamaño vertical para los subtítulos de imagen dentro de imagen, con una forma de onda en directo en la barra de estado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez un format portrait pour les sous-titres en incrustation d’image, avec une forme d’onde en direct dans la barre d’état"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan ukuran Potret untuk teks Gambar dalam Gambar, dengan bentuk gelombang langsung di bar status"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi una dimensione verticale per i sottotitoli in Picture in Picture, con una forma d’onda in tempo reale nella barra di stato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピクチャ・イン・ピクチャのキャプションに縦長サイズを追加し、ステータスバーにリアルタイムの波形を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 속 화면 자막에 세로 크기를 추가하고 상태 막대에 실시간 파형 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan saiz Potret untuk kapsyen Gambar dalam Gambar, dengan bentuk gelombang langsung dalam bar statusnya"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til en stående størrelse for bilde-i-bilde-teksting, med en direkte bølgeform i statuslinjen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een staand formaat toe voor beeld-in-beeldondertiteling, met een live golfvorm in de statusbalk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj pionowy rozmiar napisów w trybie obraz w obrazie z przebiegiem dźwięku na żywo na pasku stanu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione um tamanho vertical para as legendas de Imagem sobre Imagem, com uma forma de onda ao vivo na barra de status"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till en stående storlek för bild-i-bild-undertexter med en vågform i realtid i statusfältet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resim İçinde Resim altyazıları için durum çubuğunda canlı dalga biçimi bulunan dikey bir boyut ekleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為子母畫面字幕加入直向尺寸，並在狀態列顯示即時波形"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为画中画字幕添加竖屏尺寸，并在状态栏中显示实时波形"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為子母畫面字幕加入直向尺寸，並在狀態列顯示即時波形"
+          }
+        }
+      }
+    },
     "Add an Apple Watch app that shows live captions, with a choice of realtime models" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4626,6 +4751,131 @@
         }
       }
     },
+    "Give Gemini your languages for better recognition, and start each sentence of its captions on a new line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زوّد Gemini بلغاتك لتحسين التعرّف، وابدأ كل جملة من تسمياته التوضيحية في سطر جديد"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angiv dine sprog til Gemini for bedre genkendelse, og start hver sætning i underteksterne på en ny linje"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile Gemini deine Sprachen für eine bessere Erkennung mit und beginne jeden Satz der Untertitel in einer neuen Zeile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give Gemini your languages for better recognition, and start each sentence of its captions on a new line"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indica tus idiomas a Gemini para mejorar el reconocimiento y empieza cada frase de sus subtítulos en una línea nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez vos langues à Gemini pour améliorer la reconnaissance et commencez chaque phrase de ses sous-titres sur une nouvelle ligne"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berikan bahasa Anda kepada Gemini untuk meningkatkan pengenalan, dan mulai setiap kalimat teksnya di baris baru"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indica a Gemini le tue lingue per migliorare il riconoscimento e inizia ogni frase dei suoi sottotitoli su una nuova riga"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認識精度を高めるために使用言語をGeminiに指定し、キャプションの文ごとに改行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인식 성능을 높이도록 Gemini에 사용 언어를 알려주고 자막의 각 문장을 새 줄에서 시작"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berikan bahasa anda kepada Gemini untuk pengecaman yang lebih baik dan mulakan setiap ayat kapsyennya pada baris baharu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppgi språkene dine til Gemini for bedre gjenkjenning, og start hver setning i tekstingen på en ny linje"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef je talen door aan Gemini voor betere herkenning en begin elke zin in de ondertiteling op een nieuwe regel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podaj Gemini swoje języki, aby poprawić rozpoznawanie, i zaczynaj każde zdanie napisów od nowego wiersza"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe seus idiomas ao Gemini para melhorar o reconhecimento e inicie cada frase das legendas em uma nova linha"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ange dina språk för Gemini för bättre igenkänning och börja varje mening i undertexterna på en ny rad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha iyi tanıma için dillerinizi Gemini’ye bildirin ve altyazılarındaki her cümleyi yeni bir satırda başlatın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向 Gemini 提供你的語言，以改善辨識效果，並在字幕中以新的一行開始每個句子"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向 Gemini 提供你的语言以提高识别效果，并让字幕中的每个句子从新的一行开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向 Gemini 提供你的語言以改善辨識效果，並讓字幕中的每個句子從新的一行開始"
+          }
+        }
+      }
+    },
     "Got It" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7122,6 +7372,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換模型比較時，讓結果選項頁尾保持在原位，不再於卡片之間移動"
+          }
+        }
+      }
+    },
+    "Keep your actions when their file cannot be read once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احتفظ بإجراءاتك عند تعذّر قراءة ملفها لمرة واحدة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold dine handlinger, når deres fil ikke kan læses én gang"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktionen behalten, wenn ihre Datei einmal nicht gelesen werden kann"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your actions when their file cannot be read once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva tus acciones cuando no se pueda leer su archivo una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservez vos actions lorsque leur fichier ne peut pas être lu une fois"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pertahankan tindakan Anda saat filenya tidak dapat dibaca satu kali"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni le tue azioni quando il relativo file non può essere letto una volta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションのファイルを一度読み込めなかった場合も、アクションを保持"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동작 파일을 한 번 읽지 못해도 동작 유지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kekalkan tindakan anda apabila failnya tidak dapat dibaca sekali"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold handlingene dine når filen deres ikke kan leses én gang"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behoud je acties als het bijbehorende bestand een keer niet kan worden gelezen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowaj swoje czynności, gdy jednorazowo nie można odczytać ich pliku"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha suas ações quando o arquivo delas não puder ser lido uma vez"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behåll dina åtgärder när deras fil inte kan läsas vid ett enstaka tillfälle"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosyaları bir kez okunamadığında eylemlerinizi koruyun"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當無法讀取動作檔案一次時，保留你的動作"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当操作文件有一次无法读取时，保留你的操作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當動作檔案有一次無法讀取時，保留你的動作"
           }
         }
       }
@@ -12001,6 +12376,131 @@
         }
       }
     },
+    "Reconnect Gemini Live automatically when the connection drops" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعِد توصيل Gemini Live تلقائيًا عند انقطاع الاتصال"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opret automatisk forbindelse til Gemini Live igen, når forbindelsen afbrydes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live automatisch erneut verbinden, wenn die Verbindung abbricht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect Gemini Live automatically when the connection drops"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a conectar Gemini Live automáticamente cuando se pierda la conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez automatiquement Gemini Live lorsque la connexion est interrompue"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hubungkan kembali Gemini Live secara otomatis saat koneksi terputus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riconnetti automaticamente Gemini Live quando la connessione si interrompe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続が切れたときにGemini Liveに自動で再接続"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결이 끊어지면 Gemini Live에 자동으로 다시 연결"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sambungkan semula Gemini Live secara automatik apabila sambungan terputus"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koble til Gemini Live automatisk igjen når forbindelsen brytes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak automatisch opnieuw verbinding met Gemini Live als de verbinding wegvalt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie ponownie połącz z Gemini Live po utracie połączenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconecte o Gemini Live automaticamente quando a conexão cair"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återanslut automatiskt till Gemini Live när anslutningen bryts"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı kesildiğinde Gemini Live’a otomatik olarak yeniden bağlanın"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷時自動重新連接 Gemini Live"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接中断时自动重新连接 Gemini Live"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷時自動重新連接 Gemini Live"
+          }
+        }
+      }
+    },
     "Redesign floating captions for readability over any background" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16251,6 +16751,131 @@
         }
       }
     },
+    "Show how far behind Gemini Live captions and translations are" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعرض مدى تأخر تسميات Gemini Live التوضيحية وترجماتها"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis, hvor meget Gemini Live-undertekster og -oversættelser er forsinkede"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigen, wie weit Untertitel und Übersetzungen von Gemini Live hinterherhinken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show how far behind Gemini Live captions and translations are"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra cuánto retraso tienen los subtítulos y las traducciones de Gemini Live"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichez le retard des sous-titres et des traductions de Gemini Live"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan seberapa besar keterlambatan teks dan terjemahan Gemini Live"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra il ritardo dei sottotitoli e delle traduzioni di Gemini Live"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Liveのキャプションと翻訳の遅延時間を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live 자막과 번역이 얼마나 지연되는지 표시"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tunjukkan sejauh mana kelewatan kapsyen dan terjemahan Gemini Live"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis hvor forsinket teksting og oversettelser fra Gemini Live er"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon hoeveel vertraging de ondertiteling en vertalingen van Gemini Live hebben"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj opóźnienie napisów i tłumaczeń Gemini Live"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostre o atraso das legendas e traduções do Gemini Live"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa hur fördröjda undertexter och översättningar från Gemini Live är"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini Live altyazılarının ve çevirilerinin ne kadar geciktiğini gösterin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 Gemini Live 字幕和翻譯的延遲時間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示 Gemini Live 字幕和翻译的延迟时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 Gemini Live 字幕和翻譯的延遲時間"
+          }
+        }
+      }
+    },
     "Show model download speed, remaining time, and clearer retry guidance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18251,6 +18876,131 @@
         }
       }
     },
+    "Stop Cohere model loads from cancelling each other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امنع عمليات تحميل نماذج Cohere من إلغاء بعضها بعضًا"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forhindr indlæsninger af Cohere-modeller i at annullere hinanden"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verhindern, dass sich Ladevorgänge von Cohere-Modellen gegenseitig abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Cohere model loads from cancelling each other"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evita que las cargas de modelos de Cohere se cancelen entre sí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empêchez les chargements de modèles Cohere de s’annuler mutuellement"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cegah pemuatan model Cohere saling membatalkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impedisci che i caricamenti dei modelli Cohere si annullino a vicenda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohereモデルの読み込みが互いにキャンセルされないようにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere 모델 로드가 서로 취소되지 않도록 방지"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halang pemuatan model Cohere daripada membatalkan satu sama lain"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hindre at innlastinger av Cohere-modeller avbryter hverandre"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voorkom dat het laden van Cohere-modellen elkaar annuleert"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapobiegaj wzajemnemu anulowaniu ładowania modeli Cohere"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impeça que os carregamentos de modelos Cohere cancelem uns aos outros"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förhindra att inläsningar av Cohere-modeller avbryter varandra"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere modeli yüklemelerinin birbirini iptal etmesini önleyin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防止 Cohere 模型載入作業互相取消"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防止 Cohere 模型加载任务相互取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防止 Cohere 模型載入作業互相取消"
+          }
+        }
+      }
+    },
     "Stop realtime captions and translations from flickering or disappearing while speech is still being recognized" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19497,6 +20247,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你唔喺度期間，TLingo 收到咗 %lld 個更新"
+          }
+        }
+      }
+    },
+    "Tell you when a realtime recording cannot be saved to History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أخبرك عندما يتعذّر حفظ تسجيل في الوقت الفعلي في السجل"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giv dig besked, når en optagelse i realtid ikke kan gemmes i Historik"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dich benachrichtigen, wenn eine Echtzeitaufnahme nicht im Verlauf gespeichert werden kann"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell you when a realtime recording cannot be saved to History"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avísate cuando no se pueda guardar una grabación en tiempo real en el historial"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avertir lorsqu’un enregistrement en temps réel ne peut pas être enregistré dans l’historique"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beri tahu Anda saat rekaman real-time tidak dapat disimpan ke Riwayat"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvisati quando una registrazione in tempo reale non può essere salvata nella cronologia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイム録音を履歴に保存できないときに通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 녹음을 기록에 저장할 수 없을 때 알림"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beritahu anda apabila rakaman masa nyata tidak dapat disimpan ke Sejarah"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsle deg når et sanntidsopptak ikke kan lagres i loggen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef een melding als een realtimeopname niet in de geschiedenis kan worden bewaard"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadamiaj, gdy nie można zapisać nagrania w czasie rzeczywistym w historii"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avise quando uma gravação em tempo real não puder ser salva no Histórico"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddela dig när en inspelning i realtid inte kan sparas i historiken"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek zamanlı bir kayıt Geçmiş’e kaydedilemediğinde sizi bilgilendirin"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法將即時錄音儲存至記錄時通知你"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将实时录音存入历史记录时通知你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法將即時錄音儲存至歷史記錄時通知你"
           }
         }
       }

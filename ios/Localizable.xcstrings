@@ -54470,7 +54470,8 @@
             "value" : "HTTP %1$lld: %2$@"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "HTTP error %lld" : {
       "localizations" : {

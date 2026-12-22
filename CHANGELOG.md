@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.17] - 2026-12-21
+
+### Improved
+
+- [iOS] Add a Portrait size for Picture in Picture captions, with a live waveform in its status bar
+- [iOS] Show how far behind Gemini Live captions and translations are
+- [iOS] Give Gemini your languages for better recognition, and start each sentence of its captions on a new line
+
+### Fixed
+
+- [Both] Tell you when a realtime recording cannot be saved to History
+- [Both] Reconnect Gemini Live automatically when the connection drops
+- [Both] Keep your actions when their file cannot be read once
+- [Both] Stop Cohere model loads from cancelling each other
+
 ## [5.7.16] - 2026-12-12
 
 ### Improved

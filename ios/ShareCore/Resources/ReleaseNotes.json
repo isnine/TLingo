@@ -1,6 +1,48 @@
 {
   "releases": [
     {
+      "version": "5.7.17",
+      "items": [
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Add a Portrait size for Picture in Picture captions, with a live waveform in its status bar"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Show how far behind Gemini Live captions and translations are"
+        },
+        {
+          "kind": "improved",
+          "platforms": [
+            "ios"
+          ],
+          "text": "Give Gemini your languages for better recognition, and start each sentence of its captions on a new line"
+        },
+        {
+          "kind": "fixed",
+          "text": "Tell you when a realtime recording cannot be saved to History"
+        },
+        {
+          "kind": "fixed",
+          "text": "Reconnect Gemini Live automatically when the connection drops"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep your actions when their file cannot be read once"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop Cohere model loads from cancelling each other"
+        }
+      ]
+    },
+    {
       "version": "5.7.16",
       "items": [
         {
