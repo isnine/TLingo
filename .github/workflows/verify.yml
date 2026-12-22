@@ -1,5 +1,6 @@
 name: Verify
 
+# Repository rules only, so it needs no Mac and answers within a minute. build.yml lints the Swift code.
 on:
   pull_request:
   push:
@@ -12,19 +13,13 @@ jobs:
       github.event_name == 'push' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
       !startsWith(github.head_ref, 'claude/')
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          # The lint step compares with main; a shallow clone has no main to compare with.
+          # The whitespace check compares with main; a shallow clone has no main to compare with.
           fetch-depth: 0
       - name: Check whitespace and conflict markers
         run: git diff --check "$(git merge-base origin/main HEAD)" HEAD
       - name: Run repository invariant checks
         run: scripts/check.sh repo
-      - name: Lint Swift changes
-        run: scripts/check.sh lint
-      - name: Show the patch SwiftFormat would make
-        # An agent without a Mac can apply it from this log.
-        if: failure()
-        run: scripts/check.sh format && git --no-pager diff --no-color

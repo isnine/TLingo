@@ -104,19 +104,29 @@ in sync, and a few rules that keep `HomeViewModel` and `LLMService` fast. Its me
 ./ci_scripts/generate-app-secrets.sh   # once; writes placeholders when no keys are set
 scripts/check.sh repo                  # repository rules; works on Linux
 scripts/check.sh lint                  # SwiftFormat, and SwiftLint where installed, on files changed since origin/main
-scripts/check.sh format                # let SwiftFormat fix those files; a failed Verify run prints this as a patch
+scripts/check.sh format                # let SwiftFormat fix those files; a failed lint in the cloud prints this as a patch
 scripts/check.sh test                  # ShareCoreTests on macOS
 scripts/check.sh test -only-testing:ShareCoreTests/DeepLinkTests
 scripts/check.sh build-ios             # app, watch app and extensions
 ```
 
-Without a Mac, push to a `claude/…` branch. GitHub Actions runs the same commands (`Build and test`, about ten
-minutes, and `Verify`). Read errors from the job log:
+Without a Mac, push to a `claude/…` branch. GitHub Actions runs the same commands: `Verify` checks the repository rules
+on Linux, and `Build and test` runs `test` and `build-ios` (with the lint) on Xcode 27. The Mac jobs keep packages and
+compiled files in a cache that is renewed when `Package.resolved` or Xcode changes; such a run takes longer. Read errors
+from the job log:
 
 ```bash
 gh api "repos/isnine/tlingo/actions/runs?branch=<branch>&per_page=5" --jq '.workflow_runs[] | {id, name, status, conclusion}'
 gh api repos/isnine/tlingo/actions/runs/<run>/jobs --jq '.jobs[] | {id, name, conclusion}'
 gh api repos/isnine/tlingo/actions/jobs/<job>/logs | grep -E "error:|✘"
+```
+
+After a deliberate visual change, record the reference images again on a Mac and look at each one before you commit it:
+
+```bash
+TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all scripts/check.sh test \
+  -only-testing:ShareCoreTests/ResultRenderingSnapshotTests \
+  -only-testing:ShareCoreTests/RealtimeLaneWorkspaceSnapshotTests
 ```
 
 Xcode Cloud (`AITranslator | Release`) archives both platforms for the App Store and runs no tests. Nothing automated

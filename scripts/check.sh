@@ -28,6 +28,7 @@ xcode() {
     # Nothing here reads the index, and every machine that runs this is Apple silicon.
     xcodebuild -project ios/AITranslator.xcodeproj -scheme TLingo -configuration Debug \
         -skipPackagePluginValidation -skipMacroValidation -showBuildTimingSummary \
+        -onlyUsePackageVersionsFromResolvedFile \
         ${cache[@]+"${cache[@]}"} \
         CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ARCHS=arm64 "$@"
 }
@@ -65,7 +66,9 @@ case "$command" in
         exit "$status"
         ;;
     test)
-        xcode -destination 'platform=macOS,arch=arm64' -only-testing:ShareCoreTests test "$@"
+        # xcodebuild runs the union of its filters, so the whole target only counts when no filter is given.
+        [[ "$*" == *-only-testing:* ]] || set -- -only-testing:ShareCoreTests "$@"
+        xcode -destination 'platform=macOS,arch=arm64' test "$@"
         ;;
     build-ios)
         xcode -destination 'generic/platform=iOS Simulator' build "$@"

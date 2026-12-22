@@ -1,7 +1,8 @@
 name: Build and test
 
-# Compiles the app and runs ShareCoreTests, which Xcode Cloud does not do.
+# Compiles the app, runs ShareCoreTests and checks the Swift style, which Xcode Cloud does not do.
 # Agent branches get this on every push, so a change can be verified without a local Xcode.
+# One account gets five Macs at a time, so everything that needs a Mac shares these two jobs.
 on:
   pull_request:
   push:
@@ -29,6 +30,9 @@ jobs:
       CHECK_CACHE_DIR: ${{ github.workspace }}/.build/check
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The lint step compares with main; a shallow clone has no main to compare with.
+          fetch-depth: 0
       - name: Read the Xcode version
         id: xcode
         run: echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
@@ -54,11 +58,8 @@ jobs:
         if: always()
         run: |
           sed -n '/Build Timing Summary/,/^\*\* /p' xcodebuild.log
-          du -sh "$CHECK_CACHE_DIR"/* || true
-          grep -cE "^SwiftCompile " xcodebuild.log || true
-          grep -E "^SwiftCompile |^CompileC |^SwiftEmitModule " xcodebuild.log | grep -oE "normal [a-z0-9_]+" | sort | uniq -c || true
-          grep -oE "\(in target '[^']+'" xcodebuild.log | sort | uniq -c | sort -rn | head -60 || true
-          grep -iE "cache hit|cache miss|compilation cache" xcodebuild.log | sort | uniq -c | sort -rn | head -20 || true
+          echo "Compiled files found in the cache: $(grep -ci 'cache hit' xcodebuild.log || true)," \
+            "compiled now: $(grep -ci 'cache miss' xcodebuild.log || true)"
       - name: Save packages and compiled files
         # Once per set of packages, also when a test fails: they take most of the time, and app code changes with every push.
         if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
@@ -73,3 +74,7 @@ jobs:
           name: xcodebuild-${{ matrix.check }}
           path: xcodebuild.log
           if-no-files-found: ignore
+      - name: Lint Swift changes
+        # Its own result, whatever the build said. The job with time to spare runs it.
+        if: ${{ !cancelled() && matrix.check == 'build-ios' }}
+        run: scripts/check.sh lint || { scripts/check.sh format; git --no-pager diff --no-color; exit 1; }
