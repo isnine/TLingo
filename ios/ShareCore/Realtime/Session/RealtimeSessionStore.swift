@@ -399,11 +399,11 @@ public final class RealtimeSessionStore: ObservableObject {
         do {
             try await ensureAppleTranslateLanguagesInstalledIfNeeded()
         } catch {
-            guard shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+            guard ownsStart(sessionID) else { return }
             handleStartFailure(error)
             return
         }
-        guard shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+        guard ownsStart(sessionID) else { return }
 
         resetTranscript()
         isPaused = false
@@ -434,6 +434,10 @@ public final class RealtimeSessionStore: ObservableObject {
                     )
                 }
             #endif
+            guard ownsStart(sessionID) else {
+                await stopAbandonedStart()
+                return
+            }
             let audioSampleRate = try await startRecognition(sessionID: sessionID)
             #if os(macOS)
                 if importedAudioURL != nil {
@@ -444,8 +448,8 @@ public final class RealtimeSessionStore: ObservableObject {
                     startRealtimeHistorySessionIfNeeded()
                 }
             #endif
-            guard shouldAcceptRealtimeCallback(sessionID: sessionID) else {
-                await stop()
+            guard ownsStart(sessionID) else {
+                await stopAbandonedStart()
                 return
             }
             #if os(macOS)
@@ -475,8 +479,8 @@ public final class RealtimeSessionStore: ObservableObject {
                     throw RealtimeIPhoneAudioPreflightFailure.appleTranslateUnavailable
                 }
             #endif
-            guard shouldAcceptRealtimeCallback(sessionID: sessionID) else {
-                await stop()
+            guard ownsStart(sessionID) else {
+                await stopAbandonedStart()
                 return
             }
             if let pendingStartFailure {
@@ -486,11 +490,34 @@ public final class RealtimeSessionStore: ObservableObject {
             statusText = String(localized: "Listening to \(inputSource.title)")
             logRealtime("start succeeded input=\(inputSource.rawValue) sampleRate=\(audioSampleRate)")
         } catch {
-            guard shouldAcceptRealtimeCallback(sessionID: sessionID) else { return }
+            guard ownsStart(sessionID) else {
+                await stopAbandonedStart()
+                return
+            }
             await stop()
             logRealtime("start failed error=\(Self.describe(error))")
             handleStartFailure(error)
         }
+    }
+
+    /// False once `stop()` begins, unlike the callback check, which still accepts a draining session.
+    private func ownsStart(_ sessionID: UUID) -> Bool {
+        Self.shouldAcceptRealtimeCallback(
+            sessionID: sessionID,
+            activeSessionID: activeSessionID,
+            isStopping: isStopping
+        )
+    }
+
+    /// A `stop()` that ran while `start()` was suspended may have missed capture that opened after it.
+    private func stopAbandonedStart() async {
+        // Unstructured so a cancelled caller still waits.
+        await Task {
+            while isStopping {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }.value
+        await stop()
     }
 
     public func stop() async {

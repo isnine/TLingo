@@ -575,7 +575,7 @@ extension HomeViewModel {
         }
     }
 
-    func cancelActiveRequest(clearResults: Bool, resetsLanguages: Bool = true) {
+    public func cancelActiveRequest(clearResults: Bool, resetsLanguages: Bool = true) {
         currentRequestTask?.cancel()
         currentRequestTask = nil
         evaluationTask?.cancel()

@@ -1162,8 +1162,9 @@ public final class HomeViewModel: ObservableObject {
     /// This should NOT cancel or restart other model runs.
     public func retryRun(runID: String) {
         guard let context = activeRequestContext else {
-            // The no-model error card has no request context; run the selected action again.
-            if modelRuns.contains(where: { $0.id == runID && $0.model.id == "error" }) {
+            // The no-model error card and results handed over from another window have no request
+            // context; run the selected action again.
+            if modelRuns.contains(where: { $0.id == runID }) {
                 performSelectedAction()
             }
             return

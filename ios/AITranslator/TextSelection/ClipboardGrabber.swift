@@ -22,6 +22,12 @@
         /// Grab selected text by simulating Cmd+C (or pressing the app's Copy menu item) and reading the clipboard.
         /// Saves and restores previous clipboard content unless externally modified.
         @MainActor static func grabViaClipboard(usingMenuCopy: Bool = false) async -> String? {
+            // Unstructured so that cancelling the caller can't skip restoring the clipboard.
+            let text = await Task { await copyAndRestore(usingMenuCopy: usingMenuCopy) }.value
+            return Task.isCancelled ? nil : text
+        }
+
+        @MainActor private static func copyAndRestore(usingMenuCopy: Bool) async -> String? {
             guard isGrabbing.withLock({ isGrabbing in
                 let wasGrabbing = isGrabbing
                 isGrabbing = true
@@ -65,11 +71,11 @@
 
             // Wait for clipboard to update (max 300ms)
             let deadline = Date().addingTimeInterval(0.3)
-            while !Task.isCancelled, pasteboard.changeCount == previousCount, Date() < deadline {
+            while pasteboard.changeCount == previousCount, Date() < deadline {
                 try? await Task.sleep(for: .milliseconds(20))
             }
 
-            guard !Task.isCancelled, pasteboard.changeCount != previousCount else {
+            guard pasteboard.changeCount != previousCount else {
                 return nil
             }
 

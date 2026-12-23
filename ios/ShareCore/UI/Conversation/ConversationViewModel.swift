@@ -191,6 +191,7 @@ public final class ConversationViewModel: ObservableObject {
             } catch is CancellationError {
                 self.finishStreaming()
             } catch {
+                guard !Task.isCancelled else { return }
                 self.errorMessage = error.localizedDescription
                 self.finishStreaming()
             }
@@ -261,13 +262,14 @@ public final class ConversationViewModel: ObservableObject {
         startedAt: Date,
         publishedPartial: Bool
     ) async {
+        guard !Task.isCancelled else { return }
         if publishedPartial {
             publishStreamingResponse(response)
         } else {
             await revealStreamingResponse(response)
-            // stopStreaming() already appended and saved the partial reply.
-            guard !Task.isCancelled else { return }
         }
+        // stopStreaming() already appended and saved the partial reply.
+        guard !Task.isCancelled else { return }
         finishStreaming()
         messages.append(Self.assistantMessage(content: response.content, reasoning: response.reasoning))
         saveConversationResult(

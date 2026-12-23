@@ -724,6 +724,7 @@ public final class LLMService {
                 await partialHandler(partial)
             }
         }
+        try Task.checkCancellation()
 
         return StreamingContinuationResult(
             response: accumulator.finalResponse(),

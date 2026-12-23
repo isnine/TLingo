@@ -170,6 +170,34 @@ struct CohereTranscribeHelpersTests {
             #expect(tailSamples.count == 20 * CoherePseudoStreamingBuffer.frameSampleCount)
         }
 
+        @Test("Long continuous speech stays in bounded, contiguous windows until flushed")
+        func longSpeechStaysBoundedAndContiguous() {
+            var buffer = CoherePseudoStreamingBuffer()
+            let speech = [Float](repeating: 0.1, count: CoherePseudoStreamingBuffer.frameSampleCount)
+            let frameCount = 6000
+            var committedSamples = 0
+
+            func expectContiguous(_ action: CoherePseudoStreamingBuffer.Action) {
+                guard case let .commit(samples, endOffset, _) = action else { return }
+                committedSamples += samples.count
+                #expect(samples.count <= CoherePseudoStreamingBuffer.hardWindowCutSamples)
+                #expect(abs(endOffset - Double(committedSamples) / Double(CoherePseudoStreamingBuffer.sampleRate)) < 0.001)
+            }
+
+            for _ in 0 ..< frameCount {
+                buffer.appendSamples(speech).forEach(expectContiguous)
+                if let draft = buffer.takeDraftIfDue() {
+                    #expect(draft.samples.count <= CoherePseudoStreamingBuffer.hardWindowCutSamples)
+                }
+            }
+            if let flushed = buffer.finish() {
+                expectContiguous(flushed)
+            }
+
+            #expect(committedSamples == frameCount * CoherePseudoStreamingBuffer.frameSampleCount)
+            #expect(buffer.finish() == nil)
+        }
+
         @Test("LocalAgreement commits agreed prefix early only when trailing speech follows")
         func localAgreementCommitsEarlyWithTrailingSpeech() throws {
             var state = RealtimeStreamingTranscriptState()

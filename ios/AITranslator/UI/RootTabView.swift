@@ -378,7 +378,7 @@ extension RootTabView {
 
         /// Closing the realtime screen ends the session; `stop()` saves it to History.
         private func stopRealtimeAfterDismiss() {
-            guard realtimeStore.isRunning else { return }
+            guard realtimeStore.isRunning || realtimeStore.isPreparingCapture else { return }
             Task {
                 await realtimeStore.stop()
             }

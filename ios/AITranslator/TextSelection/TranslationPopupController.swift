@@ -138,6 +138,13 @@
             panel?.contentView = nil
             panel?.close()
             panel = nil
+            if let currentViewModel {
+                currentViewModel.cancelActiveRequest(clearResults: false)
+                // Playback is shared with the other windows.
+                if currentViewModel.isSpeakingInputText || !currentViewModel.speakingModels.isEmpty {
+                    currentViewModel.stopSpeaking()
+                }
+            }
             currentViewModel = nil
             currentRequestID = nil
             onDismiss?()
