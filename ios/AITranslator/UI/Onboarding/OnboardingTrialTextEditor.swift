@@ -23,13 +23,11 @@
         @Binding var text: String
         var font: UIFont = .preferredFont(forTextStyle: .body)
         var textColor: UIColor = .label
-        var isEditable = true
         var textContainerInset = UIEdgeInsets(top: 12, left: 8, bottom: 12, right: 8)
         var lineFragmentPadding: CGFloat?
         var customActionTitle: String
         var onCustomAction: (String) -> Void
         var onFeedback: () -> Void
-        var onSelect: (() -> Void)?
 
         func makeCoordinator() -> Coordinator {
             Coordinator(self)
@@ -41,7 +39,6 @@
             textView.font = font
             textView.textColor = textColor
             textView.backgroundColor = .clear
-            textView.isEditable = isEditable
             textView.isSelectable = true
             textView.textContainerInset = textContainerInset
             if let lineFragmentPadding {
@@ -59,7 +56,6 @@
             if uiView.text != text {
                 uiView.text = text
             }
-            uiView.isEditable = isEditable
             context.coordinator.parent = self
         }
 
@@ -91,11 +87,6 @@
 
             func textViewDidChange(_ textView: UITextView) {
                 parent.text = textView.text
-            }
-
-            func textViewDidChangeSelection(_ textView: UITextView) {
-                guard textView.selectedRange.length > 0 else { return }
-                parent.onSelect?()
             }
 
             // MARK: - Menu configuration
@@ -151,7 +142,6 @@
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard isEditable else { return }
             // Force the text container to wrap at the current frame width.
             // Without this, a paste of one long line stays on one line and the
             // text view tries to grow horizontally.

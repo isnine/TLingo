@@ -31,7 +31,6 @@
         static let planAreaHeight: CGFloat = 152
         static let trialButtonHeight: CGFloat = 56
         static let legalFooterHeight: CGFloat = 26
-        static let introSpacing: CGFloat = 26
         static let dotsBottomSpacing: CGFloat = 10
         static let dotSize: CGFloat = 7
         static let modelsWidth: CGFloat = 290
@@ -53,10 +52,6 @@
         @State private var showCelebration = false
         @State private var didUnlockPremiumInFlow = false
         @State private var didTriggerSuccessEffects = false
-        @State private var hasCompletedTranslationDemo = false
-        @State private var showSkipOption = false
-        @State private var hasSelectedPracticeText = false
-        @State private var practiceInputText: String = Self.practiceText
         @State private var premiumStage: PremiumStage?
         @State private var premiumModels: [ModelConfig] = []
         @State private var actionPreview = ActionSampler.Preview()
@@ -82,7 +77,6 @@
 
         private enum Step: Int, CaseIterable {
             case intro
-            case tryIt
             case actions
             case settings
             case provider
@@ -96,7 +90,6 @@
 
         private struct TrialSheetRequest: Identifiable {
             let id = UUID()
-            let mode: OnboardingTrialSheet.Mode
             let inputText: String
             let models: [ModelConfig]
         }
@@ -116,7 +109,6 @@
             let mediaWidth: CGFloat
             let topPadding: CGFloat
             let footerBottomPadding: CGFloat
-            let fixedContentHeight: CGFloat
             let paperHeight: CGFloat
             let trialPaperHeight: CGFloat
 
@@ -127,12 +119,6 @@
                 // by the full floor where the device has no inset of its own.
                 topPadding = safeAreaInsets.top > 0 ? 12 : 16
                 footerBottomPadding = safeAreaInsets.bottom > 0 ? 8 : 16
-                let fixedFooterHeight = DTLayout.footerTopSpacing
-                    + DTLayout.primaryButtonHeight
-                    + 14
-                    + (DTLayout.dotSize + 16)
-                    + footerBottomPadding
-                fixedContentHeight = max(0, size.height - topPadding - fixedFooterHeight)
                 let footerHeight = DTLayout.footerTopSpacing + DTLayout.dotSize + 16 + DTLayout.dotsBottomSpacing
                     + DTLayout.primaryButtonHeight + DTLayout.footerButtonSpacing + DTLayout.secondaryButtonHeight
                     + footerBottomPadding
@@ -144,19 +130,8 @@
                 paperHeight = max(280, min(standardAvailable, size.height * 0.68))
                 trialPaperHeight = max(280, min(trialAvailable, size.height * 0.6))
             }
-
-            func heroScale() -> CGFloat {
-                let hero = TypewriterHero.size
-                let availableHeight = fixedContentHeight - DTLayout.introSpacing - 120
-                return max(0, min(1, mediaWidth / hero.width, availableHeight / hero.height))
-            }
         }
 
-        private static var practiceFont: UIFont {
-            UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .semibold))
-        }
-
-        private static let practiceText = "The quickest way to learn a language is to use it in real moments."
         private static let grammarPracticeText = "Yesterday I go to the library to study English. " +
             "My friend help me with my homework, and we was happy with the progress. " +
             "I want to practice more so I can speaks confidently."
@@ -186,6 +161,9 @@
                     if didUnlockPremiumInFlow {
                         subscriptionReceipt(metrics: metrics)
                             .transition(.opacity)
+                    } else if step == .intro {
+                        introPage(metrics: metrics)
+                            .transition(.opacity)
                     } else {
                         ViewThatFits(in: .vertical) {
                             fixedLayout(metrics: metrics)
@@ -211,7 +189,8 @@
                     }
                 }
             }
-            .ignoresSafeArea(.keyboard, edges: .bottom)
+            // The first page lifts its text field above the keyboard.
+            .ignoresSafeArea(step == .intro ? [] : .keyboard, edges: .bottom)
             .tint(OnboardingPaperPalette.accent)
             .onAppear {
                 #if DEBUG
@@ -252,9 +231,6 @@
                 modelsLoadError = nil
             }
             .onChange(of: step) { _, newStep in
-                if newStep == .tryIt {
-                    showSkipOption = false
-                }
                 if newStep != .intro, newStep != .success {
                     loadModelsIfNeeded()
                 }
@@ -291,15 +267,6 @@
                 guard !Task.isCancelled else { return }
                 actionPreview.result = ActionSampler.Output(results.first)
             }
-            .task(id: step) {
-                guard step == .tryIt, !hasCompletedTranslationDemo,
-                      (try? await Task.sleep(for: .seconds(2))) != nil,
-                      !hasCompletedTranslationDemo
-                else { return }
-                animateStep {
-                    showSkipOption = true
-                }
-            }
             .onChange(of: storeManager.isPremium) { _, isPremium in
                 guard isPremium, step == .success, premiumStage == .trialOffer else { return }
                 handlePremiumUnlocked()
@@ -315,14 +282,9 @@
             }
             .debugPurchaseAlert(isEnabled: trialSheetRequest == nil)
             .sheet(item: $trialSheetRequest) { request in
-                OnboardingTrialSheet(mode: request.mode, inputText: request.inputText, trialModels: request.models) { models in
-                    switch request.mode {
-                    case .translation:
-                        hasCompletedTranslationDemo = true
-                    case .grammarCheck:
-                        for model in models where model.isPremium && !experiencedModels.contains(model.displayName) {
-                            experiencedModels.append(model.displayName)
-                        }
+                OnboardingTrialSheet(inputText: request.inputText, trialModels: request.models) { models in
+                    for model in models where model.isPremium && !experiencedModels.contains(model.displayName) {
+                        experiencedModels.append(model.displayName)
                     }
                 }
                 .presentationDetents([.medium, .large])
@@ -420,7 +382,7 @@
 
         private func fixedLayout(metrics: LayoutMetrics) -> some View {
             VStack(spacing: 0) {
-                pageContent(metrics: metrics, fill: true)
+                pageContent(metrics: metrics)
                     .padding(.top, metrics.topPadding)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
@@ -439,7 +401,7 @@
         private func scrollingLayout(metrics: LayoutMetrics) -> some View {
             ScrollView {
                 VStack(spacing: 0) {
-                    pageContent(metrics: metrics, fill: false)
+                    pageContent(metrics: metrics)
                         .padding(.top, metrics.topPadding)
                         .padding(.bottom, 110)
                 }
@@ -456,9 +418,9 @@
             }
         }
 
-        private func pageContent(metrics: LayoutMetrics, fill: Bool) -> some View {
+        private func pageContent(metrics: LayoutMetrics) -> some View {
             ZStack {
-                scene(metrics: metrics, fill: fill)
+                scene(metrics: metrics)
                     .padding(.horizontal, metrics.horizontalPadding)
                     .frame(maxWidth: .infinity)
                     .transition(.opacity)
@@ -467,11 +429,8 @@
         }
 
         @ViewBuilder
-        private func scene(metrics: LayoutMetrics, fill: Bool) -> some View {
-            if step == .intro {
-                introPage(metrics: metrics)
-                    .frame(maxHeight: fill ? .infinity : nil)
-            } else if step == .success, premiumStage == .trialOffer {
+        private func scene(metrics: LayoutMetrics) -> some View {
+            if step == .success, premiumStage == .trialOffer {
                 trialOfferPage(metrics: metrics)
             } else {
                 VStack(spacing: 28) {
@@ -512,7 +471,6 @@
         private var receiptTitle: LocalizedStringKey {
             switch step {
             case .intro: ""
-            case .tryIt: hasCompletedTranslationDemo ? "Ready" : "Try it now"
             case .actions: "Custom Action"
             case .settings: "Use TLingo in every app"
             case .provider: "The latest models"
@@ -524,7 +482,6 @@
         private var receiptContent: some View {
             switch step {
             case .intro: EmptyView()
-            case .tryIt: tryItPage
             case .actions: ActionSampler(preview: $actionPreview, onOpenSettings: openAppSettings)
             case .settings: settingsPage
             case .provider: providerPage
@@ -575,7 +532,7 @@
         }
 
         /// Tap a progress dot to jump back to an earlier page. Forward jumps are
-        /// disabled so required steps (e.g. the system-translation trial) aren't
+        /// disabled so required steps aren't
         /// skipped.
         private func goToPage(_ index: Int) {
             guard index < progressIndex else { return }
@@ -591,15 +548,23 @@
         }
 
         private func introPage(metrics: LayoutMetrics) -> some View {
-            let scale = metrics.heroScale()
-
-            return VStack(spacing: DTLayout.introSpacing) {
-                TypewriterHero()
-                    .scaleEffect(scale, anchor: .top)
-                    .frame(width: TypewriterHero.size.width * scale, height: TypewriterHero.size.height * scale)
-
-                pageTitle("One sentence, many translations")
+            TypewriterPage(target: preferences.targetLanguage, loadModels: typewriterModels, onOpenSettings: openAppSettings) {
+                VStack(spacing: DTLayout.dotsBottomSpacing) {
+                    progressDots
+                    footerControls
+                }
+                .padding(.bottom, metrics.footerBottomPadding)
             }
+            .padding(.top, metrics.topPadding)
+            .padding(.horizontal, metrics.horizontalPadding)
+        }
+
+        /// Free models only, so trying sentences never spends the Pro trial quota.
+        private func typewriterModels() async -> [ModelConfig] {
+            if freeModels.isEmpty {
+                await loadPremiumModels()
+            }
+            return ModelConfig.onboardingFreeCloudModels(in: freeModels) + [.microsoftTranslate]
         }
 
         private func pageTitle(_ title: LocalizedStringKey, size: CGFloat = 28) -> some View {
@@ -621,7 +586,7 @@
 
         private var providerPage: some View {
             ReceiptPaper(width: DTLayout.modelsWidth, spacing: 2, insets: modelsReceiptInsets) {
-                ReceiptHeader(number: 5) {
+                ReceiptHeader(number: 4) {
                     Text(verbatim: "MODELS")
                 }
                 ReceiptRule()
@@ -700,7 +665,15 @@
 
         private var settingsPage: some View {
             ReceiptPaper(width: 310) {
-                ReceiptHeader(number: 4)
+                ReceiptHeader(number: 3)
+                ReceiptRule()
+                let demoShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                TranslationDemo()
+                    .frame(width: 150, height: 200)
+                    .clipShape(demoShape)
+                    .overlay(demoShape.stroke(.black.opacity(0.08), lineWidth: 1))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
                 ReceiptRule()
                 Text("Settings › Apps › Default Apps")
                     .font(.system(size: 11, design: .monospaced))
@@ -715,54 +688,6 @@
             }
         }
 
-        private var tryItPage: some View {
-            ReceiptPaper(width: 290) {
-                ReceiptHeader(number: 2, leading: { EmptyView() }, trailing: {
-                    TrialWaitingDot(isDone: hasCompletedTranslationDemo)
-                })
-                ReceiptRule()
-                let gifShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-                TranslationDemo()
-                    .frame(width: 180, height: 240)
-                    .clipShape(gifShape)
-                    .overlay(gifShape.stroke(.black.opacity(0.08), lineWidth: 1))
-                    .shadow(color: paper.shadow, radius: 3, x: 0, y: 2)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
-                ReceiptRule()
-                OnboardingTrialTextEditor(
-                    text: $practiceInputText,
-                    font: Self.practiceFont,
-                    textColor: UIColor(OnboardingPaperPalette.ink),
-                    isEditable: false,
-                    textContainerInset: .zero,
-                    lineFragmentPadding: 0,
-                    customActionTitle: String(localized: "Translate"),
-                    onCustomAction: { selectedText in
-                        Task { await presentTranslationTrialSheet(inputText: selectedText) }
-                    },
-                    onFeedback: {
-                        composeFeedbackEmail()
-                    },
-                    onSelect: {
-                        hasSelectedPracticeText = true
-                    }
-                )
-                .overlay(alignment: .topLeading) {
-                    if !hasCompletedTranslationDemo, !hasSelectedPracticeText {
-                        PracticeSelectionHint(phrase: "The quickest way", font: Self.practiceFont)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.easeOut(duration: 0.2), value: hasSelectedPracticeText)
-                if hasCompletedTranslationDemo {
-                    ReceiptStamp(title: "TRIED ✓")
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.vertical, 6)
-                }
-            }
-        }
-
         // MARK: - Premium try branch
 
         private var isMember: Bool {
@@ -772,7 +697,7 @@
         private var memberPage: some View {
             let visiblePremium = premiumModels.filter { $0.isPremium && !$0.hidden }
             return ReceiptPaper(width: DTLayout.modelsWidth, spacing: 6, insets: modelsReceiptInsets) {
-                ReceiptHeader(number: 6) {
+                ReceiptHeader(number: 5) {
                     Image(systemName: "crown.fill")
                         .font(.system(size: 13))
                         .foregroundStyle(OnboardingPaperPalette.accent)
@@ -802,7 +727,7 @@
 
         private var tryPremiumPage: some View {
             ReceiptPaper(width: 300) {
-                ReceiptHeader(number: 6) {
+                ReceiptHeader(number: 5) {
                     Image(systemName: "pencil")
                         .font(.system(size: 13, weight: .semibold))
                         .accessibilityHidden(true)
@@ -854,38 +779,11 @@
             feedbackDraft = FeedbackMail.makeDraft(isPremium: entitlement.isPro)
         }
 
-        private func presentTranslationTrialSheet(inputText: String) async {
-            let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-            if freeModels.isEmpty {
-                await loadPremiumModels()
-            }
-            var models = ModelConfig.onboardingFreeCloudModels(in: freeModels)
-            if AppleTranslationService.shared.isAvailable {
-                let sourceLocale = SourceLanguageDetector.detectLocaleLanguage(of: trimmed)
-                    ?? Locale.Language(identifier: "en")
-                let targetLocale = preferences.targetLanguage.localeLanguage
-                if sourceLocale.minimalIdentifier != targetLocale.minimalIdentifier {
-                    let status = try? await AppleTranslationService.shared.languageAvailabilityStatus(
-                        source: sourceLocale,
-                        target: targetLocale
-                    )
-                    if status == .installed {
-                        models.insert(ModelConfig.appleTranslate, at: 0)
-                    }
-                }
-            }
-            if models.isEmpty {
-                models = [ModelConfig.microsoftTranslate]
-            }
-            trialSheetRequest = TrialSheetRequest(mode: .translation, inputText: trimmed, models: models)
-        }
-
         private func presentTrialSheet(inputText: String) {
             let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
             let models = trialModels
             guard !trimmed.isEmpty, !models.isEmpty else { return }
-            trialSheetRequest = TrialSheetRequest(mode: .grammarCheck, inputText: trimmed, models: models)
+            trialSheetRequest = TrialSheetRequest(inputText: trimmed, models: models)
         }
 
         private var activePlanProduct: Product? {
@@ -938,7 +836,7 @@
         }
 
         private func trialOfferPage(metrics: LayoutMetrics) -> some View {
-            proReceiptPage(trialOfferHeadline, number: 7, metrics: metrics) {
+            proReceiptPage(trialOfferHeadline, number: 6, metrics: metrics) {
                 ReceiptRule()
                 ProBenefits(experiencedModels: experiencedModels, spacing: 8)
                 if let product = activePlanProduct {
@@ -1343,7 +1241,7 @@
             VStack(spacing: 28) {
                 printerStage(height: metrics.paperHeight) {
                     ReceiptPaper(width: DTLayout.trialWidth, spacing: 14) {
-                        ReceiptHeader(number: 8) {
+                        ReceiptHeader(number: 7) {
                             Label("TLingo PRO", systemImage: "crown.fill")
                                 .foregroundStyle(OnboardingPaperPalette.accentDeep)
                         }
@@ -1369,17 +1267,7 @@
             VStack(spacing: DTLayout.footerButtonSpacing) {
                 switch step {
                 case .intro:
-                    primaryButton("Continue") { goTo(.tryIt) }
-                case .tryIt:
-                    if !hasCompletedTranslationDemo, showSkipOption {
-                        Button("Skip for now") { goTo(.actions) }
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(paper.secondaryText)
-                            .frame(minHeight: DTLayout.secondaryButtonHeight)
-                            .buttonStyle(.plain)
-                            .transition(.opacity)
-                    }
-                    primaryButton("Continue", isDisabled: !hasCompletedTranslationDemo) { goTo(.actions) }
+                    primaryButton("Continue") { goTo(.actions) }
                 case .actions:
                     primaryButton("Continue") { goTo(.settings) }
                 case .settings:
@@ -1530,8 +1418,8 @@
         #if DEBUG
             private func applyDebugPage(_ page: String) {
                 switch page {
-                case "provider", "tryIt":
-                    step = page == "provider" ? .provider : .tryIt
+                case "provider":
+                    step = .provider
                     Task { await loadPremiumModels() }
                 case "actions":
                     step = .actions
@@ -1569,82 +1457,6 @@
                 showCelebration = false
             }
             onFinished(.dismissed)
-        }
-    }
-
-    private struct TrialWaitingDot: View {
-        let isDone: Bool
-
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        var body: some View {
-            Circle()
-                .fill(isDone ? OnboardingPaperPalette.success : OnboardingPaperPalette.accentDeep)
-                .frame(width: 7, height: 7)
-                .phaseAnimator([1.0, 0.25]) { content, opacity in
-                    content.opacity(isDone || reduceMotion ? 1 : opacity)
-                } animation: { _ in
-                    .linear(duration: 0.5)
-                }
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// Looping finger that long-presses and drags across the practice text so people know it is selectable.
-    private struct PracticeSelectionHint: View {
-        let phrase: String
-        let font: UIFont
-
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        private static let cycle: TimeInterval = 3.4
-
-        var body: some View {
-            if reduceMotion {
-                frame(progress: 0.75)
-            } else {
-                TimelineView(.animation) { context in
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    frame(progress: time.truncatingRemainder(dividingBy: Self.cycle) / Self.cycle)
-                }
-            }
-        }
-
-        private func frame(progress: Double) -> some View {
-            let lineHeight = font.lineHeight
-            let phraseWidth = (phrase as NSString).size(withAttributes: [.font: font]).width
-            let firstWordWidth = ((phrase.split(separator: " ").first.map(String.init) ?? phrase) as NSString)
-                .size(withAttributes: [.font: font]).width
-
-            let approach = Self.ramp(progress, from: 0.05, to: 0.22)
-            let pressed = progress > 0.24 && progress < 0.72
-            let drag = Self.ramp(progress, from: 0.3, to: 0.62)
-            let fadeOut = 1 - Self.ramp(progress, from: 0.86, to: 0.98)
-            let highlightWidth = progress < 0.24 ? 0 : firstWordWidth + (phraseWidth - firstWordWidth) * drag
-            let fingerX = (progress < 0.3 ? firstWordWidth / 2 : firstWordWidth / 2 + (phraseWidth - firstWordWidth / 2) * drag)
-            let fingerY = lineHeight * 0.55 + 36 * (1 - approach)
-
-            return ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(OnboardingPaperPalette.accent.opacity(0.22))
-                    .frame(width: max(highlightWidth, 0), height: lineHeight)
-                    .opacity(highlightWidth > 0 ? fadeOut : 0)
-
-                Image(systemName: "hand.point.up.left.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(OnboardingPaperPalette.ink)
-                    .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
-                    .scaleEffect(pressed ? 0.88 : 1, anchor: .topLeading)
-                    .offset(x: fingerX - 6, y: fingerY)
-                    .opacity(approach * fadeOut)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-
-        private static func ramp(_ value: Double, from start: Double, to end: Double) -> Double {
-            let t = min(max((value - start) / (end - start), 0), 1)
-            return t * t * (3 - 2 * t)
         }
     }
 
