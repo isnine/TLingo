@@ -88,7 +88,7 @@
         }
     }
 
-    /// "IPHONE · IPAD · MAC" capsule at the top of the Pro offer pages.
+    /// "IPHONE · IPAD · MAC" capsule at the top of the paywall.
     struct DeviceFamilyChip: View {
         @Environment(\.colorScheme) private var colorScheme
 
@@ -132,6 +132,7 @@
     struct ProBenefits: View {
         var experiencedModels: [String] = []
         var unlocked = false
+        var spacing: CGFloat = 10
         @State private var features: [OnboardingFeature] = []
 
         private var featureIDs: [String] {
@@ -151,7 +152,7 @@
         }
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: spacing) {
                 ForEach(featureIDs, id: \.self) { id in
                     if let (title, symbol) = proFeatureLabel(id) {
                         let tried = id == "premium_models" && !experiencedModels.isEmpty

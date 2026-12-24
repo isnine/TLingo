@@ -29,6 +29,8 @@
         static let printerOverlap: CGFloat = 26
         static let titleAreaHeight: CGFloat = 84
         static let planAreaHeight: CGFloat = 152
+        static let trialButtonHeight: CGFloat = 56
+        static let legalFooterHeight: CGFloat = 26
         static let introSpacing: CGFloat = 26
         static let dotsBottomSpacing: CGFloat = 10
         static let dotSize: CGFloat = 7
@@ -136,7 +138,9 @@
                     + footerBottomPadding
                 let printerHeight = min(mediaWidth, 356) * 78 / 356 - DTLayout.printerOverlap
                 let standardAvailable = size.height - topPadding - footerHeight - printerHeight - DTLayout.titleAreaHeight
-                let trialAvailable = size.height - topPadding - footerHeight - printerHeight - DTLayout.planAreaHeight
+                let trialFooterHeight = DTLayout.footerTopSpacing + DTLayout.dotSize + 16 + DTLayout.dotsBottomSpacing
+                    + DTLayout.trialButtonHeight + DTLayout.legalFooterHeight + footerBottomPadding
+                let trialAvailable = size.height - topPadding - trialFooterHeight - printerHeight - DTLayout.planAreaHeight
                 paperHeight = max(280, min(standardAvailable, size.height * 0.68))
                 trialPaperHeight = max(280, min(trialAvailable, size.height * 0.6))
             }
@@ -348,8 +352,6 @@
         private var trialOfferChrome: some View {
             VStack {
                 HStack {
-                    DeviceFamilyChip()
-                        .allowsHitTesting(false)
                     Spacer(minLength: 0)
                     Button {
                         let outcome: DefaultTranslationOnboardingOutcome = (entitlement.isPro || storeManager.isPremium)
@@ -600,9 +602,9 @@
             }
         }
 
-        private func pageTitle(_ title: LocalizedStringKey) -> some View {
+        private func pageTitle(_ title: LocalizedStringKey, size: CGFloat = 28) -> some View {
             Text(title)
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: size, weight: .bold))
                 .foregroundStyle(paper.title)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -908,12 +910,17 @@
             let receiptContent = receipt()
             return VStack(spacing: 0) {
                 printerStage(height: metrics.trialPaperHeight) {
-                    pageTitle(title)
-                        .padding(.top, 28)
-                        .padding(.bottom, 16)
+                    ViewThatFits(in: .horizontal) {
+                        pageTitle(title)
+                        pageTitle(title, size: 22)
+                        pageTitle(title)
+                    }
+                    // Clears the close button in the top corner.
+                    .padding(.horizontal, 36)
+                    .padding(.bottom, 10)
                     ReceiptPaper(
                         width: DTLayout.trialWidth,
-                        spacing: 10,
+                        spacing: 8,
                         insets: EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20)
                     ) {
                         ReceiptHeader(number: number) {
@@ -933,7 +940,7 @@
         private func trialOfferPage(metrics: LayoutMetrics) -> some View {
             proReceiptPage(trialOfferHeadline, number: 7, metrics: metrics) {
                 ReceiptRule()
-                ProBenefits(experiencedModels: experiencedModels)
+                ProBenefits(experiencedModels: experiencedModels, spacing: 8)
                 if let product = activePlanProduct {
                     let free = isEligibleForFreeTrial(product)
                     ReceiptRule()
@@ -1046,6 +1053,8 @@
                                 .foregroundStyle(paper.title)
                             Text(annualBadge(annual: product, monthly: storeManager.monthlyProduct))
                                 .font(.system(size: 10, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .foregroundStyle(paper.buttonText)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -1093,7 +1102,6 @@
                         Text(title)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(paper.title)
-                            .lineLimit(1)
 
                         Spacer(minLength: 4)
 
@@ -1102,6 +1110,8 @@
                             .monospacedDigit()
                             .foregroundStyle(paper.title)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
                     Text(detail)
                         .font(.system(size: 11))
@@ -1453,6 +1463,8 @@
                 Link("Privacy Policy", destination: Self.privacyPolicyURL)
             }
             .font(.system(size: 11, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(paper.subtitle)
             .padding(.top, 12)
         }
@@ -1473,9 +1485,12 @@
                             .opacity(0.8)
                     }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 20)
                 .foregroundStyle(paper.buttonText)
                 .frame(maxWidth: .infinity)
-                .frame(height: subtitle == nil ? DTLayout.primaryButtonHeight : 56)
+                .frame(height: subtitle == nil ? DTLayout.primaryButtonHeight : DTLayout.trialButtonHeight)
                 .background(Capsule().fill(isDisabled ? paper.disabledButtonFill : paper.buttonFill))
             }
             .buttonStyle(.plain)
