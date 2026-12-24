@@ -565,6 +565,8 @@
             .frame(height: 50)
             .background(Capsule().fill(fieldFill))
             .overlay(Capsule().stroke(OnboardingPaperPalette.rule.opacity(0.5), lineWidth: 1))
+            .contentShape(Capsule())
+            .onTapGesture { isTyping = true }
         }
 
         private var fieldFill: Color {
