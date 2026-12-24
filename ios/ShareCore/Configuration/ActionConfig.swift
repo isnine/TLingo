@@ -99,6 +99,11 @@ public struct ActionConfig: Identifiable, Hashable, Codable, Sendable {
         category == .translation
     }
 
+    /// The built-in Translate action: its output is only the translation, so translated parts can be joined.
+    var isPlainTranslation: Bool {
+        outputType == .translate && BuiltInActionCatalog.isBuiltInAction(self)
+    }
+
     public var languageDependencies: PromptLanguageDependencies {
         PromptSubstitution.languageDependencies(in: prompt)
     }

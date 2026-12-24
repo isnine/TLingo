@@ -387,13 +387,16 @@ extension HomeViewModel {
         // An unsupported source is left to Microsoft's own detection.
         let sourceCode: String? = resolved.sourceCode.flatMap(MicrosoftTranslateService.translatorCode(for:))
         let timingTrace = modelRuns.first { $0.id == model.id }?.timingTrace
+        let coalescer = makeStreamingCoalescers([model], context: context, runTokens: runTokens)[model.id]
+        defer { coalescer?.cancel() }
         let result = await MicrosoftTranslateService.shared.translate(
-            text: context.text, sourceCode: sourceCode, targetCode: targetCode, timingTrace: timingTrace
+            text: context.text, sourceCode: sourceCode, targetCode: targetCode, timingTrace: timingTrace,
+            partialHandler: { coalescer?.append(.text($0)) }
         )
         guard !Task.isCancelled,
               isRunStillValid(context, runID: result.modelID, runToken: runToken)
         else { return }
-        apply(result: result, context: context, runToken: runToken, allowDiff: false)
+        finishStreamingRun(result, coalescer: coalescer, context: context, runToken: runToken)
         saveHistoryIfSuccessful(result, context: context, runToken: runToken)
     }
 

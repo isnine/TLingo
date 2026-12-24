@@ -46,32 +46,30 @@ public final class MicrosoftTranslateService: Sendable {
         "yua", "yue", "zh-Hans", "zh-Hant", "zu",
     ]
 
+    /// The Worker rejects longer text.
+    private static let maximumLength = 50000
+
+    /// `partialHandler` gets the text translated so far when the source is long enough to need several requests.
     public func translate(
         text: String, sourceCode: String?, targetCode: String,
-        timingTrace: TranslationTimingTrace? = nil
+        timingTrace: TranslationTimingTrace? = nil,
+        partialHandler: (@Sendable (String) -> Void)? = nil
     ) async -> ModelExecutionResult {
         let start = Date()
         do {
-            var request = URLRequest.cloudWorker("/translate/microsoft")
-            request.timeoutInterval = 20
-            if let timingTrace {
-                request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
+            let segments = text.utf16.count <= Self.maximumLength ? SegmentedTranslation.segments(of: text) : []
+            let translated = if segments.count > 1 {
+                try await SegmentedTranslation.translate(segments, onPartial: partialHandler) { index, segment, _ in
+                    try await self.requestTranslation(
+                        of: segment, sourceCode: sourceCode, targetCode: targetCode,
+                        timingTrace: index == 0 ? timingTrace : nil
+                    )
+                }
+            } else {
+                try await requestTranslation(
+                    of: text, sourceCode: sourceCode, targetCode: targetCode, timingTrace: timingTrace
+                )
             }
-            var body = ["text": text, "targetCode": targetCode]
-            body["sourceCode"] = sourceCode
-            request.httpBody = try JSONEncoder().encode(body)
-            timingTrace?.mark(.requestPrepared)
-            let (data, response) = try await session.data(for: request)
-            let http = try response.asHTTP()
-            timingTrace?.receiveHeaders(http)
-            timingTrace?.mark(.streamFinished)
-            guard http.isSuccess else { throw HTTPStatusError(statusCode: http.statusCode, body: data) }
-            let translated = try JSONDecoder().decode(TranslationResponse.self, from: data).text
-            guard !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw URLError(.cannotParseResponse)
-            }
-            timingTrace?.receiveContent()
-            timingTrace?.mark(.firstUsefulContent)
             timingTrace?.recordOutputCharacters(translated.count)
             return ModelExecutionResult(
                 modelID: ModelConfig.microsoftTranslateID,
@@ -88,6 +86,32 @@ public final class MicrosoftTranslateService: Sendable {
                 duration: Date().timeIntervalSince(start), response: .failure(error)
             )
         }
+    }
+
+    private func requestTranslation(
+        of text: String, sourceCode: String?, targetCode: String, timingTrace: TranslationTimingTrace?
+    ) async throws -> String {
+        var request = URLRequest.cloudWorker("/translate/microsoft")
+        request.timeoutInterval = 20
+        if let timingTrace {
+            request.setValue(timingTrace.requestID, forHTTPHeaderField: "X-Request-ID")
+        }
+        var body = ["text": text, "targetCode": targetCode]
+        body["sourceCode"] = sourceCode
+        request.httpBody = try JSONEncoder().encode(body)
+        timingTrace?.mark(.requestPrepared)
+        let (data, response) = try await session.data(for: request)
+        let http = try response.asHTTP()
+        timingTrace?.receiveHeaders(http)
+        timingTrace?.mark(.streamFinished)
+        guard http.isSuccess else { throw HTTPStatusError(statusCode: http.statusCode, body: data) }
+        let translated = try JSONDecoder().decode(TranslationResponse.self, from: data).text
+        guard !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw URLError(.cannotParseResponse)
+        }
+        timingTrace?.receiveContent()
+        timingTrace?.mark(.firstUsefulContent)
+        return translated
     }
 
     private struct TranslationResponse: Decodable {

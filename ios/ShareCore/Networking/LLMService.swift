@@ -167,7 +167,7 @@ public final class LLMService {
 
                     let start = Date()
                     do {
-                        return try await self.sendModelRequest(
+                        return try await self.sendSegmentedModelRequest(
                             text: text,
                             action: action,
                             model: model,
@@ -215,6 +215,82 @@ public final class LLMService {
     /// A signed POST to the cloud Worker's chat completions route for `model`.
     private static func makeCloudChatRequest(model: ModelConfig) -> URLRequest {
         .cloudWorker("/\(model.id)/chat/completions")
+    }
+
+    /// Sends a long plain translation as several requests and anything else as one.
+    private func sendSegmentedModelRequest(
+        text: String,
+        action: ActionConfig,
+        model: ModelConfig,
+        images: [ImageAttachment],
+        targetLanguageDescriptor: String,
+        sourceLanguageDescriptor: String,
+        onboardingTrial: Bool,
+        isPremium: Bool,
+        usageSubject: UsageSubject?,
+        timingTrace: TranslationTimingTrace,
+        partialHandler: (@Sendable (String, StreamingUpdate) -> Void)?
+    ) async throws -> ModelExecutionResult {
+        @Sendable func send(
+            _ text: String,
+            timingTrace: TranslationTimingTrace,
+            partialHandler: (@Sendable (String, StreamingUpdate) -> Void)?
+        ) async throws -> ModelExecutionResult {
+            try await sendModelRequest(
+                text: text,
+                action: action,
+                model: model,
+                images: images,
+                targetLanguageDescriptor: targetLanguageDescriptor,
+                sourceLanguageDescriptor: sourceLanguageDescriptor,
+                onboardingTrial: onboardingTrial,
+                isPremium: isPremium,
+                usageSubject: usageSubject,
+                timingTrace: timingTrace,
+                partialHandler: partialHandler
+            )
+        }
+
+        // Each onboarding trial request spends quota, and a custom endpoint may not take parallel requests.
+        let canSplit = action.isPlainTranslation && images.isEmpty && !onboardingTrial && !model.isCustomEndpoint
+        let segments = canSplit ? SegmentedTranslation.segments(of: text) : []
+        guard segments.count > 1 else {
+            return try await send(text, timingTrace: timingTrace, partialHandler: partialHandler)
+        }
+
+        @Sendable func translateSegment(
+            index: Int, segment: String, onPartial: @escaping @Sendable (String) -> Void
+        ) async throws -> String {
+            var segmentHandler: (@Sendable (String, StreamingUpdate) -> Void)?
+            if partialHandler != nil {
+                segmentHandler = { _, update in
+                    if case let .text(partial) = update {
+                        onPartial(partial)
+                    }
+                }
+            }
+            let result = try await send(
+                segment,
+                timingTrace: index == 0 ? timingTrace : TranslationTimingTrace(),
+                partialHandler: segmentHandler
+            )
+            return try result.response.get()
+        }
+
+        let start = Date()
+        let translated = try await SegmentedTranslation.translate(
+            segments,
+            onPartial: { partialHandler?(model.id, .text($0)) },
+            request: translateSegment
+        )
+        timingTrace.recordOutputCharacters(translated.count)
+        return ModelExecutionResult(
+            modelID: model.id,
+            duration: Date().timeIntervalSince(start),
+            response: .success(translated),
+            upstreamTTFB: timingTrace.snapshot().upstreamHeaderMilliseconds.map { $0 / 1000.0 },
+            clientToAzureLatency: timingTrace.clientHeaderOverhead
+        )
     }
 
     private func sendModelRequest(
