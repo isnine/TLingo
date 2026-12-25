@@ -1723,6 +1723,8 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_MODULE_VERIFIER = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = Localizable.xcstrings;
+				EXPORTED_SYMBOLS_FILE = "$(SRCROOT)/Configuration/ShareCore.exports";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -2006,6 +2008,9 @@
 				kind = revision;
 				revision = 21da845be254c736aa7f02e68e0b5e129f8deb6f;
 			};
+			traits = (
+				Diarizer,
+			);
 		};
 		A10000010000000000000003 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;

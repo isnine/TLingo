@@ -40,7 +40,7 @@ jobs:
           fetch-depth: 0
       - name: Name the build products after Xcode and the packages
         id: products
-        run: echo "key=apps-$(xcodebuild -version | awk '/Build version/ {print $3}')-${{ hashFiles('ios/**/Package.resolved') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=apps2-$(xcodebuild -version | awk '/Build version/ {print $3}')-${{ hashFiles('ios/**/Package.resolved') }}" >> "$GITHUB_OUTPUT"
       - name: Start fetching the Metal toolchain that MLX needs
         run: nohup xcodebuild -downloadComponent MetalToolchain > "$RUNNER_TEMP/metal.log" 2>&1 &
       - name: Restore an earlier build
