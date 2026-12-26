@@ -1,0 +1,2 @@
+# Packages linked into ShareCore stay private to it, so the linker can drop the code nobody calls.
+*9ShareCore*
