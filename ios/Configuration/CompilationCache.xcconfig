@@ -1,0 +1,3 @@
+// Lets Xcode Cloud reuse compiled code between builds, in the packages too. The TestFlight workflows point
+// XCODE_XCCONFIG_FILE at this file; a setting in the project would not reach the packages.
+COMPILATION_CACHE_ENABLE_CACHING = YES
