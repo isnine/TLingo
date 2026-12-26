@@ -156,7 +156,8 @@ The skills are installed on Zander's Mac. Read the one that applies before start
 and push, then say that the delivery still has to run on that Mac.
 
 - Xcode Cloud builds on a tag, not on a branch push. Tag only for a delivery, with the version and a candidate number:
-  `5.7.17-rc1`. A `v*` tag also starts a Direct release, so don't create one for TestFlight or the App Store.
+  `ios-5.7.19-rc1` builds iOS, `mac-5.7.19-rc1` builds the Mac app, and `5.7.19-rc1` builds both. Build only the platform
+  that changed; it takes half the Cloud minutes. A `v*` tag also starts a Direct release, so don't create one for TestFlight or the App Store.
 - Raise `MARKETING_VERSION` only when the App Store already has that version live, not on an ordinary push.
 
 ## Conventions
