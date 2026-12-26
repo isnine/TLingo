@@ -3,7 +3,7 @@
 //  TLingo
 //
 //  First page of onboarding: a typewriter that greets the user in their own
-//  language, then translates whatever they pick or type with the free models.
+//  language, then translates whatever they type with the free models.
 //
 
 #if os(iOS)
@@ -448,7 +448,7 @@
         }
     }
 
-    /// The typewriter with the sentences to pick and the field to type in. `footer` stays below them until the keyboard is up.
+    /// The typewriter with the field to type in. `footer` stays below them until the keyboard is up.
     struct TypewriterPage<Footer: View>: View {
         let target: TargetLanguageOption
         let loadModels: @MainActor () async -> [ModelConfig]
@@ -481,25 +481,21 @@
                         .frame(width: proxy.size.width, height: proxy.size.height)
                 }
 
-                ZStack {
-                    if typewriter.hasGreeted {
-                        VStack(spacing: 12) {
-                            if !isTyping {
-                                samples
-                            }
-                            inputField
-                        }
-                        .transition(.opacity.combined(with: .offset(y: 12)))
-                    } else {
+                VStack(spacing: 20) {
+                    if !isTyping {
                         Text("One sentence, many translations")
                             .font(.system(size: 28, weight: .bold))
                             .foregroundStyle(paper.title)
                             .multilineTextAlignment(.center)
+                            .lineLimit(2)
                             .minimumScaleFactor(0.7)
                             .transition(.opacity)
                     }
+                    inputField
+                        .opacity(typewriter.hasGreeted ? 1 : 0)
+                        .offset(y: typewriter.hasGreeted ? 0 : 12)
+                        .allowsHitTesting(typewriter.hasGreeted)
                 }
-                .frame(height: isTyping ? 50 : 106)
 
                 if !isTyping {
                     footer()
@@ -510,32 +506,6 @@
             .onAppear { typewriter.greet(in: target) }
             .onChange(of: input) { _, text in
                 typewriter.draft(text)
-            }
-        }
-
-        private var samples: some View {
-            HStack(spacing: 8) {
-                ForEach(OnboardingTypewriterText.samples(for: target)) { sample in
-                    Button {
-                        translate(sample.text)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: sample.systemImage)
-                                .foregroundStyle(OnboardingPaperPalette.accent)
-                                .accessibilityHidden(true)
-                            Text(verbatim: sample.text)
-                                .foregroundStyle(paper.title)
-                                .lineLimit(1)
-                        }
-                        .font(.system(size: 13, weight: .medium))
-                        .padding(.horizontal, 12)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Capsule().fill(fieldFill))
-                        .overlay(Capsule().stroke(OnboardingPaperPalette.rule.opacity(0.5), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("onboarding_sample_\(sample.languageCode)")
-                }
             }
         }
 

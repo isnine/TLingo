@@ -17,12 +17,12 @@ struct OnboardingTypewriterTests {
         }
     }
 
-    @Test("Samples are never in the reader's own language")
-    func samplesAreForeign() {
+    @Test("The practice sentence is foreign and starts with the hinted phrase")
+    func practiceIsForeign() {
         for language in TargetLanguageOption.allCases where language != .appLanguage {
-            let samples = OnboardingTypewriterText.samples(for: language)
-            #expect(samples.count == 3)
-            #expect(samples.allSatisfy { !language.rawValue.hasPrefix($0.languageCode) })
+            let practice = OnboardingTypewriterText.practice(for: language)
+            #expect(!language.rawValue.hasPrefix(practice.languageCode))
+            #expect(practice.text.hasPrefix(practice.phrase))
         }
     }
 

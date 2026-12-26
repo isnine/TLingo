@@ -648,7 +648,7 @@
                 spacing: 16,
                 insets: EdgeInsets(top: 14, leading: 18, bottom: 28, trailing: 18)
             ) {
-                ReceiptHeader(number: 2) {
+                ReceiptHeader(number: 4) {
                     Image(systemName: "command")
                 }
                 ReceiptRule()
