@@ -20,5 +20,4 @@ echo "Repository: ${CI_PRIMARY_REPOSITORY_PATH:-?}"
 echo "Workflow:   ${CI_WORKFLOW:-?}"
 echo "Branch:     ${CI_BRANCH:-?}"
 echo "Commit:     ${CI_COMMIT:-?}"
-echo "Cache:      ${CI_DERIVED_DATA_PATH:-?}: $(du -sh "${CI_DERIVED_DATA_PATH:-/nonexistent}"/* 2>/dev/null | tr -s '\t\n' ' ' || true)"
-ls -la "$(dirname "${CI_DERIVED_DATA_PATH:-/Volumes/workspace/DerivedData}")" ~/Library/Caches ~/Library/Developer/Xcode 2>&1 || true
+echo "Cache:      $(du -sh "${CI_DERIVED_DATA_PATH:-/nonexistent}"/* 2>/dev/null | tr -s '\t\n' ' ' || true)"
