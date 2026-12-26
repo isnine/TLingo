@@ -88,7 +88,7 @@ struct PromptSubstitutionTests {
             "- Do NOT add Markdown structure that was not present in the input.",
             "- Use natural, fluent Simplified Chinese.",
             "- Do NOT add explanations or alternatives.",
-            "- Return only the translated text.",
+            "- Return only the translated text, without the <source> tags.",
         ].joined(separator: "\n"))
     }
 

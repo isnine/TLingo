@@ -110,7 +110,7 @@ enum BuiltInActionCatalog {
                 "- Do NOT add Markdown structure that was not present in the input.",
                 "- Use natural, fluent {{targetLanguage}}.",
                 "- Do NOT add explanations or alternatives.",
-                "- Return only the translated text.",
+                "- Return only the translated text, without the <source> tags.",
             ].joined(separator: "\n"),
             outputType: .translate,
             category: .translation
@@ -131,7 +131,7 @@ enum BuiltInActionCatalog {
                 "- Do NOT add Markdown structure that was not present in the input.",
                 "- Make the rewritten text natural, coherent, and grammatically correct.",
                 "- Do NOT add new information.",
-                "- Return only the rewritten text.",
+                "- Return only the rewritten text, without the <source> tags.",
             ].joined(separator: "\n")
         ),
         ActionConfig(
@@ -173,7 +173,7 @@ enum BuiltInActionCatalog {
                     "polish only the human-readable text.",
                 "- Do NOT add Markdown structure that was not present in the input.",
                 "- Do NOT add new information.",
-                "- Return only the polished text.",
+                "- Return only the polished text, without the <source> tags.",
             ].joined(separator: "\n"),
             outputType: .diff
         ),

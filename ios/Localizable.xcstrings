@@ -130824,8 +130824,7 @@
             "value" : "已體驗 ✓"
           }
         }
-      },
-      "extractionState" : "stale"
+      }
     },
     "Take Photo" : {
       "localizations" : {
@@ -146756,8 +146755,7 @@
             "value" : "立即試用"
           }
         }
-      },
-      "extractionState" : "stale"
+      }
     },
     "Try it on premium" : {
       "extractionState" : "manual",
